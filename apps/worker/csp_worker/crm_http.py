@@ -49,12 +49,30 @@ class ErroDoCrm(Exception):
 Chamada = Callable[[str, dict[str, str]], list[dict[str, Any]]]
 
 
+# Caracteres que viajam escondidos numa colagem (espaço sem quebra, largura zero, marca de ordem de byte).
+_INVISIVEIS = dict.fromkeys(map(ord, "\u00a0\u200b\u200c\u200d\u2060\ufeff"))
+_ASPAS = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb`"
+
+
 def _limpo(valor: str | None) -> str:
-    """O valor como foi colado no Railway, sem espaço, quebra de linha nem aspas em volta."""
-    valor = (valor or "").strip()
-    while len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
-        valor = valor[1:-1].strip()
+    """O valor como foi colado no Railway, sem espaço, quebra de linha, caractere invisível nem aspas (retas ou
+    tipográficas). Endereço, chave e token não têm espaço por dentro: todo espaço sai."""
+    valor = "".join((valor or "").translate(_INVISIVEIS).split())
+    while valor and valor[0] in _ASPAS and valor[-1] in _ASPAS:
+        valor = valor[1:-1]
     return valor
+
+
+def _so_ascii(nome: str, valor: str) -> None:
+    """O cabeçalho HTTP só leva ASCII (30/11/2026: UnicodeEncodeError tratado como falha de rede). Diz a posição e o
+    tipo do caractere, nunca o valor."""
+    for posicao, letra in enumerate(valor, 1):
+        if not letra.isascii():
+            raise ErroDoCrm(
+                "CONFIG",
+                f"{nome} tem um caractere fora do padrão na posição {posicao} de {len(valor)} "
+                f"(U+{ord(letra):04X}): copie de novo do lugar de origem e cole no Railway",
+            )
 
 
 def diagnostico_do_token(token: str, agora: float | None = None) -> str:
@@ -107,6 +125,9 @@ def chamada_do_crm(url: str | None, chave: str | None, token: str | None, sessao
         raise ErroDoCrm("CONFIG", "CSP360_API_KEY vazio: cadastre a chave pública (anon) do CRM no Railway")
     if not token:
         raise ErroDoCrm("AUTH", "CSP360_API_TOKEN vazio: gere o token no CRM e cole no Railway")
+    _so_ascii("CSP360_API_URL", url)
+    _so_ascii("CSP360_API_KEY", chave)
+    _so_ascii("CSP360_API_TOKEN", token)
     if url.endswith("/rest/v1"):
         url = url[: -len("/rest/v1")]
     host = urlsplit(url).hostname or ""
@@ -132,6 +153,8 @@ def chamada_do_crm(url: str | None, chave: str | None, token: str | None, sessao
                 resposta = sessao.get(
                     f"{url}/rest/v1/{view}", params=parametros, headers=cabecalhos, timeout=TEMPO_LIMITE_S
                 )
+            except UnicodeError as erro:  # valor colado com caractere que o HTTP não leva: repetir não adianta
+                raise ErroDoCrm("CONFIG", f"{view}: uma das variáveis do CRM tem caractere fora do padrão") from erro
             except Exception as erro:  # rede: espera e repete
                 if tentativa == TENTATIVAS - 1:
                     raise ErroDoCrm(

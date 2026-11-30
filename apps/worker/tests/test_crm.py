@@ -433,3 +433,32 @@ def test_url_com_caminho_para_antes_de_chamar():
         chamada_do_crm("https://abc.supabase.co/project/default", "anon", "t")
     assert e.value.codigo == "CONFIG"
     chamada_do_crm("https://abc.supabase.co/rest/v1/", "anon", "t", sessao=Sessao([]))
+
+
+def test_token_com_invisivel_e_aspas_tipograficas_vai_limpo():
+    sessao = Sessao([Resposta(200, [])])
+    token = "“aaa.bbb​.ccc ﻿”"
+    chamar = chamada_do_crm("https://abc.supabase.co​", "an on", token, sessao=sessao, dormir=lambda s: None)
+    chamar("marcas", {"select": "id"})
+    _, _, cabecalhos = sessao.pedidos[0]
+    assert cabecalhos["apikey"] == "anon" and cabecalhos["Authorization"] == "Bearer aaa.bbb.ccc"
+
+
+def test_token_com_acento_para_antes_sem_mostrar_o_valor():
+    with pytest.raises(ErroDoCrm) as e:
+        chamada_do_crm("https://abc.supabase.co", "anon", "segredo…resto")
+    assert e.value.codigo == "CONFIG" and "CSP360_API_TOKEN" in str(e.value) and "posição 8" in str(e.value)
+    assert "segredo" not in str(e.value)
+
+
+def test_erro_de_codificacao_nao_vira_falha_de_rede():
+    chamar = chamada_do_crm(
+        "https://abc.supabase.co",
+        "anon",
+        "t",
+        sessao=SessaoSemRede(UnicodeEncodeError("latin-1", "x", 0, 1, "r")),
+        dormir=lambda s: None,
+    )
+    with pytest.raises(ErroDoCrm) as e:
+        chamar("marcas", {"select": "id"})
+    assert e.value.codigo == "CONFIG"
