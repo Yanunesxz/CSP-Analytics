@@ -13,6 +13,10 @@ export interface NumerosDoMes {
   custoPorClienteNovo: number | null;
   pedidos: number | null;
   valorDosPedidos: number | null;
+  pedidosDeClientesNovos: number | null;
+  valorDosPedidosDeClientesNovos: number | null;
+  pedidosDeQuemJaComprava: number | null;
+  valorDosPedidosDeQuemJaComprava: number | null;
 }
 
 export interface MesDoResumo extends NumerosDoMes {
@@ -31,6 +35,14 @@ export interface MesDoResumo extends NumerosDoMes {
   porOrigem: OrigemNoMes[] | null;
   /** Visitas do site; `null` = "Sem dados" (sem GA4 no mês). */
   site: { visitas: number; porCanal: Array<{ canal: ApiGa4Channel; visitas: number }> } | null;
+  /** Os anúncios somados; `null` = "Sem dados". */
+  anuncios: {
+    investimento: number | null;
+    pedidos: number;
+    valorDosPedidos: number;
+    clientesNovos: number;
+    retorno: number | null;
+  } | null;
 }
 
 export interface OrigemNoMes {
@@ -40,6 +52,10 @@ export interface OrigemNoMes {
   clientesDeAnuncio: number;
   investimento: number | null;
   custoPorClienteNovo: number | null;
+  pedidos: number;
+  valorDosPedidos: number;
+  /** Valor dos pedidos ÷ gasto (R$ de pedido por R$ gasto); só nas origens pagas. */
+  retorno: number | null;
 }
 
 export interface MesAMes {
@@ -83,6 +99,10 @@ function numeros(n: ApiKpiMonthNumbers): NumerosDoMes {
     custoPorClienteNovo: n.cost_per_new_customer_cents,
     pedidos: n.orders,
     valorDosPedidos: n.orders_total_cents,
+    pedidosDeClientesNovos: n.new_customer_orders,
+    valorDosPedidosDeClientesNovos: n.new_customer_orders_cents,
+    pedidosDeQuemJaComprava: n.returning_orders,
+    valorDosPedidosDeQuemJaComprava: n.returning_orders_cents,
   };
 }
 
@@ -103,7 +123,19 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
           clientesDeAnuncio: o.attributed_new_customers,
           investimento: o.investment_cents,
           custoPorClienteNovo: o.cost_per_new_customer_cents,
+          pedidos: o.orders,
+          valorDosPedidos: o.orders_total_cents,
+          retorno: o.return_on_ad_spend,
         })) ?? null,
+      anuncios: m.ads
+        ? {
+            investimento: m.ads.investment_cents,
+            pedidos: m.ads.orders,
+            valorDosPedidos: m.ads.orders_total_cents,
+            clientesNovos: m.ads.new_customers,
+            retorno: m.ads.return_on_ad_spend,
+          }
+        : null,
       site: m.site
         ? {
             visitas: m.site.sessions,

@@ -10,6 +10,10 @@ const NUMEROS = {
   cost_per_new_customer_cents: 42000,
   orders: 3,
   orders_total_cents: 80000,
+  new_customer_orders: 2,
+  new_customer_orders_cents: 70000,
+  returning_orders: 1,
+  returning_orders_cents: 10000,
 };
 
 const RESPOSTA: ApiKpiMonths = {
@@ -39,8 +43,18 @@ const RESPOSTA: ApiKpiMonths = {
           attributed_new_customers: 1,
           investment_cents: 42000,
           cost_per_new_customer_cents: 42000,
+          orders: 1,
+          orders_total_cents: 50000,
+          return_on_ad_spend: 1.19,
         },
       ],
+      ads: {
+        investment_cents: 42000,
+        orders: 1,
+        orders_total_cents: 50000,
+        new_customers: 1,
+        return_on_ad_spend: 1.19,
+      },
       site: { sessions: 30, by_channel: [{ channel: 'organic_social', sessions: 10 }] },
     },
     {
@@ -51,12 +65,17 @@ const RESPOSTA: ApiKpiMonths = {
       cost_per_new_customer_cents: null,
       orders: null,
       orders_total_cents: null,
+      new_customer_orders: null,
+      new_customer_orders_cents: null,
+      returning_orders: null,
+      returning_orders_cents: null,
       month: '2026-10',
       from: '2026-10-01',
       to: '2026-10-31',
       is_partial: false,
       by_brand: [],
       by_origin: null,
+      ads: null,
       site: null,
     },
   ],
@@ -79,7 +98,13 @@ describe('mesAMesDaApi', () => {
       clientesDeAnuncio: 1,
       investimento: 42000,
       custoPorClienteNovo: 42000,
+      pedidos: 1,
+      valorDosPedidos: 50000,
+      retorno: 1.19,
     });
+    expect(r.meses[0]?.anuncios?.retorno).toBe(1.19);
+    expect(r.meses[0]?.pedidosDeQuemJaComprava).toBe(1);
+    expect(r.meses[1]?.anuncios).toBeNull();
     expect(r.meses[0]?.site).toEqual({ visitas: 30, porCanal: [{ canal: 'organic_social', visitas: 10 }] });
     expect(r.meses[1]?.porOrigem).toBeNull();
     expect(r.meses[1]?.site).toBeNull();

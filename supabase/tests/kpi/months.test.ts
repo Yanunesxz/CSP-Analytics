@@ -214,7 +214,7 @@ describe('api.kpi_months', () => {
       await s.como(usuario(DONO));
       const [nov, out] = (await meses(s)).months;
       const meta = nov?.by_origin?.find((o) => o.origin === 'meta');
-      expect(meta).toEqual({
+      expect(meta).toMatchObject({
         origin: 'meta',
         leads: 1,
         new_customers: 1,
@@ -235,6 +235,47 @@ describe('api.kpi_months', () => {
       // Outubro: antes do CSP 360 e do GA4, "Sem dados".
       expect(out?.by_origin).toBeNull();
       expect(out?.site).toBeNull();
+    });
+  });
+
+  it('quanto venderam os clientes de cada origem, o retorno dos anúncios e os pedidos de cliente novo', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s);
+      await prepararCrm(s);
+      await s.como(usuario(DONO));
+      const r = await s.valor<{ months: Record<string, unknown>[] }>(`select api.kpi_months('{}')`);
+      const nov = r.months[0] as Record<string, unknown> & {
+        by_origin: Record<string, unknown>[];
+        by_brand: Record<string, unknown>[];
+      };
+      // A (Meta) comprou R$ 500,00; a Meta gastou R$ 420,00 em novembro: R$ 1,19 de pedido por real.
+      expect(nov.by_origin.find((o) => o.origin === 'meta')).toMatchObject({
+        orders: 1,
+        orders_total_cents: 50000,
+        return_on_ad_spend: 1.19,
+      });
+      expect(nov.ads).toEqual({
+        investment_cents: 42000,
+        orders: 1,
+        orders_total_cents: 50000,
+        new_customers: 1,
+        return_on_ad_spend: 1.19,
+      });
+      // A e B são o 1º pedido de cliente novo; D já comprava.
+      expect(nov).toMatchObject({
+        new_customer_orders: 2,
+        new_customer_orders_cents: 70000,
+        returning_orders: 1,
+        returning_orders_cents: 10000,
+      });
+      expect(nov.by_brand.find((b) => b.brand === 'cs')).toMatchObject({
+        new_customer_orders: 2,
+        returning_orders: 1,
+      });
+      // Outubro: só a mídia; sem CSP 360, a soma dos anúncios não tem pedido nem retorno.
+      const out = r.months[1] as Record<string, unknown>;
+      expect(out.new_customer_orders).toBeNull();
+      expect(out.ads).toBeNull();
     });
   });
 
