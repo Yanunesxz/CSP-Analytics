@@ -19,6 +19,10 @@ export function Entrar() {
   async function aoEnviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enviando) return;
+    if (!email.trim() || !senha) {
+      setErro('Informe o e-mail e a senha.');
+      return;
+    }
     setEnviando(true);
     setErro(null);
     const falha = await entrar(email, senha);
@@ -28,7 +32,7 @@ export function Entrar() {
 
   return (
     <section className="yn-card mkt-entrar" aria-labelledby="entrar-titulo">
-      <h2 id="entrar-titulo">Entrar no CSP MKT</h2>
+      <h1 id="entrar-titulo">Entrar no CSP MKT</h1>
       <p className="yn-muted">Use o e-mail do convite e a senha que você criou.</p>
       <form className="mkt-entrar__form" onSubmit={(e) => void aoEnviar(e)} noValidate>
         <div className="yn-field">
@@ -73,7 +77,7 @@ export function Entrar() {
           className="yn-btn yn-btn--primary"
           type="submit"
           aria-busy={enviando || undefined}
-          disabled={enviando || !email.trim() || !senha}
+          disabled={enviando}
         >
           {enviando ? null : <LogIn size={16} strokeWidth={1.75} aria-hidden="true" />}
           {enviando ? 'Entrando' : 'Entrar'}
@@ -86,29 +90,35 @@ export function Entrar() {
 export function SemAcesso() {
   const { sair } = useSessao();
   return (
-    <Vazio
-      icone={UserX}
-      titulo="Seu login não tem acesso ao CSP MKT"
-      texto="Peça ao dono do sistema um convite. Se você já tinha acesso, ele pode ter sido tirado."
-      acao={
-        <button className="yn-btn yn-btn--secondary" type="button" onClick={() => void sair()}>
-          <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
-          Sair
-        </button>
-      }
-    />
+    <>
+      <h1 className="yn-sr-only">CSP MKT</h1>
+      <Vazio
+        icone={UserX}
+        titulo="Seu login não tem acesso ao CSP MKT"
+        texto="Peça ao dono do sistema um convite. Se você já tinha acesso, ele pode ter sido tirado."
+        acao={
+          <button className="yn-btn yn-btn--secondary" type="button" onClick={() => void sair()}>
+            <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+            Sair
+          </button>
+        }
+      />
+    </>
   );
 }
 
 export function PerfilComFalha({ codigo }: { codigo: string }) {
   const { tentarDeNovo } = useSessao();
   return (
-    <Vazio
-      erro
-      titulo="Não deu para carregar o seu acesso"
-      texto="Confira a internet e tente de novo."
-      codigo={codigo}
-      aoTentarDeNovo={tentarDeNovo}
-    />
+    <>
+      <h1 className="yn-sr-only">CSP MKT</h1>
+      <Vazio
+        erro
+        titulo="Não deu para carregar o seu acesso"
+        texto="Confira a internet e tente de novo."
+        codigo={codigo}
+        aoTentarDeNovo={tentarDeNovo}
+      />
+    </>
   );
 }

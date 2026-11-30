@@ -4,6 +4,7 @@
  */
 
 import { Eye, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { atualizadoHa } from '../../lib/format';
 import { alternarTema } from '../../lib/tema';
 import { useFiltros, type Visao } from '../../lib/url-state';
@@ -19,9 +20,13 @@ const VISOES: Array<{ codigo: Visao; rotulo: string; icone: typeof Eye }> = [
   { codigo: 'gestor', rotulo: 'Gestor de tráfego', icone: SlidersHorizontal },
 ];
 
+const TELAS_SEM_VISAO = ['/resumo'];
+
 export function Topbar({ navAberta, aoAbrirMenu }: TopbarProps) {
   const { pagina } = usePagina();
   const { filtros, definir } = useFiltros();
+  // O Resumo simples é o mesmo para todos (é o que se manda pelo celular): a escolha de visão não muda nada nele.
+  const comVisao = !TELAS_SEM_VISAO.includes(useLocation().pathname);
 
   return (
     <header className="yn-topbar">
@@ -43,19 +48,21 @@ export function Topbar({ navAberta, aoAbrirMenu }: TopbarProps) {
         ) : null}
       </div>
       {pagina.acao}
-      <div className="yn-segmented" role="group" aria-label="Visão">
-        {VISOES.map((v) => (
-          <button
-            key={v.codigo}
-            type="button"
-            aria-pressed={filtros.visao === v.codigo}
-            onClick={() => definir({ visao: v.codigo })}
-          >
-            <v.icone strokeWidth={1.75} aria-hidden="true" />
-            {v.rotulo}
-          </button>
-        ))}
-      </div>
+      {comVisao ? (
+        <div className="yn-segmented" role="group" aria-label="Visão">
+          {VISOES.map((v) => (
+            <button
+              key={v.codigo}
+              type="button"
+              aria-pressed={filtros.visao === v.codigo}
+              onClick={() => definir({ visao: v.codigo })}
+            >
+              <v.icone strokeWidth={1.75} aria-hidden="true" />
+              {v.rotulo}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <button
         className="yn-btn yn-btn--ghost yn-btn--icon mkt-topbar__tema"
         type="button"

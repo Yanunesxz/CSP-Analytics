@@ -75,8 +75,7 @@ function ResumoDoBanco() {
   return (
     <>
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
-      {/* O período aqui é o mês: só a marca (no menu) recorta. */}
-      <BarraDeFiltros campos={[]} semPeriodo />
+      {/* Sem barra de filtros: o período aqui é o mês, e só a marca (no menu) recorta. */}
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>

@@ -6,11 +6,12 @@
  * guardado em localStorage "menu-recolhido").
  */
 
-import { RefreshCw } from 'lucide-react';
+import { Moon, RefreshCw, Sun } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { store } from '../../data/store';
 import { useSessao } from '../../lib/auth';
+import { alternarTema } from '../../lib/tema';
 import { recarregar, useVersaoNova } from '../../lib/versao';
 import { Esqueleto } from '../ui/Esqueleto';
 import { ToastProvider, useToast } from '../ui/ToastRegion';
@@ -67,6 +68,44 @@ function FaixaVersaoNova() {
   );
 }
 
+function Credito() {
+  return (
+    <footer className="yn-credit">
+      Criado por{' '}
+      <a href="https://github.com/Yanunesxz" rel="noopener" target="_blank">
+        Yan Nunes
+      </a>
+    </footer>
+  );
+}
+
+/** A tela de quem ainda não entrou: a assinatura, o tema e o cartão no meio, sem a casca do sistema. */
+function Porta({ children }: { children: ReactNode }) {
+  return (
+    <div className="mkt-porta">
+      <FaixaVersaoNova />
+      <header className="mkt-porta__topo">
+        <div className="yn-sidebar__brand">
+          <span>CSP</span>
+          <span className="yn-sidebar__product">MKT</span>
+        </div>
+        <button
+          className="yn-btn yn-btn--ghost yn-btn--icon"
+          type="button"
+          data-alternar-tema
+          aria-label="Alternar tema claro e escuro"
+          onClick={alternarTema}
+        >
+          <Moon strokeWidth={1.75} aria-hidden="true" className="yn-only-light" />
+          <Sun strokeWidth={1.75} aria-hidden="true" className="yn-only-dark" />
+        </button>
+      </header>
+      <main className="mkt-porta__meio">{children}</main>
+      <Credito />
+    </div>
+  );
+}
+
 function Casca() {
   const { perfil, carregando, modo, semAcesso, erro } = useSessao();
   const location = useLocation();
@@ -107,11 +146,11 @@ function Casca() {
     return () => removeEventListener('keydown', aoTeclar);
   }, [navAberta, definirGaveta]);
 
-  let conteudo: ReactNode;
-  if (carregando) conteudo = <Esqueleto variante="tela" />;
-  else if (!perfil && modo === 'supabase')
-    conteudo = erro ? <PerfilComFalha codigo={erro} /> : semAcesso ? <SemAcesso /> : <Entrar />;
-  else conteudo = <Outlet />;
+  // Sem login (modo Supabase), a tela é só a porta: nada de menu, marca ou visão de quem ainda não entrou.
+  if (!carregando && !perfil && modo === 'supabase')
+    return <Porta>{erro ? <PerfilComFalha codigo={erro} /> : semAcesso ? <SemAcesso /> : <Entrar />}</Porta>;
+
+  const conteudo: ReactNode = carregando ? <Esqueleto variante="tela" /> : <Outlet />;
 
   return (
     <div
@@ -133,12 +172,7 @@ function Casca() {
         <FaixaVersaoNova />
         <Topbar navAberta={navAberta} aoAbrirMenu={() => definirGaveta(!navAberta)} />
         <main className="yn-content">{conteudo}</main>
-        <footer className="yn-credit">
-          Criado por{' '}
-          <a href="https://github.com/Yanunesxz" rel="noopener" target="_blank">
-            Yan Nunes
-          </a>
-        </footer>
+        <Credito />
       </div>
     </div>
   );
