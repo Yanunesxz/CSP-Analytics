@@ -26,7 +26,15 @@ def dados():
             {"id": PL, "sigla": "PL", "nome_fantasia": "Plumene"},
         ],
         "funis_venda": [{"id": FUNIL, "nome": "Funil de Vendas", "padrao": True}],
-        "usuarios": [{"id": USU, "papel": "vendedor-interno", "ativo": True, "logins_app": [f"{CS}:42", f"{PL}:"]}],
+        "usuarios": [
+            {
+                "id": USU,
+                "papel": "vendedor-interno",
+                "ativo": True,
+                "logins_app": [f"{CS}:42", f"{PL}:"],
+                "nome": " Ana ",
+            }
+        ],
         "clientes": [
             {
                 "id": CLI1,
@@ -483,3 +491,13 @@ def test_erro_de_codificacao_nao_vira_falha_de_rede():
     with pytest.raises(ErroDoCrm) as e:
         chamar("marcas", {"select": "id"})
     assert e.value.codigo == "CONFIG"
+
+
+def test_nome_da_pessoa_da_equipe_sem_espaco_e_vazio_vira_nulo():
+    conv = Conversor(CHAVE)
+    nome = lambda u: conv.usuario({"id": "u1", **u})[0]["values"]["name"]  # noqa: E731
+    assert nome({"nome": "  Maria Souza "}) == "Maria Souza"
+    assert nome({"nome": "   "}) is None
+    assert nome({}) is None
+    assert nome({"nome": 123}) is None
+    assert nome({"nome": "x" * 200}) == "x" * 150

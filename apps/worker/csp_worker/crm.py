@@ -1,7 +1,8 @@
 """Adaptador do CSP 360: converte as linhas das views do CRM nos eventos que as funções `ingest.upsert_crm_*` aceitam
 (integracoes.md, seções 3.2 e 3.5). Funções puras, sem rede e sem banco.
 
-Nunca sai daqui nome, contato, documento ou o login de app em claro: o login vira resumo HMAC-SHA256 com
+Da pessoa da equipe sai só o nome (usuarios.nome, para mostrar quem vendeu). Nunca sai daqui nome de cliente,
+contato, documento ou o login de app em claro: o login vira resumo HMAC-SHA256 com
 REP_LOGIN_HMAC_KEY antes de qualquer gravação e nunca vai para log.
 """
 
@@ -94,7 +95,11 @@ class Conversor:
         rep = evento(
             "sales_rep",
             {"external_id": str(u["id"])},
-            {"crm_role": PAPEL_DO_USUARIO.get(str(u.get("papel") or "")), "is_active": u.get("ativo") is not False},
+            {
+                "crm_role": PAPEL_DO_USUARIO.get(str(u.get("papel") or "")),
+                "is_active": u.get("ativo") is not False,
+                "name": _nome(u.get("nome")),
+            },
         )
         logins = []
         for marca_crm, resumo in self._logins(u.get("logins_app")):
@@ -282,3 +287,10 @@ class Conversor:
 
 def _texto(valor: Any) -> str | None:
     return None if valor is None else str(valor)
+
+
+def _nome(valor: Any) -> str | None:
+    """Nome da pessoa da equipe: sem espaço nas pontas, até 150 letras; vazio ou fora do formato vira nulo."""
+    if not isinstance(valor, str):
+        return None
+    return valor.strip()[:150] or None

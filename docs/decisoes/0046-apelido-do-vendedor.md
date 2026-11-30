@@ -16,7 +16,7 @@ diz nada a quem lê o Resumo no celular. O dono também quer separar as vendedor
   fora da réplica do CRM: é o dono quem escreve, até 40 letras, e o banco recusa e-mail, telefone e documento.
 - O **tipo** sai de `mkt.sales_rep_kind(external_id, crm_role)`: representante (`field_rep`) é quem tem o papel de
   representante no CRM ou só aparece pelo login do app (sem usuário no CRM); o resto é vendedora interna
-  (`internal_seller`). Corrigido em 2026-11-30 (migração `20261130205000`): a primeira versão olhava só se havia
+  (`internal_seller`). Corrigido em 2026-11-30 (migração `20261130220000`): a primeira versão olhava só se havia
   usuário no CRM, mas o representante também é usuário lá, e as internas apareciam misturadas.
 - No top vendedores, o filtro **Internas** mostra toda vendedora interna ativa, com zero quem não vendeu no mês;
   **Todos** mostra só quem vendeu.

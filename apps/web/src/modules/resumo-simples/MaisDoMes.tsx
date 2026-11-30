@@ -193,8 +193,9 @@ function filtroDaUrl(valor: string | null): FiltroDeVendedor {
 }
 
 /** O nome na lista: o apelido que o dono deu, ou o código. */
+/** O apelido que o dono deu, senão o nome no CRM, senão o código. */
 export function nomeDoVendedor(v: VendedorNoMes): string {
-  return v.apelido ?? v.codigo ?? 'Sem vendedor';
+  return v.apelido ?? v.nomeNoCrm ?? v.codigo ?? 'Sem vendedor';
 }
 
 /** Os vendedores do filtro, até 5, na ordem do banco (por valor). Os pedidos sem vendedor ficam de fora do ranking. */
@@ -261,7 +262,7 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
                 <span className="yn-ranking__name">{nomeDoVendedor(v)}</span>
                 <span className="yn-muted text-xs">
                   {TIPO_DO_VENDEDOR[v.tipo]}
-                  {v.apelido && v.codigo ? ` · ${v.codigo}` : ''} · {plural(v.pedidos, 'pedido', 'pedidos')}
+                  {(v.apelido ?? v.nomeNoCrm) && v.codigo ? ` · ${v.codigo}` : ''} · {plural(v.pedidos, 'pedido', 'pedidos')}
                   {v.pedidosDeClientesNovos > 0
                     ? `, ${plural(v.pedidosDeClientesNovos, 'de cliente novo', 'de clientes novos')}`
                     : ''}
@@ -280,7 +281,8 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
       ) : null}
       <p className="yn-muted m-0 text-xs">
         Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem esse papel no CRM (aparece
-        mesmo sem venda no mês); o resto é representante. O nome é o que você deu em Configurações; sem nome, aparece o código.
+        mesmo sem venda no mês); o resto é representante. O nome vem do CRM, ou o que você deu em Configurações; sem nenhum,
+        aparece o código.
       </p>
     </section>
   );

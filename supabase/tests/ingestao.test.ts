@@ -449,8 +449,11 @@ describe('a réplica do CRM', () => {
       await s.exec(`select setval('mkt.sales_rep_code_seq', 2)`);
       const rodada = await abrirRodada(s, 'csp360', 'crm_full_pass');
       const reps = [
-        { key: { external_id: 'usr-teste-0001' }, values: { crm_role: 'supervisor', is_active: false } },
-        { key: { external_id: 'usr-teste-0002' }, values: { crm_role: 'customer_service' } },
+        {
+          key: { external_id: 'usr-teste-0001' },
+          values: { crm_role: 'supervisor', is_active: false, name: ' Bia ' },
+        },
+        { key: { external_id: 'usr-teste-0002' }, values: { crm_role: 'customer_service', name: '' } },
         { key: { external_id: 'usr-teste-0003' }, values: { crm_role: 'chefe' } },
         { key: { external_id: 'usr-teste-0004' }, values: { crm_role: 'relationship' } },
       ];
@@ -474,6 +477,17 @@ describe('a réplica do CRM', () => {
       expect(
         await s.valor(`select crm_role from mkt.sales_reps where external_id = 'usr-teste-0002'`),
       ).toBeNull();
+      // O nome vem sem espaço nas pontas; vazio ou ausente fica nulo, e a releitura sem nome o apaga.
+      expect(
+        await s.linhas(
+          `select external_id, display_name from mkt.sales_reps where external_id is not null order by 1`,
+        ),
+      ).toEqual([
+        { external_id: 'usr-teste-0001', display_name: 'Bia' },
+        { external_id: 'usr-teste-0002', display_name: null },
+        { external_id: 'usr-teste-0003', display_name: null },
+        { external_id: 'usr-teste-0004', display_name: null },
+      ]);
       expect((await contagens(s, rodada)).rows_refused).toBe(0);
       await s.como(postgres);
       expect(await s.valor(`select last_value::int from mkt.sales_rep_code_seq`)).toBe(5);

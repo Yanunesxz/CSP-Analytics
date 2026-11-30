@@ -1,42 +1,54 @@
--- Migração 21 · O tipo do vendedor pelo papel no CRM: o representante também é usuário do CRM (decisão 0046, revista)
+-- Migração · O tipo do vendedor pelo papel no CRM e o nome dele nas telas (decisões 0046, revista, e 0047)
 --
 -- O que faz: troca mkt.sales_rep_kind(external_id) por mkt.sales_rep_kind(external_id, crm_role). O representante
 --   também é linha de usuarios no CRM (papel "representante"), então ter external_id não basta para ser vendedora
 --   interna. Agora: papel field_rep (representante) ou sem usuário no CRM (só o login do app) é representante
 --   (field_rep); qualquer outro papel (vendedora interna, gestor, supervisor, atendimento, ou papel fora da lista) é
---   interno (internal_seller). Reaplica api.list_sales_reps e api.kpi_months com a função nova; em by_seller, as
+--   interno (internal_seller). Reaplica a lista de vendedores e api.kpi_months com a função nova; em by_seller, as
 --   vendedoras internas ativas (papel internal_seller) aparecem também no mês sem pedido, com zero.
+--   O nome do CRM (mkt.sales_reps.display_name, da migração 20261130210000) sai como "name" em api.list_sellers
+--   (que substitui api.list_sales_reps) e em cada linha de by_seller; a tela mostra o apelido do dono, senão esse
+--   nome, senão o código.
 --   A mkt.sales_rep_kind(text) da migração 20261130200000 fica, sem uso, para a reversão voltar a ela.
 -- Risco: baixo. Só funções de leitura; nada grava.
 -- Como reverter (só no projeto de teste, antes de produção, e depois de reverter as migrações seguintes):
+--   drop function api.list_sellers();
 --   reaplicar api.list_sales_reps de 20261130200000_apelido_do_vendedor.sql;
+--   revoke all on function api.list_sales_reps() from public, anon;
+--   grant execute on function api.list_sales_reps() to authenticated;
 --   reaplicar api.kpi_months de 20261130201000_kpi_months_funil.sql;
 --   drop function mkt.sales_rep_kind(text, mkt.rep_crm_role);
 -- Conferir (como o dono, no SQL Editor):
---   select kind, count(*) from api.list_sales_reps() group by 1;
+--   select kind, count(*), count(name) as com_nome from api.list_sellers() group by 1;
 
 create or replace function mkt.sales_rep_kind(p_external_id text, p_crm_role mkt.rep_crm_role) returns text
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select case when p_external_id is null or p_crm_role::text = 'field_rep' then 'field_rep' else 'internal_seller' end
 $$;
 
-create or replace function api.list_sales_reps()
-returns table (code text, kind text, nickname text, orders_90d bigint, orders_90d_cents bigint)
+-- A lista ganha "name": api.list_sellers() substitui api.list_sales_reps() (que sai), com a mesma permissão. Nome
+-- novo, e não drop e create do mesmo, para reaplicar a migração 20261130200000 não esbarrar no retorno diferente.
+drop function if exists api.list_sales_reps();
+create or replace function api.list_sellers()
+returns table (code text, kind text, nickname text, name text, orders_90d bigint, orders_90d_cents bigint)
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 begin
   if not authz.can('view_numbers') then
     raise sqlstate 'PT403' using message = 'REP-403';
   end if;
   return query
-    select r.code, mkt.sales_rep_kind(r.external_id, r.crm_role), n.nickname,
+    select r.code, mkt.sales_rep_kind(r.external_id, r.crm_role), n.nickname, r.display_name,
            count(o.id), coalesce(sum(o.total_cents), 0)::bigint
       from mkt.sales_reps r
       left join mkt.sales_rep_nicknames n on n.sales_rep_id = r.id
       left join mkt.crm_orders o on o.sales_rep_id = r.id and o.status = 'sent'
                                  and mkt.sp_day(coalesce(o.sent_at, o.source_created_at)) > mkt.today() - 90
-     group by r.id, r.code, r.external_id, r.crm_role, n.nickname
+     group by r.id, r.code, r.external_id, r.crm_role, n.nickname, r.display_name
      order by coalesce(sum(o.total_cents), 0) desc, n.nickname is null, r.code;
 end $$;
+
+revoke all on function api.list_sellers() from public, anon;
+grant execute on function api.list_sellers() to authenticated;
 
 create or replace function api.kpi_months(p_filters jsonb) returns jsonb
 language plpgsql stable security invoker set search_path = pg_catalog, pg_temp as $$
@@ -219,7 +231,7 @@ begin
        and not exists (select 1 from vendedor v where v.inicio = m.inicio and v.sales_rep_id = r.id)
   ),
   vendedor_rank as (
-    select v.*, r.code, n.nickname,
+    select v.*, r.code, n.nickname, r.display_name,
            mkt.sales_rep_kind(r.external_id, r.crm_role) as kind,
            row_number() over (partition by v.inicio, mkt.sales_rep_kind(r.external_id, r.crm_role)
                               order by v.pedidos_cents desc, r.code) as pos
@@ -229,12 +241,12 @@ begin
   ),
   vendedor_mes as (
     select m.inicio,
-           (select coalesce(jsonb_agg(jsonb_build_object('code', x.code, 'nickname', x.nickname, 'kind', x.kind,
+           (select coalesce(jsonb_agg(jsonb_build_object('code', x.code, 'nickname', x.nickname, 'name', x.display_name, 'kind', x.kind,
                                                          'orders', x.pedidos, 'orders_total_cents', x.pedidos_cents,
                                                          'new_customer_orders', x.novos_pedidos)
                                       order by x.pedidos_cents desc, x.code), '[]')
               from vendedor_rank x where x.inicio = m.inicio and x.pos <= 5) as linhas,
-           (select jsonb_build_object('code', null, 'nickname', null, 'kind', 'none', 'orders', v.pedidos,
+           (select jsonb_build_object('code', null, 'nickname', null, 'name', null, 'kind', 'none', 'orders', v.pedidos,
                                       'orders_total_cents', v.pedidos_cents, 'new_customer_orders', v.novos_pedidos)
               from vendedor v where v.inicio = m.inicio and v.sales_rep_id is null) as sem
       from meses m
