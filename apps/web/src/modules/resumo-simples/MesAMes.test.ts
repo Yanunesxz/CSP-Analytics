@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MesDoResumo } from '../../data/queries/mes-a-mes-api';
-import { frasesDoMes, temAlgumNumero } from './MesAMes';
+import { frasesDoMes, linhaDoMes, nomeDaOrigem, temAlgumNumero } from './MesAMes';
 
 const BASE: MesDoResumo = {
   chave: '2026-11',
@@ -16,6 +16,8 @@ const BASE: MesDoResumo = {
   pedidos: 3,
   valorDosPedidos: 80000,
   porMarca: [],
+  porOrigem: null,
+  site: null,
 };
 
 describe('frasesDoMes', () => {
@@ -52,5 +54,17 @@ describe('temAlgumNumero', () => {
     };
     expect(temAlgumNumero(vazio)).toBe(false);
     expect(temAlgumNumero({ ...vazio, pedidos: 0 })).toBe(true);
+  });
+});
+
+describe('linhaDoMes e nomeDaOrigem', () => {
+  it('a linha do mês fechado só diz o que existe', () => {
+    expect(linhaDoMes(BASE)).toMatch(/em anúncios · 18 clientes novos|em anúncios · 2 clientes novos/);
+    expect(linhaDoMes({ ...BASE, investimento: null, clientesNovos: null, valorDosPedidos: null })).toBe('Sem dados');
+  });
+
+  it('a Meta Ads aparece como Instagram e Facebook', () => {
+    expect(nomeDaOrigem('meta')).toBe('Instagram e Facebook (Meta Ads)');
+    expect(nomeDaOrigem('site')).toBe('Site');
   });
 });
