@@ -100,6 +100,18 @@ describe('quem mais vendeu', () => {
     expect(vendedoresDoFiltro(lista, 'representantes').map(nomeDoVendedor)).toEqual(['REP-0002', 'Carlos Lima']);
   });
 
+  it('"Ver todos" abre todo vendedor do filtro, inclusive com zero', () => {
+    expect(vendedoresDoFiltro(lista, 'todos', true).map(nomeDoVendedor)).toEqual([
+      'REP-0002',
+      'Ana',
+      'Carlos Lima',
+      'Bia',
+    ]);
+    const muitos = Array.from({ length: 8 }, (_, i) => vendedor(`REP-000${i}`, 'field_rep', i < 6 ? 1000 - i : 0));
+    expect(vendedoresDoFiltro(muitos, 'representantes', true)).toHaveLength(8);
+    expect(vendedoresDoFiltro(muitos, 'representantes')).toHaveLength(5);
+  });
+
   it('até 5 por lista', () => {
     const muitos = Array.from({ length: 8 }, (_, i) => vendedor(`REP-000${i}`, 'field_rep', 1000 - i));
     expect(vendedoresDoFiltro(muitos, 'representantes')).toHaveLength(5);

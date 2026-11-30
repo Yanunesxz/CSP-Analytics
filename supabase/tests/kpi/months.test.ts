@@ -282,11 +282,11 @@ describe('api.kpi_months', () => {
       await prepararCrm(s);
       await prepararGa4(s);
       // O nome vem do CRM (display_name); a segunda interna veio sem nome.
-      // A segunda interna (u-3) não vendeu no mês: aparece com zero, para o filtro Internas mostrar a equipe toda.
-      const [interna, rep, semVenda] = await s.linhas<{ id: string; code: string }>(`
+      // A segunda interna (u-3) e o segundo representante (u-4) não venderam no mês: aparecem com zero ("Ver todos").
+      const [interna, rep, semVenda, repSemVenda] = await s.linhas<{ id: string; code: string }>(`
         insert into mkt.sales_reps (external_id, crm_role, display_name, last_seen_at)
         values ('u-1', 'internal_seller', 'Ana Paula Souza', now()), ('u-2', 'field_rep', 'Carlos Lima', now()),
-               ('u-3', 'internal_seller', null, now())
+               ('u-3', 'internal_seller', null, now()), ('u-4', 'field_rep', 'Davi Reis', now())
         returning id, code`);
       // O representante também é usuário do CRM: o papel decide. Sem usuário no CRM (só o login do app), representante.
       expect(
@@ -342,6 +342,15 @@ describe('api.kpi_months', () => {
           orders_total_cents: 0,
           new_customer_orders: 0,
         },
+        {
+          code: repSemVenda!.code,
+          nickname: null,
+          name: 'Davi Reis',
+          kind: 'field_rep',
+          orders: 0,
+          orders_total_cents: 0,
+          new_customer_orders: 0,
+        },
       ]);
 
       // O item sem produto no cadastro (p-d) fica fora.
@@ -362,6 +371,7 @@ describe('api.kpi_months', () => {
         },
         { code: rep!.code, kind: 'field_rep', nickname: null, name: 'Carlos Lima', orders_90d: 2, orders_90d_cents: 30000 },
         { code: semVenda!.code, kind: 'internal_seller', nickname: null, name: null, orders_90d: 0, orders_90d_cents: 0 },
+        { code: repSemVenda!.code, kind: 'field_rep', nickname: null, name: 'Davi Reis', orders_90d: 0, orders_90d_cents: 0 },
       ]);
       // Vazio apaga; e-mail ou telefone no apelido é recusado; código que não existe, REP-404.
       expect(await s.valor(`select api.set_sales_rep_nickname($1, '')`, [interna!.code])).toBeNull();
