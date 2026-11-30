@@ -6,6 +6,9 @@
  *
  * Os números são os mesmos da Visão geral e da Chegada de clientes (tarefa T1), com outro nome.
  * A tela só lê: a única ação é copiar o link, com a marca e o período, para enviar.
+ *
+ * No modo Supabase, a tela é mês a mês (api.kpi_months): o mês corrente em frases e números e uma linha por mês,
+ * para abrir no celular. O modo demonstração continua com o resumo do período, sobre o store.
  */
 
 import { Copy } from 'lucide-react';
@@ -13,20 +16,34 @@ import { useCallback, useMemo } from 'react';
 import { PageHeader } from '../../components/layout/pagina';
 import { BarraDeFiltros, Tela, useToast } from '../../components/ui';
 import { resumoSimples } from '../../data/queries/resumo-simples';
+import { useConsultaDaApi, type ConsultaDaApi } from '../../data/api';
+import { mesAMesDaApi, type MesAMes } from '../../data/queries/mes-a-mes-api';
 import { useConsulta } from '../../data/store';
+import { modoDeAcesso } from '../../lib/auth';
+import type { ApiKpiMonths } from '@csp-mkt/shared';
 import { EmPoucasPalavras } from './EmPoucasPalavras';
 import { Numeros } from './Numeros';
 import { OndeFoiGasto } from './OndeFoiGasto';
 import { NoCelular } from './NoCelular';
 import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
+import { MesAMesDoBanco } from './MesAMes';
 import { linkDoResumo } from './textos';
 
-export default function ResumoSimples() {
-  const resultado = useConsulta(resumoSimples);
-  const { avisar } = useToast();
-  const { marca, periodo, comparar } = resultado.filtros;
+// O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
+const DO_BANCO = modoDeAcesso() === 'supabase';
 
+function useMesAMes(): ConsultaDaApi<MesAMes> {
+  return useConsultaDaApi('kpi_months', mesAMesDaApi, (r: ApiKpiMonths) => r.updated_at);
+}
+
+export default function ResumoSimples() {
+  return DO_BANCO ? <ResumoDoBanco /> : <ResumoDaDemonstracao />;
+}
+
+function useCopiarLink(filtros: Parameters<typeof linkDoResumo>[1]) {
+  const { avisar } = useToast();
+  const { marca, periodo, comparar } = filtros;
   const copiarLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(linkDoResumo(window.location.origin, { marca, periodo, comparar }));
@@ -35,8 +52,7 @@ export default function ResumoSimples() {
       avisar('Não deu para copiar: copie o endereço da barra do navegador.', { tom: 'danger' });
     }
   }, [marca, periodo, comparar, avisar]);
-
-  const acao = useMemo(
+  return useMemo(
     () => (
       <button className="yn-btn yn-btn--secondary" type="button" onClick={copiarLink}>
         <Copy strokeWidth={1.75} aria-hidden="true" />
@@ -45,19 +61,44 @@ export default function ResumoSimples() {
     ),
     [copiarLink],
   );
+}
+
+const VAZIO_DO_RESUMO = {
+  titulo: 'Nenhum número ainda',
+  texto:
+    'O resumo aparece quando os conectores trazem os primeiros dados. Veja o que falta ligar em Conectores.',
+};
+
+function ResumoDoBanco() {
+  const { resultado, recarregar } = useMesAMes();
+  const acao = useCopiarLink(resultado.filtros);
+  return (
+    <>
+      <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
+      {/* O período aqui é o mês: só a marca (no menu) recorta. */}
+      <BarraDeFiltros campos={[]} semPeriodo />
+      <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
+        {(r) => (
+          <>
+            <MesAMesDoBanco r={r} filtros={resultado.filtros} />
+            <Palavras />
+            <NoCelular />
+          </>
+        )}
+      </Tela>
+    </>
+  );
+}
+
+function ResumoDaDemonstracao() {
+  const resultado = useConsulta(resumoSimples);
+  const acao = useCopiarLink(resultado.filtros);
 
   return (
     <>
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
       <BarraDeFiltros campos={[]} />
-      <Tela
-        resultado={resultado}
-        vazio={{
-          titulo: 'Nenhum número ainda',
-          texto:
-            'O resumo aparece quando os conectores trazem os primeiros dados. Veja o que falta ligar em Conectores.',
-        }}
-      >
+      <Tela resultado={resultado} vazio={VAZIO_DO_RESUMO}>
         {(r, estado) => (
           <>
             <EmPoucasPalavras r={r} filtros={resultado.filtros} />

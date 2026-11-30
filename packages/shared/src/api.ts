@@ -101,3 +101,33 @@ export interface ApiKpiOverview {
     new_customers: number | null;
   }>;
 }
+
+/** Os números de um mês (api.kpi_months): nulo = "Sem dados" (o mês inteiro antes do primeiro dado da fonte). */
+export interface ApiKpiMonthNumbers {
+  investment_cents: number | null;
+  leads: number | null;
+  new_customers: number | null;
+  attributed_new_customers: number | null;
+  cost_per_new_customer_cents: number | null;
+  orders: number | null;
+  orders_total_cents: number | null;
+}
+
+/** Resumo simples no banco: um item por mês, do mais novo para o mais antigo (api.kpi_months). */
+export interface ApiKpiMonths {
+  months: Array<
+    ApiKpiMonthNumbers & {
+      /** `AAAA-MM` */
+      month: string;
+      from: string;
+      to: string;
+      /** O mês corrente, ainda aberto. */
+      is_partial: boolean;
+      /** Só em "As duas". */
+      by_brand: Array<ApiKpiMonthNumbers & { brand: Brand }>;
+    }
+  >;
+  coverage: { ads: boolean; csp360: boolean; ads_since: string | null; csp360_since: string | null };
+  has_data: boolean;
+  updated_at: string | null;
+}
