@@ -212,8 +212,13 @@ def test_passada_completa_grava_tudo_na_ordem_e_apaga_o_que_sumiu():
     assert pedidos[0]["values"]["total_cents"] == 3031  # 3 × 10,10 + 0,005 arredondado
     assert len(pedidos[0]["values"]["sales_rep_app_login_key"]) == 64
     assert banco.gravado["upsert_crm_products"] == [
-        {"kind": "crm_product", "source": "csp360", "key": {"external_id": PROD}, "brand": "cs",
-         "values": {"code": "REF-1", "name": "Peça de mentira"}},
+        {
+            "kind": "crm_product",
+            "source": "csp360",
+            "key": {"external_id": PROD},
+            "brand": "cs",
+            "values": {"code": "REF-1", "name": "Peça de mentira"},
+        },
     ]  # fmt: skip  (o produto de marca desconhecida fica de fora)
     assert banco.gravado["replace_crm_order_items"] == [
         {"kind": "crm_order_items", "source": "csp360", "key": {"order_external_id": "p1"},
