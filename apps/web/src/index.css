@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "./styles/series.css";
+@import 'tailwindcss';
+@import './styles/series.css';
 
 /* Ponte Tailwind 4 do padrão Yan Nunes (ui/tailwind.css v0.4.0), colada exatamente.
    Apaga a paleta do Tailwind e cria as cores do padrão a partir dos tokens. */
@@ -28,8 +28,8 @@
   --color-ring: var(--color-focus);
 
   --font-*: initial;
-  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --radius-*: initial;
   --radius-sm: 4px;
@@ -184,13 +184,48 @@
 }
 
 /* Login do modo Supabase: um cartão estreito no meio da área de conteúdo. */
+/* Porta de entrada: sem a casca do sistema, o cartão no meio da tela */
+.mkt-porta {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.mkt-porta__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+}
+
+.mkt-porta__topo .yn-sidebar__brand {
+  padding: 0;
+}
+
+.mkt-porta__meio {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  padding: var(--space-6) var(--space-4);
+}
+
 .mkt-entrar {
   display: grid;
   gap: var(--space-3);
-  justify-self: center;
+  box-sizing: border-box;
   width: 100%;
   max-width: 400px;
-  margin-top: var(--space-8);
+}
+
+.mkt-entrar h1 {
+  font-size: var(--text-xl);
+}
+
+@media (max-width: 768px) {
+  .mkt-porta__topo {
+    padding-inline: var(--space-4);
+  }
 }
 
 .mkt-entrar p {
