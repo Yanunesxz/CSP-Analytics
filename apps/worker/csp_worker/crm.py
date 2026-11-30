@@ -227,6 +227,43 @@ class Conversor:
             marca,
         )
 
+    def produto(self, p: dict) -> dict | None:
+        marca = self.marca(p.get("marca_id"))
+        if marca is None:
+            return None
+        return evento(
+            "crm_product",
+            {"external_id": str(p["id"])},
+            {"code": _texto(p.get("codigo")), "name": _texto(p.get("nome"))},
+            marca,
+        )
+
+    @staticmethod
+    def itens(pedido_id: Any, itens: list[dict]) -> dict:
+        """A lista inteira dos itens do pedido (troca a que estava). Item com número fora do formato fica de fora."""
+        lista = []
+        for item in itens:
+            preco = centavos(item.get("preco_unitario"))
+            try:
+                quantidade = Decimal(str(item.get("quantidade")))
+            except (InvalidOperation, ValueError):
+                continue
+            if preco is None or preco < 0 or not quantidade.is_finite() or quantidade < 0:
+                continue
+            lista.append(
+                {
+                    "product_external_id": _texto(item.get("produto_id")),
+                    "quantity": float(quantidade),
+                    "unit_price_cents": preco,
+                }
+            )
+        return {
+            "kind": "crm_order_items",
+            "source": FONTE,
+            "key": {"order_external_id": str(pedido_id)},
+            "values": {"items": lista},
+        }
+
     def sincronizacao(self, s: dict) -> dict | None:
         if s.get("ok") is None or s.get("disparo") not in DISPAROS or not s.get("iniciada_em"):
             return None  # rodada ainda em andamento: vem na próxima leitura

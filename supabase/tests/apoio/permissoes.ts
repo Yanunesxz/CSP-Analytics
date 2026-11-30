@@ -27,6 +27,7 @@ const NINGUEM: readonly PapelDoCatalogo[] = [];
 
 /** As upsert do worker que recebem a rodada e o lote (a checagem dos sites não tem rodada). */
 export const UPSERTS_COM_RODADA: readonly string[] = [
+  'replace_crm_order_items',
   'upsert_ad_accounts',
   'upsert_ad_activity_log',
   'upsert_ad_campaign_daily',
@@ -38,6 +39,7 @@ export const UPSERTS_COM_RODADA: readonly string[] = [
   'upsert_crm_funnels',
   'upsert_crm_leads',
   'upsert_crm_orders',
+  'upsert_crm_products',
   'upsert_crm_upstream_runs',
   'upsert_ga4_traffic_daily',
   'upsert_ig_account_daily',
@@ -174,6 +176,8 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'private.ingest_crm_funnel(jsonb,text,text,uuid)',
       'private.ingest_crm_lead(jsonb,text,text,uuid)',
       'private.ingest_crm_order(jsonb,text,text,uuid)',
+      'private.ingest_crm_order_items(jsonb,text,text,uuid)',
+      'private.ingest_crm_product(jsonb,text,text,uuid)',
       'private.ingest_crm_upstream_run(jsonb,text,text,uuid)',
       'private.ingest_ga4_traffic_daily(jsonb,text,text,uuid)',
       'private.ingest_ig_account(jsonb,text,text,uuid)',

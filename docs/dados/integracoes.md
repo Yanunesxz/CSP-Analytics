@@ -198,7 +198,8 @@ A primeira carga é uma rodada `backfill`, em blocos (no TikTok, 30 dias por cha
 | `negocios` | `id, codigo, cliente_id, marca_id, funil_id, origem, criado_em, atualizado_em` (`origem` já vem limpa, nota abaixo) | `crm_leads` (`kind = 'deal'`) | a cada 5 min pela janela de 3 dias em `atualizado_em` (seção 3.4), de todos os funis, e passada diária |
 | `leads_sdr` | `id, criado_em, atualizado_em, cliente_id` | `crm_leads` (`kind = 'sdr'`) | idem |
 | `pedidos` | `id, marca_id, cliente_id, status, criado_em, atualizado_em, vendedor_app` | `crm_orders` | a cada 5 min pela janela de 3 dias em `atualizado_em` (no pedido sem carimbo, `criado_em`), e passada diária |
-| `pedido_itens` | `pedido_id, quantidade, preco_unitario` | `crm_orders.total_cents` (soma) | com os pedidos da rodada |
+| `pedido_itens` | `pedido_id, quantidade, preco_unitario, produto_id` | `crm_orders.total_cents` (soma) e `crm_order_items` (a lista inteira troca a cada leitura do pedido) | com os pedidos da rodada |
+| `produtos` | `id, marca_id, codigo, nome` | `crm_products` (não apaga: o item aponta para ele) | inteiro na passada completa; na de 5 min, só os citados pelos itens |
 | `sincronizacoes` | `id, marca_id, disparo, iniciada_em, terminada_em, ok` | `crm_upstream_runs` | a cada 5 min, as últimas de cada marca |
 | view `clientes_utm` | `cliente_id, utm_source, utm_medium, utm_campaign` (das chaves `utm-source`, `utm-medium` e `utm-campaign` dos campos personalizados do cliente; sem `utm-term` nem `pagina-site`; já vêm limpas, nota abaixo) | `crm_customers.first_utm_*` | com os clientes |
 | view `clientes_compras_marca` | `cliente_id, marca_id, primeira_compra, ultima_compra, total_comprado` (`primeira_compra` vem sempre nula) | `crm_customer_brands` (`erp_first_purchase_on`, `erp_last_purchase_on`, `erp_total_purchased_cents` e, calculada na gravação, `erp_earliest_purchase_on`, decisão 0042) | com os clientes |
