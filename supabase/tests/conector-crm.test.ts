@@ -97,6 +97,16 @@ describe('conector do CSP 360: o que o worker gera, o banco grava', () => {
             where o.external_id = 'p1'`,
         ),
       ).toEqual([{ display_name: 'Ana' }]);
+      // O representante só de app ganha o nome do pedido; o do CRM fica com o nome de usuarios.
+      expect(
+        await s.linhas(
+          `select display_name, external_id is not null as do_crm from mkt.sales_reps
+            where display_name is not null order by display_name`,
+        ),
+      ).toEqual([
+        { display_name: 'Ana', do_crm: true },
+        { display_name: 'Bruno', do_crm: false },
+      ]);
       expect(
         await s.linhas(
           `select p.code, p.name, i.quantity::text, i.total_cents::int

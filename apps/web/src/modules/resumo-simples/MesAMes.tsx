@@ -19,6 +19,7 @@ import {
   ProdutosMaisVendidos,
   QuemMaisVendeu,
 } from './MaisDoMes';
+import { PALAVRAS_DO_PEDIDO, useTipoDePedido, type TipoDePedido } from './pedido';
 import { marcaDoResumo, porReal, reais } from './textos';
 
 const SEM_DADOS = 'Sem dados';
@@ -28,7 +29,7 @@ function contagem(valor: number | null): string {
 }
 
 /** As frases do mês corrente, só com o que existe (nada de "R$ 0" para o que não chegou). */
-export function frasesDoMes(m: MesDoResumo): string[] {
+export function frasesDoMes(m: MesDoResumo, tipo: TipoDePedido = 'enviado'): string[] {
   const frases: string[] = [];
   const quando = m.parcial ? `Em ${m.nome.split(' ')[0]}, até ${m.ateODia}` : `Em ${m.nome}`;
   if (m.investimento !== null) frases.push(`${quando}, foram **${reais(m.investimento)}** em anúncios.`);
@@ -45,7 +46,8 @@ export function frasesDoMes(m: MesDoResumo): string[] {
     frases.push(`Cada cliente novo que veio de anúncio custou **${reais(m.custoPorClienteNovo)}**.`);
   if (m.pedidos !== null && m.valorDosPedidos !== null)
     frases.push(
-      `Saíram **${plural(m.pedidos, 'pedido', 'pedidos')}**, somando **${reais(m.valorDosPedidos)}**.`,
+      (tipo === 'faturado' ? 'Faturaram' : 'Saíram') +
+        ` **${plural(m.pedidos, 'pedido', 'pedidos')}**, somando **${reais(m.valorDosPedidos)}**.`,
     );
   if (m.pedidosDeClientesNovos !== null && m.pedidosDeQuemJaComprava !== null && (m.pedidos ?? 0) > 0)
     frases.push(
@@ -128,6 +130,7 @@ const NUMEROS_DO_MES: Array<{
 ];
 
 function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
+  const tipo = useTipoDePedido();
   return (
     <>
       <section className="yn-card mkt-stack" aria-labelledby="resumo-mes">
@@ -138,7 +141,7 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
           <h2 id="resumo-mes">Em poucas palavras</h2>
         </div>
         <div className="grid gap-2 text-lg">
-          {frasesDoMes(m).map((frase) => (
+          {frasesDoMes(m, tipo).map((frase) => (
             <p key={frase} className="m-0">
               <Destaque texto={frase} />
             </p>
@@ -154,7 +157,9 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
             const valor = m[n.chave];
             return (
               <div key={n.chave} className="yn-card yn-kpi">
-                <p className="yn-eyebrow">{n.titulo}</p>
+                <p className="yn-eyebrow">
+                  {n.chave === 'valorDosPedidos' ? PALAVRAS_DO_PEDIDO[tipo].titulo : n.titulo}
+                </p>
                 {valor === null ? (
                   <p className="yn-kpi__value yn-kpi__value--empty">{SEM_DADOS}</p>
                 ) : (
@@ -163,7 +168,13 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
                 {n.contagem && valor !== null && m[n.contagem] !== null ? (
                   <span className="yn-kpi__delta">{plural(m[n.contagem]!, 'pedido', 'pedidos')}</span>
                 ) : null}
-                <p className="yn-muted m-0 text-sm">{n.explicacao}</p>
+                <p className="yn-muted m-0 text-sm">
+                  {tipo === 'faturado' && n.chave === 'valorDosPedidos'
+                    ? 'O valor dos pedidos faturados, no dia em que saíram.'
+                    : tipo === 'faturado' && n.chave === 'valorDosPedidosDeClientesNovos'
+                      ? 'Dos pedidos faturados, os de quem comprou pela primeira vez.'
+                      : n.explicacao}
+                </p>
               </div>
             );
           })}
@@ -227,13 +238,14 @@ function pedidosEValor(pedidos: number | null, valor: number | null): string {
 }
 
 function NumerosDoMesEmLista({ m }: { m: NumerosDoMes }) {
+  const tipo = useTipoDePedido();
   return (
     <dl className="yn-dl yn-dl--rows">
       {OS_NUMEROS.map((n) => {
         const valor = m[n.chave];
         return (
           <div key={n.chave}>
-            <dt>{n.titulo}</dt>
+            <dt>{n.chave === 'pedidos' ? PALAVRAS_DO_PEDIDO[tipo].titulo : n.titulo}</dt>
             <dd className={valor === null ? 'yn-muted' : undefined}>
               {valor === null ? VAZIO : n.dinheiro ? reais(valor) : numero(valor)}
             </dd>
@@ -294,7 +306,7 @@ function DeOndeVieram({ m }: { m: MesDoResumo }) {
             legenda={`De onde vieram os interessados e os clientes novos de ${m.nome}`}
           />
           <p className="yn-muted m-0 text-xs">
-            Vendas: o valor dos pedidos enviados no mês pelos clientes que chegaram por aquela origem. É
+            Vendas: o valor dos pedidos do mês (enviados ou faturados, como escolhido no topo) pelos clientes que chegaram por aquela origem. É
             estimado: a origem é a do primeiro contato do cliente no CRM (UTM, site de onde veio ou a origem
             escrita lá). É valor de pedido, não faturado. O gasto, o custo e o retorno só existem nos
             anúncios.

@@ -111,3 +111,13 @@ describe('mesesComDado', () => {
     expect(mesesComDado([zerado('2026-11'), zerado('2026-10')]).map((m) => m.chave)).toEqual(['2026-11']);
   });
 });
+
+describe('pedido faturado', () => {
+  it('a frase dos pedidos diz faturaram; o resto fica igual', () => {
+    const enviado = frasesDoMes(BASE);
+    const faturado = frasesDoMes(BASE, 'faturado');
+    expect(faturado.some((f) => f.startsWith('Faturaram **'))).toBe(true);
+    expect(enviado.some((f) => f.startsWith('Saíram **'))).toBe(true);
+    expect(faturado).toHaveLength(enviado.length);
+  });
+});

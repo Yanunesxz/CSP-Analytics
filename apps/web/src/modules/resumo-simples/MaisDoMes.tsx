@@ -10,6 +10,7 @@ import type { MesDoResumo, ProdutoNoMes, VendedorNoMes } from '../../data/querie
 import { GraficoColunas, type ColunaDoGrafico } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
 import { useFiltros, type Marca } from '../../lib/url-state';
+import { PALAVRAS_DO_PEDIDO, useTipoDePedido, type TipoDePedido } from './pedido';
 import { reais } from './textos';
 
 /* ---------- Marca ---------- */
@@ -49,7 +50,7 @@ const SERIES: Array<{ serie: SerieDoGrafico; rotulo: string; descricao: string }
   {
     serie: 'pedidos',
     rotulo: 'Valor dos pedidos',
-    descricao: 'O valor dos pedidos enviados em cada mês (não é faturado).',
+    descricao: 'O valor dos pedidos em cada mês, enviados ou faturados, como escolhido no topo.',
   },
 ];
 
@@ -122,7 +123,7 @@ export interface EtapaDoFunil {
 }
 
 /** As etapas do funil, só com o que existe; sem base nenhuma, vazio. */
-export function etapasDoFunil(m: MesDoResumo): EtapaDoFunil[] {
+export function etapasDoFunil(m: MesDoResumo, tipo: TipoDePedido = 'enviado'): EtapaDoFunil[] {
   const etapas: EtapaDoFunil[] = [];
   if (m.site)
     etapas.push({ titulo: plural(m.site.visitas, 'visita no site', 'visitas no site'), meta: null });
@@ -144,14 +145,14 @@ export function etapasDoFunil(m: MesDoResumo): EtapaDoFunil[] {
     });
   if (m.pedidos !== null)
     etapas.push({
-      titulo: `${plural(m.pedidos, 'pedido enviado', 'pedidos enviados')}`,
+      titulo: plural(m.pedidos, PALAVRAS_DO_PEDIDO[tipo].um, PALAVRAS_DO_PEDIDO[tipo].varios),
       meta: m.valorDosPedidos !== null ? reais(m.valorDosPedidos) : null,
     });
   return etapas;
 }
 
 export function FunilDoMes({ m }: { m: MesDoResumo }) {
-  const etapas = etapasDoFunil(m);
+  const etapas = etapasDoFunil(m, useTipoDePedido());
   if (etapas.length < 2) return null;
   return (
     <section className="yn-card mkt-stack" aria-labelledby="resumo-funil">
@@ -228,6 +229,7 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
   const [params, setParams] = useSearchParams();
   const filtro = filtroDaUrl(params.get('vendedor'));
   const verTodos = params.get('vendedores') === 'todos';
+  const tipo = useTipoDePedido();
   const mudar = (chave: string, valor: string | null) =>
     setParams(
       (atual) => {
@@ -263,7 +265,7 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
         ))}
       </div>
       {lista.length === 0 ? (
-        <p className="yn-muted m-0 text-sm">Nenhum pedido enviado deste tipo de vendedor no mês.</p>
+        <p className="yn-muted m-0 text-sm">Nenhum {PALAVRAS_DO_PEDIDO[tipo].um} deste tipo de vendedor no mês.</p>
       ) : (
         <ol className="yn-ranking mkt-vendedores">
           {lista.map((v) => (
@@ -300,7 +302,7 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
         </p>
       ) : null}
       <p className="yn-muted m-0 text-xs">
-        Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem esse papel no CRM (aparece
+        {PALAVRAS_DO_PEDIDO[tipo].aviso} Vendedora interna é quem tem esse papel no CRM (aparece
         mesmo sem venda no mês); o resto é representante. O nome vem do CRM, ou o que você deu em Configurações; sem nenhum,
         aparece o código.
       </p>
@@ -320,6 +322,7 @@ export function quantidadeDoProduto(p: ProdutoNoMes): string {
 }
 
 export function ProdutosMaisVendidos({ m }: { m: MesDoResumo }) {
+  const tipo = useTipoDePedido();
   if (m.produtos === null) return null;
   return (
     <section className="yn-card mkt-stack" aria-labelledby="resumo-produtos">
@@ -347,8 +350,9 @@ export function ProdutosMaisVendidos({ m }: { m: MesDoResumo }) {
         </ol>
       )}
       <p className="yn-muted m-0 text-xs">
-        Valor dos itens nos pedidos enviados do mês, não faturado. Item digitado à mão, fora do cadastro de
-        produtos, não entra.
+        Valor dos itens nos {PALAVRAS_DO_PEDIDO[tipo].varios} do mês
+        {tipo === 'faturado' ? ' (em ajuste no app)' : ', não faturado'}. Item digitado à mão, fora do cadastro
+        de produtos, não entra.
       </p>
     </section>
   );
