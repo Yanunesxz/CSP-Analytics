@@ -140,6 +140,7 @@ As ações do `rules.ts` estavam em português (`ver_numeros`…). Viram código
 | `gerir_usuarios` | `manage_users` ² | Convidar pessoas, definir papéis e tirar acesso | sim | não |
 | `ver_diagnostico` | `view_diagnostics` | Abrir o Diagnóstico | sim | não |
 | `editar_configuracoes` | `edit_settings` | Mudar tema, marca padrão, avisos e meus filtros | sim | sim |
+| `dar_apelido_ao_vendedor` | `name_sales_reps` | Dar nome aos códigos de vendedor (decisão 0046) | sim | não |
 
 `configure_traffic` existe porque "Mudar limite" usava `aprovar_acao` sem ação própria (`trafego-ia.md`) e a troca
 de operador (decisão 0008) não tinha dono.

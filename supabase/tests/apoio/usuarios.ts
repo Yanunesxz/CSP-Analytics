@@ -31,6 +31,7 @@ export const PODE: Readonly<Record<Papel, readonly string[]>> = {
     'manage_users',
     'view_diagnostics',
     'edit_settings',
+    'name_sales_reps',
   ],
   traffic_manager: [
     'view_numbers',

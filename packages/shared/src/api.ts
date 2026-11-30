@@ -133,6 +133,29 @@ export interface ApiKpiMonthOrigin {
   return_on_ad_spend: number | null;
 }
 
+/** Tipo do vendedor (decisão 0046): login no CRM = vendedora interna; o resto = representante; `none` = sem vendedor. */
+export type ApiSellerKind = 'internal_seller' | 'field_rep' | 'none';
+
+export interface ApiKpiMonthSeller {
+  /** `REP-0001`; nulo na linha dos pedidos sem vendedor. */
+  code: string | null;
+  /** O nome que o dono deu ao código (decisão 0046). */
+  nickname: string | null;
+  kind: ApiSellerKind;
+  orders: number;
+  orders_total_cents: number;
+  new_customer_orders: number;
+}
+
+/** `api.list_sales_reps()`: os vendedores para o dono dar apelido, quem mais vendeu em 90 dias primeiro. */
+export interface ApiSalesRep {
+  code: string;
+  kind: Exclude<ApiSellerKind, 'none'>;
+  nickname: string | null;
+  orders_90d: number;
+  orders_90d_cents: number;
+}
+
 /** Resumo simples no banco: um item por mês, do mais novo para o mais antigo (api.kpi_months). */
 export interface ApiKpiMonths {
   months: Array<
@@ -157,6 +180,18 @@ export interface ApiKpiMonths {
       } | null;
       /** Visitas do site (GA4); `null` sem GA4 ou antes do primeiro dia lido. */
       site: { sessions: number; by_channel: Array<{ channel: ApiGa4Channel; sessions: number }> } | null;
+      /** Quem mais vendeu: os 5 maiores de cada tipo e, por último, os pedidos sem vendedor; `null` antes do CSP 360. */
+      by_seller: ApiKpiMonthSeller[] | null;
+      /** Os 10 produtos que mais venderam (valor dos itens dos pedidos enviados); `null` antes do CSP 360. */
+      by_product: Array<{
+        code: string;
+        name: string;
+        quantity: number;
+        orders: number;
+        total_cents: number;
+      }> | null;
+      /** Taxas aproximadas do mês (o que aconteceu no mês, não a mesma pessoa passo a passo). */
+      funnel: { lead_rate: number | null; new_customer_rate: number | null };
     }
   >;
   coverage: {
