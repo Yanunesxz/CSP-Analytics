@@ -1,0 +1,196 @@
+// api.kpi_months, o Resumo simples no banco (docs/dados/metricas.md, seções 3.4 a 3.6, 4.3 e 6.1): os números de cada
+// mês, do mais novo para o mais antigo, com as mesmas contas da Visão geral, a linha de cada marca em "As duas" e
+// "Sem dados" (nulo) no mês inteiro antes do primeiro dado de uma fonte.
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type Sessao, abrirBanco, aplicarFixture, caso, postgres, usuario } from '../apoio/banco';
+import { DONO, EX_GESTOR, GESTOR, SEM_PERFIL } from '../apoio/usuarios';
+
+const CONTA = '00000000-0000-4000-8000-0000000007a1';
+const CAMPANHA = '00000000-0000-4000-8000-0000000007b1';
+const CAMPANHA_FUNDO = '00000000-0000-4000-8000-0000000007b2';
+
+interface Numeros {
+  investment_cents: number | null;
+  leads: number | null;
+  new_customers: number | null;
+  attributed_new_customers: number | null;
+  cost_per_new_customer_cents: number | null;
+  orders: number | null;
+  orders_total_cents: number | null;
+}
+interface Mes extends Numeros {
+  month: string;
+  from: string;
+  to: string;
+  is_partial: boolean;
+  by_brand: (Numeros & { brand: string })[];
+}
+interface Resposta {
+  has_data: boolean;
+  months: Mes[];
+  coverage: { ads: boolean; csp360: boolean; ads_since: string | null; csp360_since: string | null };
+}
+
+let db: PGlite;
+
+beforeAll(async () => {
+  db = await abrirBanco();
+  await aplicarFixture(db, 'usuarios');
+});
+
+afterAll(async () => {
+  await db.close();
+});
+
+/** Hoje é 20/11/2026, 10 h em São Paulo. A conta Meta da Corpo Sensual gastou em 10/10 e em 08, 15, 19 e 20/11. */
+async function prepararMeta(s: Sessao, opcoes: { comBase?: boolean } = {}): Promise<void> {
+  const comBase = opcoes.comBase ?? true;
+  await s.exec(`
+    insert into test.clock (now_at) values ('2026-11-20 10:00:00-03');
+    insert into mkt.ad_accounts (id, brand_id, platform, source, external_id, name, first_read_at)
+    select '${CONTA}', b.id, 'meta', 'meta_ads', '900000000000777', 'Conta CS', ${comBase ? "'2026-11-20 09:00:00-03'" : 'null'}
+      from mkt.brands b where b.code = 'cs';
+    update mkt.connectors set first_success_at = ${comBase ? "'2026-11-20 09:00:00-03'" : 'null'},
+                              last_success_at = ${comBase ? "'2026-11-20 09:00:00-03'" : 'null'}
+     where code = 'meta';
+    insert into mkt.campaigns (id, ad_account_id, brand_id, platform, source, external_id, name, status, managed_by)
+    select v.id::uuid, a.id, a.brand_id, a.platform, a.source, v.ext, v.nome, 'active', v.op::mkt.operator
+      from mkt.ad_accounts a,
+           (values ('${CAMPANHA}', '1201', 'cs-topo', 'human'), ('${CAMPANHA_FUNDO}', '1202', 'cs-fundo', 'human'))
+             as v(id, ext, nome, op)
+     where a.id = '${CONTA}';
+    insert into mkt.ad_campaign_daily (campaign_id, brand_id, platform, metric_on, spend_cents, impressions, clicks,
+                                       source, fetched_at)
+    select c.id, c.brand_id, c.platform, v.dia::date, v.gasto, v.imp, v.cli, 'meta_ads', now()
+      from mkt.campaigns c,
+           (values ('${CAMPANHA}', '2026-10-10', 15000, 1500, 15),
+                   ('${CAMPANHA}', '2026-11-08', 10000, 1000, 10),
+                   ('${CAMPANHA}', '2026-11-15', 20000, 2000, 20),
+                   ('${CAMPANHA_FUNDO}', '2026-11-19', 5000, 500, 5),
+                   ('${CAMPANHA}', '2026-11-20', 7000, 700, 7)) as v(camp, dia, gasto, imp, cli)
+     where c.id = v.camp::uuid;`);
+}
+
+
+/**
+ * O CSP 360 em novembro (o mesmo da Visão geral):
+ *   A: lead com UTM da campanha 1201 em 15/11 e 1º pedido em 17/11 (R$ 500,00): novo e atribuído;
+ *   B: lead sem UTM em 16/11 e 1º pedido em 18/11 (R$ 200,00): novo, sem campanha;
+ *   C: lead do SDR, sem marca, em 19/11, sem pedido;
+ *   D: pedido em 18/11 (R$ 100,00), mas o ERP já o via comprando em janeiro: não é novo.
+ */
+async function prepararCrm(s: Sessao): Promise<void> {
+  await s.exec(`
+    update mkt.connectors set first_success_at = '2026-11-20 09:00:00-03', last_success_at = '2026-11-20 09:00:00-03'
+     where code = 'csp360';
+    insert into mkt.crm_customers (id, external_id, code, crm_status, source_created_at, last_seen_at)
+    values ('00000000-0000-4000-8000-0000000007c1', 'a', 'CLI-A', 'active', '2026-11-15 10:00:00-03', now()),
+           ('00000000-0000-4000-8000-0000000007c2', 'b', 'CLI-B', 'active', '2026-11-16 10:00:00-03', now()),
+           ('00000000-0000-4000-8000-0000000007c3', 'c', 'CLI-C', 'prospect', '2026-11-19 10:00:00-03', now()),
+           ('00000000-0000-4000-8000-0000000007c4', 'd', 'CLI-D', 'active', '2025-01-01 10:00:00-03', now());
+    insert into mkt.crm_leads (kind, external_id, code, brand_id, customer_id, utm_source, utm_medium, utm_campaign,
+                               source_created_at, last_seen_at)
+    select v.kind::mkt.lead_kind, v.ext, v.code, case when v.marca then b.id end, v.cli::uuid, v.src, v.med, v.camp,
+           v.em::timestamptz, now()
+      from mkt.brands b,
+           (values ('deal', 'n-a', 'NEG-A', true, '00000000-0000-4000-8000-0000000007c1', 'facebook', 'cpc', '1201',
+                    '2026-11-15 10:00:00-03'),
+                   ('deal', 'n-b', 'NEG-B', true, '00000000-0000-4000-8000-0000000007c2', null, null, null,
+                    '2026-11-16 10:00:00-03'),
+                   ('sdr', 's-c', 'SDR-C', false, '00000000-0000-4000-8000-0000000007c3', null, null, null,
+                    '2026-11-19 10:00:00-03'))
+             as v(kind, ext, code, marca, cli, src, med, camp, em)
+     where b.code = 'cs';
+    insert into mkt.crm_orders (external_id, brand_id, customer_id, status, total_cents, sent_at, source_created_at,
+                                last_seen_at)
+    select v.ext, b.id, v.cli::uuid, 'sent', v.total, v.em::timestamptz, v.em::timestamptz, now()
+      from mkt.brands b,
+           (values ('p-a', '00000000-0000-4000-8000-0000000007c1', 50000, '2026-11-17 10:00:00-03'),
+                   ('p-b', '00000000-0000-4000-8000-0000000007c2', 20000, '2026-11-18 10:00:00-03'),
+                   ('p-d', '00000000-0000-4000-8000-0000000007c4', 10000, '2026-11-18 11:00:00-03'))
+             as v(ext, cli, total, em)
+     where b.code = 'cs';
+    insert into mkt.crm_customer_brands (customer_id, brand_id, erp_earliest_purchase_on, last_seen_at)
+    select '00000000-0000-4000-8000-0000000007c4', b.id, '2026-01-10', now() from mkt.brands b where b.code = 'cs';`);
+}
+
+
+async function meses(s: Sessao, filtros: Record<string, unknown> = {}): Promise<Resposta> {
+  return s.valor<Resposta>('select api.kpi_months($1::jsonb)', [JSON.stringify(filtros)]);
+}
+
+describe('api.kpi_months', () => {
+  it('um item por mês, do mais novo ao mais antigo, com as contas da Visão geral', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s);
+      await prepararCrm(s);
+      await s.como(usuario(DONO));
+      const r = await meses(s, { period: 'this_month', compare: true });
+      expect(r.has_data).toBe(true);
+      expect(r.months.map((m) => [m.month, m.is_partial])).toEqual([
+        ['2026-11', true],
+        ['2026-10', false],
+      ]);
+      const [nov, out] = r.months;
+      expect(nov?.from).toBe('2026-11-01');
+      expect(nov?.to).toBe('2026-11-20');
+      expect(nov?.investment_cents).toBe(42000);
+      expect(nov?.leads).toBe(3);
+      expect(nov?.new_customers).toBe(2);
+      expect(nov?.attributed_new_customers).toBe(1);
+      expect(nov?.cost_per_new_customer_cents).toBe(42000);
+      expect(nov?.orders).toBe(3);
+      expect(nov?.orders_total_cents).toBe(80000);
+      // Outubro: gasto lido, mas o CSP 360 só tem dado a partir de novembro: "Sem dados", nunca 0.
+      expect(out?.investment_cents).toBe(15000);
+      expect(out?.leads).toBeNull();
+      expect(out?.new_customers).toBeNull();
+      expect(out?.cost_per_new_customer_cents).toBeNull();
+      expect(out?.orders).toBeNull();
+      expect(r.coverage.ads_since).toBe('2026-10-10');
+    });
+  });
+
+  it('em "As duas", a linha de cada marca; a marca sem conta fica sem investimento', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s);
+      await prepararCrm(s);
+      await s.como(usuario(DONO));
+      const nov = (await meses(s)).months[0];
+      expect(nov?.by_brand.map((b) => [b.brand, b.investment_cents, b.new_customers, b.orders])).toEqual([
+        ['cs', 42000, 2, 3],
+        ['plumene', null, 0, 0],
+      ]);
+      const so = await meses(s, { brand: 'cs' });
+      expect(so.months[0]?.by_brand).toEqual([]);
+      expect(so.months[0]?.investment_cents).toBe(42000);
+    });
+  });
+
+  it('sem nenhuma fonte, nada a mostrar', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s, { comBase: false });
+      await s.como(usuario(DONO));
+      const r = await meses(s);
+      expect(r.has_data).toBe(false);
+      expect(r.months.every((m) => m.investment_cents === null && m.leads === null)).toBe(true);
+    });
+  });
+
+  it('o gestor de tráfego lê; sem perfil ativo é KPI-403; filtro desconhecido é KPI-400', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s);
+      await s.como(usuario(GESTOR));
+      expect((await meses(s)).months[0]?.investment_cents).toBe(42000);
+      const e400 = await s.erro('PT400', `select api.kpi_months('{"marca": "cs"}')`);
+      expect(e400.message).toBe('KPI-400');
+    });
+    for (const quem of [usuario(EX_GESTOR), usuario(SEM_PERFIL)]) {
+      await caso(db, quem, async (s) => {
+        const e = await s.erro('PT403', `select api.kpi_months('{}')`);
+        expect(e.message).toBe('KPI-403');
+      });
+    }
+  });
+});
