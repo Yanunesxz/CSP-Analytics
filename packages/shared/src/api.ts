@@ -3,7 +3,7 @@
  * como o banco devolve; a tela traduz pelo `labels.ts`. Número sem base vem `null` ("Sem dados"), nunca 0.
  */
 
-import type { Brand, ConnectorStatus, GeoSource, IgMediaType, Platform } from './types';
+import type { Brand, ConnectorStatus, GeoSource, IgMediaType, LeadSource, Platform } from './types';
 
 /** Número com comparação: o valor de até agora e a variação só com os dias completos da fonte. */
 export interface ApiMetric {
@@ -115,6 +115,16 @@ export interface ApiKpiMonthNumbers {
   orders_total_cents: number | null;
 }
 
+/** Uma origem no mês: o gasto e o custo só nas origens pagas (Meta, TikTok, Google), com base de mídia. */
+export interface ApiKpiMonthOrigin {
+  origin: LeadSource;
+  leads: number;
+  new_customers: number;
+  attributed_new_customers: number;
+  investment_cents: number | null;
+  cost_per_new_customer_cents: number | null;
+}
+
 /** Resumo simples no banco: um item por mês, do mais novo para o mais antigo (api.kpi_months). */
 export interface ApiKpiMonths {
   months: Array<
@@ -127,9 +137,20 @@ export interface ApiKpiMonths {
       is_partial: boolean;
       /** Só em "As duas". */
       by_brand: Array<ApiKpiMonthNumbers & { brand: Brand }>;
+      /** De onde vieram: só as origens com algum número; `null` antes do CSP 360. */
+      by_origin: ApiKpiMonthOrigin[] | null;
+      /** Visitas do site (GA4); `null` sem GA4 ou antes do primeiro dia lido. */
+      site: { sessions: number; by_channel: Array<{ channel: ApiGa4Channel; sessions: number }> } | null;
     }
   >;
-  coverage: { ads: boolean; csp360: boolean; ads_since: string | null; csp360_since: string | null };
+  coverage: {
+    ads: boolean;
+    csp360: boolean;
+    ga4: boolean;
+    ads_since: string | null;
+    csp360_since: string | null;
+    ga4_since: string | null;
+  };
   has_data: boolean;
   updated_at: string | null;
 }

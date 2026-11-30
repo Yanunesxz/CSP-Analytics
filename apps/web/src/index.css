@@ -85,6 +85,56 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
+/* No celular, dois indicadores por linha (seção 5 do padrão: "1 ou 2 por linha"), com o card mais enxuto,
+   para a tela não virar uma coluna de cards enormes. */
+@container (max-width: 640px) {
+  .mkt-grid-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .mkt-grid-kpis > .yn-kpi {
+    padding: var(--space-4);
+  }
+
+  .mkt-grid-kpis .yn-kpi__value {
+    font-size: var(--text-xl);
+    overflow-wrap: anywhere;
+  }
+
+  .mkt-grid-kpis .yn-kpi__delta,
+  .mkt-grid-kpis .yn-kpi p:not(.yn-kpi__value):not(.yn-eyebrow) {
+    font-size: var(--text-xs);
+  }
+}
+
+/* Tabela com "Mostrar mais" */
+.mkt-tabela {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mkt-tabela__mais {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Barra do topo no celular: a escolha de visão fica só com os ícones, na mesma linha da ação */
+@media (max-width: 768px) {
+  .yn-topbar .mkt-visao__rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Dois blocos lado a lado (gráfico + tabela, duas marcas) que empilham quando aperta */
 .mkt-grid-2 {
   display: grid;
@@ -237,4 +287,75 @@
   display: grid;
   gap: var(--space-4);
   margin-top: var(--space-2);
+}
+
+/* Resumo simples: um cartão por mês que abre o detalhe (de onde vieram, site, marcas) */
+.mkt-meses {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mkt-mes {
+  padding: 0;
+}
+
+.mkt-mes > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  padding: var(--space-4) var(--space-5);
+  list-style: none;
+  cursor: pointer;
+}
+
+.mkt-mes > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mkt-mes > summary:hover {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+
+.mkt-mes__titulo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mkt-mes__titulo strong {
+  font-weight: var(--weight-semibold);
+}
+
+.mkt-mes__seta {
+  flex: none;
+  color: var(--color-text-muted);
+  transition: transform var(--duration-fast);
+}
+
+.mkt-mes[open] .mkt-mes__seta {
+  transform: rotate(180deg);
+}
+
+.mkt-mes__corpo {
+  display: grid;
+  gap: var(--space-6);
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.mkt-mes__bloco {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (max-width: 768px) {
+  .mkt-mes > summary {
+    padding-inline: var(--space-4);
+  }
+
+  .mkt-mes__corpo {
+    padding-inline: var(--space-4);
+  }
 }

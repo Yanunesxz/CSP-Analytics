@@ -3,7 +3,7 @@
  * só muda o formato e escreve o nome do mês; nunca soma, conta ou divide (decisão 0034; o banco faz a conta).
  */
 
-import type { ApiKpiMonthNumbers, ApiKpiMonths, Brand } from '@csp-mkt/shared';
+import type { ApiGa4Channel, ApiKpiMonthNumbers, ApiKpiMonths, Brand, LeadSource } from '@csp-mkt/shared';
 
 export interface NumerosDoMes {
   investimento: number | null;
@@ -27,6 +27,19 @@ export interface MesDoResumo extends NumerosDoMes {
   /** "30/11" */
   ateODia: string;
   porMarca: Array<NumerosDoMes & { marca: Brand }>;
+  /** De onde vieram; `null` = "Sem dados" (antes do CSP 360). */
+  porOrigem: OrigemNoMes[] | null;
+  /** Visitas do site; `null` = "Sem dados" (sem GA4 no mês). */
+  site: { visitas: number; porCanal: Array<{ canal: ApiGa4Channel; visitas: number }> } | null;
+}
+
+export interface OrigemNoMes {
+  origem: LeadSource;
+  interessados: number;
+  clientesNovos: number;
+  clientesDeAnuncio: number;
+  investimento: number | null;
+  custoPorClienteNovo: number | null;
 }
 
 export interface MesAMes {
@@ -82,6 +95,21 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
       parcial: m.is_partial,
       ateODia: diaEMes(m.to),
       porMarca: m.by_brand.map((b) => ({ ...numeros(b), marca: b.brand })),
+      porOrigem:
+        m.by_origin?.map((o) => ({
+          origem: o.origin,
+          interessados: o.leads,
+          clientesNovos: o.new_customers,
+          clientesDeAnuncio: o.attributed_new_customers,
+          investimento: o.investment_cents,
+          custoPorClienteNovo: o.cost_per_new_customer_cents,
+        })) ?? null,
+      site: m.site
+        ? {
+            visitas: m.site.sessions,
+            porCanal: m.site.by_channel.map((c) => ({ canal: c.channel, visitas: c.sessions })),
+          }
+        : null,
     })),
   };
 }

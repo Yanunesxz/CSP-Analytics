@@ -9,6 +9,7 @@ import { DONO, EX_GESTOR, GESTOR, SEM_PERFIL } from '../apoio/usuarios';
 const CONTA = '00000000-0000-4000-8000-0000000007a1';
 const CAMPANHA = '00000000-0000-4000-8000-0000000007b1';
 const CAMPANHA_FUNDO = '00000000-0000-4000-8000-0000000007b2';
+const PROPRIEDADE = '00000000-0000-4000-8000-0000000007d1';
 
 interface Numeros {
   investment_cents: number | null;
@@ -19,7 +20,17 @@ interface Numeros {
   orders: number | null;
   orders_total_cents: number | null;
 }
+interface Origem {
+  origin: string;
+  leads: number;
+  new_customers: number;
+  attributed_new_customers: number;
+  investment_cents: number | null;
+  cost_per_new_customer_cents: number | null;
+}
 interface Mes extends Numeros {
+  by_origin: Origem[] | null;
+  site: { sessions: number; by_channel: { channel: string; sessions: number }[] } | null;
   month: string;
   from: string;
   to: string;
@@ -72,6 +83,7 @@ async function prepararMeta(s: Sessao, opcoes: { comBase?: boolean } = {}): Prom
      where c.id = v.camp::uuid;`);
 }
 
+
 /**
  * O CSP 360 em novembro (o mesmo da Visão geral):
  *   A: lead com UTM da campanha 1201 em 15/11 e 1º pedido em 17/11 (R$ 500,00): novo e atribuído;
@@ -112,6 +124,24 @@ async function prepararCrm(s: Sessao): Promise<void> {
      where b.code = 'cs';
     insert into mkt.crm_customer_brands (customer_id, brand_id, erp_earliest_purchase_on, last_seen_at)
     select '00000000-0000-4000-8000-0000000007c4', b.id, '2026-01-10', now() from mkt.brands b where b.code = 'cs';`);
+}
+
+
+/** O GA4 da Corpo Sensual em novembro: 10 visitas do Instagram em 17/11 e 20 da busca em 18/11. */
+async function prepararGa4(s: Sessao): Promise<void> {
+  await s.exec(`
+    insert into mkt.web_properties (id, brand_id, kind, source, external_id, host, first_read_at)
+    select '${PROPRIEDADE}', b.id, 'ga4_property', 'ga4', '123456789', 'corposensual.example', '2026-11-20 09:00:00-03'
+      from mkt.brands b where b.code = 'cs';
+    update mkt.connectors set first_success_at = '2026-11-20 09:00:00-03', last_success_at = '2026-11-20 09:00:00-03'
+     where code = 'ga4';
+    insert into mkt.ga4_traffic_daily (web_property_id, brand_id, metric_on, session_source, session_medium,
+                                       channel_group_raw, sessions, lead_events, fetched_at)
+    select w.id, w.brand_id, v.dia::date, v.origem, v.meio, v.canal, v.sessoes, 0, '2026-11-20 09:00:00-03'
+      from mkt.web_properties w,
+           (values ('2026-11-17', 'instagram', 'social', 'Organic Social', 10),
+                   ('2026-11-18', 'google', 'organic', 'Organic Search', 20)) as v(dia, origem, meio, canal, sessoes)
+     where w.id = '${PROPRIEDADE}';`);
 }
 
 async function meses(s: Sessao, filtros: Record<string, unknown> = {}): Promise<Resposta> {
@@ -173,6 +203,38 @@ describe('api.kpi_months', () => {
       const r = await meses(s);
       expect(r.has_data).toBe(false);
       expect(r.months.every((m) => m.investment_cents === null && m.leads === null)).toBe(true);
+    });
+  });
+
+  it('cada mês diz de onde vieram (com o gasto da plataforma) e quantas visitas o site teve', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s);
+      await prepararCrm(s);
+      await prepararGa4(s);
+      await s.como(usuario(DONO));
+      const [nov, out] = (await meses(s)).months;
+      const meta = nov?.by_origin?.find((o) => o.origin === 'meta');
+      expect(meta).toEqual({
+        origin: 'meta',
+        leads: 1,
+        new_customers: 1,
+        attributed_new_customers: 1,
+        investment_cents: 42000,
+        cost_per_new_customer_cents: 42000,
+      });
+      // Só as origens com algum número; a soma dos interessados bate com o total do mês.
+      expect(nov?.by_origin?.reduce((t, o) => t + o.leads, 0)).toBe(nov?.leads);
+      expect(nov?.by_origin?.some((o) => o.origin === 'tiktok')).toBe(false);
+      expect(nov?.site).toEqual({
+        sessions: 30,
+        by_channel: [
+          { channel: 'organic_search', sessions: 20 },
+          { channel: 'organic_social', sessions: 10 },
+        ],
+      });
+      // Outubro: antes do CSP 360 e do GA4, "Sem dados".
+      expect(out?.by_origin).toBeNull();
+      expect(out?.site).toBeNull();
     });
   });
 
