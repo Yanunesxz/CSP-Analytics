@@ -23,6 +23,8 @@ const BASE: MesDoResumo = {
   porOrigem: null,
   anuncios: null,
   site: null,
+  vendedores: null,
+  funil: { interessadosPorVisita: null, clientesPorInteressado: null },
 };
 
 describe('frasesDoMes', () => {

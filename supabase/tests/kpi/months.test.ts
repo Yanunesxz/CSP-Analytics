@@ -279,6 +279,48 @@ describe('api.kpi_months', () => {
     });
   });
 
+  it('o funil do mês e quem mais vendeu, separando vendedora interna (login no CRM) de representante', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararCrm(s);
+      await prepararGa4(s);
+      // A interna veio de usuarios do CRM (external_id); o representante só pelo login do app.
+      const [interna, rep] = await s.linhas<{ id: string; code: string }>(`
+        insert into mkt.sales_reps (external_id, last_seen_at) values ('u-1', now()), (null, now())
+        returning id, code`);
+      await s.exec(`
+        update mkt.crm_orders set sales_rep_id = '${interna!.id}' where external_id = 'p-a';
+        update mkt.crm_orders set sales_rep_id = '${rep!.id}' where external_id in ('p-b', 'p-d');`);
+      await s.como(usuario(DONO));
+      expect(await s.valor(`select api.set_sales_rep_nickname($1, '  Ana  ')`, [interna!.code])).toBe('Ana');
+
+      const r = await s.valor<{ months: Record<string, unknown>[] }>(`select api.kpi_months('{}')`);
+      const nov = r.months[0]!;
+      // 3 interessados em 30 visitas; 2 clientes novos em 3 interessados.
+      expect(nov.funnel).toEqual({ lead_rate: 0.1, new_customer_rate: 0.6667 });
+      expect(nov.by_seller).toEqual([
+        { code: interna!.code, nickname: 'Ana', kind: 'internal_seller', orders: 1, orders_total_cents: 50000,
+          new_customer_orders: 1 },
+        { code: rep!.code, nickname: null, kind: 'field_rep', orders: 2, orders_total_cents: 30000,
+          new_customer_orders: 1 },
+      ]);
+
+      const lista = await s.linhas(`select * from api.list_sales_reps()`);
+      expect(lista).toEqual([
+        { code: interna!.code, kind: 'internal_seller', nickname: 'Ana', orders_90d: 1, orders_90d_cents: 50000 },
+        { code: rep!.code, kind: 'field_rep', nickname: null, orders_90d: 2, orders_90d_cents: 30000 },
+      ]);
+      // Vazio apaga; e-mail ou telefone no apelido é recusado; código que não existe, REP-404.
+      expect(await s.valor(`select api.set_sales_rep_nickname($1, '')`, [interna!.code])).toBeNull();
+      expect((await s.erro('PT422', `select api.set_sales_rep_nickname('${rep!.code}', 'ana@exemplo.com')`)).message)
+        .toBe('REP-422');
+      expect((await s.erro('PT404', `select api.set_sales_rep_nickname('REP-9999', 'Bia')`)).message).toBe('REP-404');
+    });
+    // O gestor de tráfego vê a lista, mas não dá apelido.
+    await caso(db, usuario(GESTOR), async (s) => {
+      expect((await s.erro('PT403', `select api.set_sales_rep_nickname('REP-0001', 'Bia')`)).message).toBe('REP-403');
+    });
+  });
+
   it('o gestor de tráfego lê; sem perfil ativo é KPI-403; filtro desconhecido é KPI-400', async () => {
     await caso(db, postgres, async (s) => {
       await prepararMeta(s);

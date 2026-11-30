@@ -41,6 +41,7 @@ export const ROTULO_DA_ACAO: Readonly<Record<Acao, string>> = {
   gerir_usuarios: 'Convidar pessoas e definir papéis',
   ver_diagnostico: 'Abrir o Diagnóstico',
   editar_configuracoes: 'Mudar tema, marca padrão e avisos',
+  dar_apelido_ao_vendedor: 'Dar nome aos códigos de vendedor',
 };
 
 /** Todas as ações, na ordem da tela. */

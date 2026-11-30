@@ -289,6 +289,31 @@
   margin-top: var(--space-2);
 }
 
+/* Resumo simples: as escolhas (marca, gráfico, vendedor) ocupam a linha no celular, botões do mesmo tamanho */
+.mkt-segmentado-cheio {
+  justify-self: start;
+}
+
+@container (max-width: 640px) {
+  .mkt-segmentado-cheio {
+    justify-self: stretch;
+  }
+
+  .mkt-segmentado-cheio button {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Quem mais vendeu: nome e detalhe empilhados, valor à direita */
+.mkt-vendedores__nome {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
 /* Resumo simples: um cartão por mês que abre o detalhe (de onde vieram, site, marcas) */
 .mkt-meses {
   display: grid;

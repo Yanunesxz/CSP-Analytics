@@ -28,6 +28,7 @@ import { NoCelular } from './NoCelular';
 import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
 import { MesAMesDoBanco } from './MesAMes';
+import { SeletorDeMarca } from './MaisDoMes';
 import { linkDoResumo } from './textos';
 
 // O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
@@ -75,7 +76,8 @@ function ResumoDoBanco() {
   return (
     <>
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
-      {/* Sem barra de filtros: o período aqui é o mês, e só a marca (no menu) recorta. */}
+      {/* Sem barra de filtros: o período aqui é o mês, e só a marca recorta (aqui no topo, a mesma do menu). */}
+      <SeletorDeMarca />
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>

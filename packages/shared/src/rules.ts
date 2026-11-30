@@ -126,7 +126,8 @@ export type Acao =
   | 'tentar_conector_de_novo'
   | 'gerir_usuarios'
   | 'ver_diagnostico'
-  | 'editar_configuracoes';
+  | 'editar_configuracoes'
+  | 'dar_apelido_ao_vendedor';
 
 const PERMISSOES: Record<Role, readonly Acao[]> = {
   owner: [
@@ -141,6 +142,7 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
     'gerir_usuarios',
     'ver_diagnostico',
     'editar_configuracoes',
+    'dar_apelido_ao_vendedor',
   ],
   traffic_manager: [
     'ver_numeros',

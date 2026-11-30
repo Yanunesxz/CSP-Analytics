@@ -12,6 +12,7 @@ import { ROTULO_CANAL_GA4 } from '../../data/queries/seo-geo';
 import { PontoDeSerie, Tabela, type Coluna } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
 import type { Filtros } from '../../lib/url-state';
+import { FunilDoMes, GraficoDosMeses, nomeDoVendedor, QuemMaisVendeu } from './MaisDoMes';
 import { marcaDoResumo, porReal, reais } from './textos';
 
 const SEM_DADOS = 'Sem dados';
@@ -352,6 +353,29 @@ function OSite({ m }: { m: MesDoResumo }) {
   );
 }
 
+function OsVendedores({ m }: { m: MesDoResumo }) {
+  const lista = m.vendedores?.filter((v) => v.tipo !== 'none').slice(0, 5) ?? [];
+  if (lista.length === 0) return null;
+  return (
+    <div className="mkt-mes__bloco">
+      <h4>Quem mais vendeu</h4>
+      <dl className="yn-dl yn-dl--rows">
+        {lista.map((v) => (
+          <div key={v.codigo ?? 'sem'}>
+            <dt>
+              {nomeDoVendedor(v)}{' '}
+              <span className="yn-muted text-xs">
+                {v.tipo === 'internal_seller' ? 'interna' : 'representante'}
+              </span>
+            </dt>
+            <dd>{pedidosEValor(v.pedidos, v.valorDosPedidos)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 type LinhaDaMarca = MesDoResumo['porMarca'][number];
 
 const COLUNAS_DA_MARCA: Coluna<LinhaDaMarca>[] = [
@@ -436,6 +460,7 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
               <OsAnuncios m={m} />
               <DeOndeVieram m={m} />
               <OSite m={m} />
+              <OsVendedores m={m} />
               <PorMarca m={m} />
             </div>
           </details>
@@ -450,6 +475,9 @@ export function MesAMesDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros })
   return (
     <>
       {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
+      <GraficoDosMeses meses={r.meses} />
+      {corrente ? <FunilDoMes m={corrente} /> : null}
+      {corrente ? <QuemMaisVendeu m={corrente} /> : null}
       <OsMeses meses={r.meses} />
     </>
   );

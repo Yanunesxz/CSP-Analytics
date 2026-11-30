@@ -1,0 +1,274 @@
+/**
+ * O que o Resumo mês a mês mostra além das frases: a marca no topo (fácil de trocar no celular), o gráfico de meses, o
+ * funil do mês e quem mais vendeu. A tela só escreve: os números e as taxas vêm prontos de `api.kpi_months`
+ * (decisão 0034); aqui só se escolhe o que desenhar.
+ */
+
+import { rotulo } from '@csp-mkt/shared';
+import { useSearchParams } from 'react-router-dom';
+import type { MesDoResumo, VendedorNoMes } from '../../data/queries/mes-a-mes-api';
+import { GraficoColunas, type ColunaDoGrafico } from '../../components/ui';
+import { numero, plural, VAZIO } from '../../lib/format';
+import { useFiltros, type Marca } from '../../lib/url-state';
+import { reais } from './textos';
+
+/* ---------- Marca ---------- */
+
+const MARCAS: Array<{ marca: Marca; rotulo: string }> = [
+  { marca: 'todas', rotulo: 'As duas' },
+  { marca: 'cs', rotulo: rotulo('brand', 'cs') },
+  { marca: 'plumene', rotulo: rotulo('brand', 'plumene') },
+];
+
+/** A marca no topo do Resumo: a mesma de `?marca=` e do menu, mas à mão no celular, sem abrir a gaveta. */
+export function SeletorDeMarca() {
+  const { filtros, definir } = useFiltros();
+  return (
+    <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Marca">
+      {MARCAS.map((m) => (
+        <button
+          key={m.marca}
+          type="button"
+          aria-pressed={filtros.marca === m.marca}
+          onClick={() => definir({ marca: m.marca })}
+        >
+          {m.rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Gráfico mês a mês ---------- */
+
+export type SerieDoGrafico = 'gasto' | 'novos' | 'pedidos';
+
+const SERIES: Array<{ serie: SerieDoGrafico; rotulo: string; descricao: string }> = [
+  { serie: 'gasto', rotulo: 'Gasto', descricao: 'O que foi pago às plataformas de anúncio em cada mês.' },
+  { serie: 'novos', rotulo: 'Clientes novos', descricao: 'Quem fez o primeiro pedido em cada mês.' },
+  {
+    serie: 'pedidos',
+    rotulo: 'Valor dos pedidos',
+    descricao: 'O valor dos pedidos enviados em cada mês (não é faturado).',
+  },
+];
+
+function serieDaUrl(valor: string | null): SerieDoGrafico {
+  return valor === 'novos' || valor === 'pedidos' ? valor : 'gasto';
+}
+
+/** As colunas do gráfico, do mês mais antigo ao mais novo; o mês aberto fica apagado (ainda não fechou). */
+export function colunasDoGrafico(meses: MesDoResumo[], serie: SerieDoGrafico): ColunaDoGrafico[] {
+  return [...meses].reverse().map((m) => ({
+    rotulo: m.nomeCurto.split('/')[0] ?? m.nomeCurto,
+    valor: serie === 'gasto' ? m.investimento : serie === 'novos' ? m.clientesNovos : m.valorDosPedidos,
+    tom: m.parcial ? 'muted' : undefined,
+  }));
+}
+
+export function GraficoDosMeses({ meses }: { meses: MesDoResumo[] }) {
+  const [params, setParams] = useSearchParams();
+  const serie = serieDaUrl(params.get('grafico'));
+  const escolhida = SERIES.find((s) => s.serie === serie) ?? SERIES[0]!;
+  const escolher = (proxima: SerieDoGrafico) =>
+    setParams(
+      (atual) => {
+        const p = new URLSearchParams(atual);
+        if (proxima === 'gasto') p.delete('grafico');
+        else p.set('grafico', proxima);
+        return p;
+      },
+      { replace: true },
+    );
+  if (meses.length < 2) return null;
+  return (
+    <section className="mkt-stack" aria-label="Gráfico mês a mês">
+      <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="O que mostrar no gráfico">
+        {SERIES.map((s) => (
+          <button key={s.serie} type="button" aria-pressed={s.serie === serie} onClick={() => escolher(s.serie)}>
+            {s.rotulo}
+          </button>
+        ))}
+      </div>
+      <GraficoColunas
+        titulo={`${escolhida.rotulo} mês a mês`}
+        descricao={`${escolhida.descricao} O mês atual aparece mais claro: ainda não fechou.`}
+        colunas={colunasDoGrafico(meses, serie)}
+        formato={serie === 'novos' ? (v) => numero(v) : (v) => reais(v)}
+        rotuloValor={escolhida.rotulo}
+        altura={140}
+      />
+    </section>
+  );
+}
+
+/* ---------- Funil do mês ---------- */
+
+/** `0.1` → "10 de cada 100"; abaixo de 1 em 100, com uma casa ("0,5 de cada 100"). */
+export function deCada100(taxa: number | null): string {
+  if (taxa === null) return VAZIO;
+  const em100 = taxa * 100;
+  return `${numero(em100, em100 > 0 && em100 < 1 ? 1 : 0)} de cada 100`;
+}
+
+export interface EtapaDoFunil {
+  titulo: string;
+  meta: string | null;
+}
+
+/** As etapas do funil, só com o que existe; sem base nenhuma, vazio. */
+export function etapasDoFunil(m: MesDoResumo): EtapaDoFunil[] {
+  const etapas: EtapaDoFunil[] = [];
+  if (m.site) etapas.push({ titulo: plural(m.site.visitas, 'visita no site', 'visitas no site'), meta: null });
+  if (m.interessados !== null)
+    etapas.push({
+      titulo: plural(m.interessados, 'interessado', 'interessados'),
+      meta:
+        m.funil.interessadosPorVisita !== null
+          ? `${deCada100(m.funil.interessadosPorVisita)} visitas (aproximado)`
+          : null,
+    });
+  if (m.clientesNovos !== null)
+    etapas.push({
+      titulo: plural(m.clientesNovos, 'cliente novo', 'clientes novos'),
+      meta:
+        m.funil.clientesPorInteressado !== null
+          ? `${deCada100(m.funil.clientesPorInteressado)} interessados (aproximado)`
+          : null,
+    });
+  if (m.pedidos !== null)
+    etapas.push({
+      titulo: `${plural(m.pedidos, 'pedido enviado', 'pedidos enviados')}`,
+      meta: m.valorDosPedidos !== null ? reais(m.valorDosPedidos) : null,
+    });
+  return etapas;
+}
+
+export function FunilDoMes({ m }: { m: MesDoResumo }) {
+  const etapas = etapasDoFunil(m);
+  if (etapas.length < 2) return null;
+  return (
+    <section className="yn-card mkt-stack" aria-labelledby="resumo-funil">
+      <div className="grid gap-1">
+        <p className="yn-eyebrow">{m.parcial ? `${m.nome}, até ${m.ateODia}` : m.nome}</p>
+        <h2 id="resumo-funil">Do site ao pedido</h2>
+      </div>
+      <ol className="yn-steps">
+        {etapas.map((e) => (
+          <li key={e.titulo} className="yn-step" data-state="done">
+            <span className="yn-step__dot" />
+            <div>
+              <p className="yn-step__title">{e.titulo}</p>
+              {e.meta ? <p className="yn-step__meta">{e.meta}</p> : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="yn-muted m-0 text-xs">
+        Aproximado: conta o que aconteceu no mês, não a mesma pessoa passo a passo. Interessado também chega pelo
+        WhatsApp e por indicação, sem passar pelo site.
+      </p>
+    </section>
+  );
+}
+
+/* ---------- Quem mais vendeu ---------- */
+
+export type FiltroDeVendedor = 'todos' | 'internas' | 'representantes';
+
+const FILTROS_DE_VENDEDOR: Array<{ filtro: FiltroDeVendedor; rotulo: string }> = [
+  { filtro: 'todos', rotulo: 'Todos' },
+  { filtro: 'internas', rotulo: 'Internas' },
+  { filtro: 'representantes', rotulo: 'Representantes' },
+];
+
+function filtroDaUrl(valor: string | null): FiltroDeVendedor {
+  return valor === 'internas' || valor === 'representantes' ? valor : 'todos';
+}
+
+/** O nome na lista: o apelido que o dono deu, ou o código. */
+export function nomeDoVendedor(v: VendedorNoMes): string {
+  return v.apelido ?? v.codigo ?? 'Sem vendedor';
+}
+
+/** Os vendedores do filtro, até 5, na ordem do banco (por valor). Os pedidos sem vendedor ficam de fora do ranking. */
+export function vendedoresDoFiltro(vendedores: VendedorNoMes[], filtro: FiltroDeVendedor): VendedorNoMes[] {
+  return vendedores
+    .filter((v) =>
+      filtro === 'internas'
+        ? v.tipo === 'internal_seller'
+        : filtro === 'representantes'
+          ? v.tipo === 'field_rep'
+          : v.tipo !== 'none',
+    )
+    .slice(0, 5);
+}
+
+const TIPO_DO_VENDEDOR: Record<VendedorNoMes['tipo'], string> = {
+  internal_seller: 'Vendedora interna',
+  field_rep: 'Representante',
+  none: 'Sem vendedor',
+};
+
+export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
+  const [params, setParams] = useSearchParams();
+  const filtro = filtroDaUrl(params.get('vendedor'));
+  const escolher = (proximo: FiltroDeVendedor) =>
+    setParams(
+      (atual) => {
+        const p = new URLSearchParams(atual);
+        if (proximo === 'todos') p.delete('vendedor');
+        else p.set('vendedor', proximo);
+        return p;
+      },
+      { replace: true },
+    );
+  if (m.vendedores === null) return null;
+  const lista = vendedoresDoFiltro(m.vendedores, filtro);
+  const sem = filtro === 'todos' ? m.vendedores.find((v) => v.tipo === 'none') : undefined;
+  return (
+    <section className="yn-card mkt-stack" aria-labelledby="resumo-vendedores">
+      <div className="grid gap-1">
+        <p className="yn-eyebrow">{m.parcial ? `${m.nome}, até ${m.ateODia}` : m.nome}</p>
+        <h2 id="resumo-vendedores">Quem mais vendeu</h2>
+      </div>
+      <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Tipo de vendedor">
+        {FILTROS_DE_VENDEDOR.map((f) => (
+          <button key={f.filtro} type="button" aria-pressed={f.filtro === filtro} onClick={() => escolher(f.filtro)}>
+            {f.rotulo}
+          </button>
+        ))}
+      </div>
+      {lista.length === 0 ? (
+        <p className="yn-muted m-0 text-sm">Nenhum pedido enviado deste tipo de vendedor no mês.</p>
+      ) : (
+        <ol className="yn-ranking mkt-vendedores">
+          {lista.map((v) => (
+            <li key={v.codigo ?? 'sem'}>
+              <span className="mkt-vendedores__nome">
+                <span className="yn-ranking__name">{nomeDoVendedor(v)}</span>
+                <span className="yn-muted text-xs">
+                  {TIPO_DO_VENDEDOR[v.tipo]}
+                  {v.apelido && v.codigo ? ` · ${v.codigo}` : ''} · {plural(v.pedidos, 'pedido', 'pedidos')}
+                  {v.pedidosDeClientesNovos > 0
+                    ? `, ${plural(v.pedidosDeClientesNovos, 'de cliente novo', 'de clientes novos')}`
+                    : ''}
+                </span>
+              </span>
+              <span className="yn-ranking__value">{reais(v.valorDosPedidos)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {sem ? (
+        <p className="yn-muted m-0 text-sm">
+          Sem vendedor do app no pedido: {plural(sem.pedidos, 'pedido', 'pedidos')}, {reais(sem.valorDosPedidos)}.
+        </p>
+      ) : null}
+      <p className="yn-muted m-0 text-xs">
+        Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem login no CRM; o resto é representante.
+        O nome é o que você deu em Configurações; sem nome, aparece o código.
+      </p>
+    </section>
+  );
+}

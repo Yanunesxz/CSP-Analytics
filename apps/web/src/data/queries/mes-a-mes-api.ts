@@ -3,7 +3,14 @@
  * só muda o formato e escreve o nome do mês; nunca soma, conta ou divide (decisão 0034; o banco faz a conta).
  */
 
-import type { ApiGa4Channel, ApiKpiMonthNumbers, ApiKpiMonths, Brand, LeadSource } from '@csp-mkt/shared';
+import type {
+  ApiGa4Channel,
+  ApiKpiMonthNumbers,
+  ApiKpiMonths,
+  ApiSellerKind,
+  Brand,
+  LeadSource,
+} from '@csp-mkt/shared';
 
 export interface NumerosDoMes {
   investimento: number | null;
@@ -43,6 +50,20 @@ export interface MesDoResumo extends NumerosDoMes {
     clientesNovos: number;
     retorno: number | null;
   } | null;
+  /** Quem mais vendeu; `null` = "Sem dados" (antes do CSP 360). */
+  vendedores: VendedorNoMes[] | null;
+  /** Taxas aproximadas: interessados por visita e clientes novos por interessado (0 a 1). */
+  funil: { interessadosPorVisita: number | null; clientesPorInteressado: number | null };
+}
+
+export interface VendedorNoMes {
+  /** `REP-0001`; nulo nos pedidos sem vendedor. */
+  codigo: string | null;
+  apelido: string | null;
+  tipo: ApiSellerKind;
+  pedidos: number;
+  valorDosPedidos: number;
+  pedidosDeClientesNovos: number;
 }
 
 export interface OrigemNoMes {
@@ -142,6 +163,19 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
             porCanal: m.site.by_channel.map((c) => ({ canal: c.channel, visitas: c.sessions })),
           }
         : null,
+      vendedores:
+        m.by_seller?.map((v) => ({
+          codigo: v.code,
+          apelido: v.nickname,
+          tipo: v.kind,
+          pedidos: v.orders,
+          valorDosPedidos: v.orders_total_cents,
+          pedidosDeClientesNovos: v.new_customer_orders,
+        })) ?? null,
+      funil: {
+        interessadosPorVisita: m.funnel?.lead_rate ?? null,
+        clientesPorInteressado: m.funnel?.new_customer_rate ?? null,
+      },
     })),
   };
 }

@@ -56,6 +56,18 @@ const RESPOSTA: ApiKpiMonths = {
         return_on_ad_spend: 1.19,
       },
       site: { sessions: 30, by_channel: [{ channel: 'organic_social', sessions: 10 }] },
+      by_seller: [
+        {
+          code: 'REP-0001',
+          nickname: 'Ana',
+          kind: 'internal_seller',
+          orders: 1,
+          orders_total_cents: 50000,
+          new_customer_orders: 1,
+        },
+        { code: null, nickname: null, kind: 'none', orders: 2, orders_total_cents: 30000, new_customer_orders: 1 },
+      ],
+      funnel: { lead_rate: 0.1, new_customer_rate: 0.6667 },
     },
     {
       investment_cents: 15000,
@@ -77,6 +89,8 @@ const RESPOSTA: ApiKpiMonths = {
       by_origin: null,
       ads: null,
       site: null,
+      by_seller: null,
+      funnel: { lead_rate: null, new_customer_rate: null },
     },
   ],
 };
@@ -108,6 +122,16 @@ describe('mesAMesDaApi', () => {
     expect(r.meses[0]?.site).toEqual({ visitas: 30, porCanal: [{ canal: 'organic_social', visitas: 10 }] });
     expect(r.meses[1]?.porOrigem).toBeNull();
     expect(r.meses[1]?.site).toBeNull();
+    expect(r.meses[0]?.vendedores?.[0]).toEqual({
+      codigo: 'REP-0001',
+      apelido: 'Ana',
+      tipo: 'internal_seller',
+      pedidos: 1,
+      valorDosPedidos: 50000,
+      pedidosDeClientesNovos: 1,
+    });
+    expect(r.meses[0]?.funil).toEqual({ interessadosPorVisita: 0.1, clientesPorInteressado: 0.6667 });
+    expect(r.meses[1]?.vendedores).toBeNull();
   });
 
   it('nome do mês sem fuso', () => {
