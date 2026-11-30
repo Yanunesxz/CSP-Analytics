@@ -183,6 +183,21 @@ export function temAlgumNumero(n: NumerosDoMes): boolean {
   );
 }
 
+/** O mês tem algum número acima de zero (gasto, interessados, clientes novos ou pedidos). */
+function temMovimento(n: NumerosDoMes): boolean {
+  return [n.investimento, n.interessados, n.clientesNovos, n.pedidos, n.valorDosPedidos].some((v) => (v ?? 0) > 0);
+}
+
+/**
+ * Os meses do mais novo ao mais antigo, sem a ponta antiga zerada ou sem dados (antes de os dados começarem, em
+ * agosto de 2026). O mês corrente fica sempre; um mês zerado no meio da série fica, porque zero ali é resultado.
+ */
+export function mesesComDado(meses: MesDoResumo[]): MesDoResumo[] {
+  let fim = meses.length;
+  while (fim > 1 && !temMovimento(meses[fim - 1]!)) fim--;
+  return meses.slice(0, fim);
+}
+
 /** A Meta Ads é por onde vêm os anúncios do Instagram e do Facebook: o nome diz isso a quem não é de marketing. */
 export function nomeDaOrigem(origem: LeadSource): string {
   return origem === 'meta' ? 'Instagram e Facebook (Meta Ads)' : rotulo('leadSource', origem);
@@ -506,15 +521,16 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
 }
 
 export function MesAMesDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros }) {
-  const [corrente] = r.meses;
+  const meses = mesesComDado(r.meses);
+  const [corrente] = meses;
   return (
     <>
       {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
-      <GraficoDosMeses meses={r.meses} />
+      <GraficoDosMeses meses={meses} />
       {corrente ? <FunilDoMes m={corrente} /> : null}
       {corrente ? <QuemMaisVendeu m={corrente} /> : null}
       {corrente ? <ProdutosMaisVendidos m={corrente} /> : null}
-      <OsMeses meses={r.meses} />
+      <OsMeses meses={meses} />
     </>
   );
 }
