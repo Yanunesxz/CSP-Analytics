@@ -379,7 +379,7 @@ do negócio; a UTM e o `referrer` por lead; a primeira compra por marca; a régu
 | Chave | campanha `(meta_ads, id)`; dia `(campaign_id, metric_on)` |
 | Limites | cota por conta e hora; o worker lê `X-Business-Use-Case`, `X-Ad-Account-Usage` e `X-FB-Ads-Insights-Throttle` e desacelera antes do limite; erros 4, 17, 613 e 80000 a 80014 esperam e repetem; consulta grande vai para o relatório assíncrono; "dado demais numa chamada" encurta a janela |
 | Quando cai | cartão "Atrasado" ou "Caído"; os números param no último retrato; a releitura de 28 dias cobre a falta; falta maior pede uma rodada `backfill` |
-| Por plataforma de veiculação | `GET /act_{id}/insights` com `level=account`, `breakdowns=publisher_platform`, `time_increment=1` e a mesma janela: `date_start, publisher_platform, spend, impressions, inline_link_clicks` → `ad_placement_daily`, trocando o dia inteiro da conta (`ingest.replace_placement_day`). Plataforma fora da lista entra como `other` (decisão 0048) |
+| Por plataforma de veiculação | `GET /act_{id}/insights` com `level=account`, `breakdowns=publisher_platform`, `time_increment=1` e a mesma janela: `date_start, publisher_platform, spend, impressions, inline_link_clicks` → `ad_placement_daily`, trocando o dia inteiro da conta (`ingest.replace_placement_day`). Plataforma fora da lista entra como `other` (decisão 0049) |
 | Escrita | outro usuário do sistema, com `ads_management`, só depois da aprovação da Meta, e só no executor (seção 14) |
 
 ## 5. Formulários de lead das plataformas (decisão 0037)

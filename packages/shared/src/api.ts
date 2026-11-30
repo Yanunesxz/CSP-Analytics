@@ -133,6 +133,12 @@ export interface ApiKpiMonthOrigin {
   orders_total_cents: number;
   /** Valor desses pedidos ÷ gasto da plataforma; só nas origens pagas. */
   return_on_ad_spend: number | null;
+  /** Clientes com lead desta origem que compraram direto no ERP, sem pedido no app (decisão 0048). */
+  erp_buyers?: number;
+  /** Desses, os que nunca tinham comprado antes do lead. */
+  erp_new_customers?: number;
+  /** Total do retrato do ERP dos novos (centavos); de quem já comprava fica de fora. */
+  erp_total_cents?: number;
 }
 
 /** Tipo do vendedor (decisão 0046): login no CRM = vendedora interna; o resto = representante; `none` = sem vendedor. */
@@ -216,7 +222,7 @@ export interface ApiKpiMonths {
   updated_at: string | null;
 }
 
-/** Plataforma de veiculação da Meta (decisão 0048): onde o anúncio apareceu. */
+/** Plataforma de veiculação da Meta (decisão 0049): onde o anúncio apareceu. */
 export type ApiPublisherPlatform =
   'instagram' | 'facebook' | 'audience_network' | 'messenger' | 'threads' | 'whatsapp' | 'other';
 

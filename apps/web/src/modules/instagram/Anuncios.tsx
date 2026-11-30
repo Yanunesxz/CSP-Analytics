@@ -1,5 +1,5 @@
 /**
- * Anúncios da Meta no Instagram (decisão 0048): quanto do investimento da Meta no período apareceu no Instagram e o
+ * Anúncios da Meta no Instagram (decisão 0049): quanto do investimento da Meta no período apareceu no Instagram e o
  * resto por plataforma de veiculação (Facebook, Audience Network...), em barras com "Ver como tabela". O número vem
  * pronto do banco (api.kpi_instagram); aqui só se desenha.
  */

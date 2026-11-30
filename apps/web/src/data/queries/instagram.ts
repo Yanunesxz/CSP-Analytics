@@ -40,7 +40,7 @@ export interface ConectorInstagram {
   lastSyncAt: string | null;
 }
 
-/** Uma plataforma de veiculação da Meta (decisão 0048): onde o anúncio apareceu. */
+/** Uma plataforma de veiculação da Meta (decisão 0049): onde o anúncio apareceu. */
 export interface PlataformaDosAnuncios {
   plataforma: ApiPublisherPlatform;
   investimento: Metrica;

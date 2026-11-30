@@ -1,4 +1,4 @@
-// api.kpi_instagram (docs/dados/metricas.md, seções 4.8 e 6.6; decisão 0048): perfil, série, posts e o gasto da Meta
+// api.kpi_instagram (docs/dados/metricas.md, seções 4.8 e 6.6; decisão 0049): perfil, série, posts e o gasto da Meta
 // por plataforma de veiculação; o alcance do Instagram na api.kpi_overview (VG9); e a gravação do gasto por plataforma
 // pelo worker (ingest.replace_placement_day).
 import type { PGlite } from '@electric-sql/pglite';
@@ -173,7 +173,7 @@ describe('Visão geral: alcance do Instagram (VG9)', () => {
   });
 });
 
-describe('Anúncios por plataforma de veiculação (decisão 0048)', () => {
+describe('Anúncios por plataforma de veiculação (decisão 0049)', () => {
   it('o worker troca o dia da conta e a tela mostra quanto da Meta foi para o Instagram', async () => {
     await caso(db, postgres, async (s) => {
       await prepararInstagram(s);
