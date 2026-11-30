@@ -198,6 +198,7 @@ export function nomeDoVendedor(v: VendedorNoMes): string {
 }
 
 /** Os vendedores do filtro, até 5, na ordem do banco (por valor). Os pedidos sem vendedor ficam de fora do ranking. */
+/** Até 5 do tipo. Em Internas aparece a equipe toda, com zero quem não vendeu; em Todos, só quem vendeu. */
 export function vendedoresDoFiltro(vendedores: VendedorNoMes[], filtro: FiltroDeVendedor): VendedorNoMes[] {
   return vendedores
     .filter((v) =>
@@ -205,7 +206,7 @@ export function vendedoresDoFiltro(vendedores: VendedorNoMes[], filtro: FiltroDe
         ? v.tipo === 'internal_seller'
         : filtro === 'representantes'
           ? v.tipo === 'field_rep'
-          : v.tipo !== 'none',
+          : v.tipo !== 'none' && v.pedidos > 0,
     )
     .slice(0, 5);
 }
@@ -278,8 +279,8 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
         </p>
       ) : null}
       <p className="yn-muted m-0 text-xs">
-        Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem login no CRM; o resto é
-        representante. O nome é o que você deu em Configurações; sem nome, aparece o código.
+        Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem esse papel no CRM (aparece
+        mesmo sem venda no mês); o resto é representante. O nome é o que você deu em Configurações; sem nome, aparece o código.
       </p>
     </section>
   );

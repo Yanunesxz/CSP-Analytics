@@ -41,7 +41,7 @@ function vendedor(
   valor: number,
   apelido: string | null = null,
 ) {
-  return { codigo, apelido, tipo, pedidos: 1, valorDosPedidos: valor, pedidosDeClientesNovos: 0 };
+  return { codigo, apelido, tipo, pedidos: valor > 0 ? 1 : 0, valorDosPedidos: valor, pedidosDeClientesNovos: 0 };
 }
 
 describe('gráfico mês a mês', () => {
@@ -82,11 +82,13 @@ describe('quem mais vendeu', () => {
     vendedor('REP-0001', 'internal_seller', 50000, 'Ana'),
     vendedor(null, 'none', 40000),
     vendedor('REP-0003', 'field_rep', 10000),
+    vendedor('REP-0004', 'internal_seller', 0, 'Bia'),
   ];
 
   it('filtra por tipo e deixa os pedidos sem vendedor fora do ranking', () => {
     expect(vendedoresDoFiltro(lista, 'todos').map(nomeDoVendedor)).toEqual(['REP-0002', 'Ana', 'REP-0003']);
-    expect(vendedoresDoFiltro(lista, 'internas').map(nomeDoVendedor)).toEqual(['Ana']);
+    // A interna que não vendeu aparece em Internas, com zero, mas não em Todos.
+    expect(vendedoresDoFiltro(lista, 'internas').map(nomeDoVendedor)).toEqual(['Ana', 'Bia']);
     expect(vendedoresDoFiltro(lista, 'representantes').map(nomeDoVendedor)).toEqual(['REP-0002', 'REP-0003']);
   });
 

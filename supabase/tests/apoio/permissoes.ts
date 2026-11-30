@@ -81,6 +81,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'mkt.ga4_channel_of(text,text)',
       'mkt.list_rank(text,text)',
       'mkt.sales_rep_kind(text)',
+      'mkt.sales_rep_kind(text,mkt.rep_crm_role)',
       'mkt.metric(numeric,numeric,numeric,boolean,text)',
       'mkt.parse_filters(jsonb)',
       'mkt.period_json(mkt.period_window)',

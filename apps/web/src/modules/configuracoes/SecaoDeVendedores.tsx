@@ -88,7 +88,7 @@ function Vendedores() {
     <Secao
       id="vendedores"
       titulo="Vendedores"
-      descricao="O nome de cada código, para o Resumo mostrar quem vendeu. Quem tem login no CRM é vendedora interna; o resto é representante."
+      descricao="O nome de cada código, para o Resumo mostrar quem vendeu. Vendedora interna é quem tem esse papel no CRM; o resto é representante."
     >
       {conteudo}
     </Secao>
