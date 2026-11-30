@@ -45,7 +45,8 @@
       },
       "values": {
         "crm_role": "internal_seller",
-        "is_active": true
+        "is_active": true,
+        "name": "Ana"
       }
     }
   ],

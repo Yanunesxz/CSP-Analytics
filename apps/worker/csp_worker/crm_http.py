@@ -26,7 +26,7 @@ CODIGOS_DE_MUDANCA = ("42703", "42P01", "PGRST200", "PGRST204", "PGRST205", "PGR
 VIEWS: dict[str, tuple[str, ...]] = {
     "marcas": ("id", "sigla", "nome_fantasia"),
     "funis_venda": ("id", "nome", "padrao"),
-    "usuarios": ("id", "papel", "ativo", "logins_app"),
+    "usuarios": ("id", "papel", "ativo", "logins_app", "nome"),
     "clientes": ("id", "codigo", "status", "criado_em", "retrato_carregado", "donos_app"),
     "negocios": ("id", "codigo", "cliente_id", "marca_id", "funil_id", "origem", "criado_em", "atualizado_em"),
     "leads_sdr": ("id", "criado_em", "atualizado_em", "cliente_id"),

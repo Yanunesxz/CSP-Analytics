@@ -90,6 +90,13 @@ describe('conector do CSP 360: o que o worker gera, o banco grava', () => {
              from mkt.crm_orders o where o.external_id = 'p1'`,
         ),
       ).toEqual([{ status: 'sent', is_invoiced: true, total_cents: 3031, com_rep: true }]);
+      // O vendedor do pedido é a pessoa do CRM: o nome dela chega pela view usuarios.
+      expect(
+        await s.linhas(
+          `select r.display_name from mkt.crm_orders o join mkt.sales_reps r on r.id = o.sales_rep_id
+            where o.external_id = 'p1'`,
+        ),
+      ).toEqual([{ display_name: 'Ana' }]);
       expect(
         await s.linhas(
           `select p.code, p.name, i.quantity::text, i.total_cents::int
