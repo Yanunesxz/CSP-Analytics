@@ -141,17 +141,21 @@ export interface ApiKpiMonthSeller {
   code: string | null;
   /** O nome que o dono deu ao código (decisão 0046). */
   nickname: string | null;
+  /** O nome da pessoa no CSP 360 (decisão 0047); nulo quando o CRM não tem. */
+  name: string | null;
   kind: ApiSellerKind;
   orders: number;
   orders_total_cents: number;
   new_customer_orders: number;
 }
 
-/** `api.list_sales_reps()`: os vendedores para o dono dar apelido, quem mais vendeu em 90 dias primeiro. */
+/** `api.list_sellers()`: os vendedores para o dono dar apelido, quem mais vendeu em 90 dias primeiro. */
 export interface ApiSalesRep {
   code: string;
   kind: Exclude<ApiSellerKind, 'none'>;
   nickname: string | null;
+  /** O nome da pessoa no CSP 360; nulo quando o CRM não tem. */
+  name: string | null;
   orders_90d: number;
   orders_90d_cents: number;
 }

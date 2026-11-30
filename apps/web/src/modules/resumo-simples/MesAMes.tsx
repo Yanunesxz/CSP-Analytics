@@ -84,6 +84,8 @@ const NUMEROS_DO_MES: Array<{
   titulo: string;
   dinheiro: boolean;
   explicacao: string;
+  /** A contagem de pedidos que vai embaixo do valor. */
+  contagem?: keyof NumerosDoMes;
 }> = [
   {
     chave: 'investimento',
@@ -114,6 +116,14 @@ const NUMEROS_DO_MES: Array<{
     titulo: 'Pedidos enviados',
     dinheiro: true,
     explicacao: 'O valor dos pedidos que saíram no mês.',
+    contagem: 'pedidos',
+  },
+  {
+    chave: 'valorDosPedidosDeClientesNovos',
+    titulo: 'Pedidos de clientes novos',
+    dinheiro: true,
+    explicacao: 'Dos pedidos enviados, os de quem comprou pela primeira vez.',
+    contagem: 'pedidosDeClientesNovos',
   },
 ];
 
@@ -150,8 +160,8 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
                 ) : (
                   <p className="yn-kpi__value">{n.dinheiro ? reais(valor) : numero(valor)}</p>
                 )}
-                {n.chave === 'valorDosPedidos' && m.pedidos !== null ? (
-                  <span className="yn-kpi__delta">{plural(m.pedidos, 'pedido', 'pedidos')}</span>
+                {n.contagem && valor !== null && m[n.contagem] !== null ? (
+                  <span className="yn-kpi__delta">{plural(m[n.contagem]!, 'pedido', 'pedidos')}</span>
                 ) : null}
                 <p className="yn-muted m-0 text-sm">{n.explicacao}</p>
               </div>
@@ -171,6 +181,21 @@ export function temAlgumNumero(n: NumerosDoMes): boolean {
   return [n.investimento, n.interessados, n.clientesNovos, n.pedidos, n.valorDosPedidos].some(
     (v) => v !== null,
   );
+}
+
+/** O mês tem algum número acima de zero (gasto, interessados, clientes novos ou pedidos). */
+function temMovimento(n: NumerosDoMes): boolean {
+  return [n.investimento, n.interessados, n.clientesNovos, n.pedidos, n.valorDosPedidos].some((v) => (v ?? 0) > 0);
+}
+
+/**
+ * Os meses do mais novo ao mais antigo, sem a ponta antiga zerada ou sem dados (antes de os dados começarem, em
+ * agosto de 2026). O mês corrente fica sempre; um mês zerado no meio da série fica, porque zero ali é resultado.
+ */
+export function mesesComDado(meses: MesDoResumo[]): MesDoResumo[] {
+  let fim = meses.length;
+  while (fim > 1 && !temMovimento(meses[fim - 1]!)) fim--;
+  return meses.slice(0, fim);
 }
 
 /** A Meta Ads é por onde vêm os anúncios do Instagram e do Facebook: o nome diz isso a quem não é de marketing. */
@@ -496,15 +521,16 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
 }
 
 export function MesAMesDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros }) {
-  const [corrente] = r.meses;
+  const meses = mesesComDado(r.meses);
+  const [corrente] = meses;
   return (
     <>
       {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
-      <GraficoDosMeses meses={r.meses} />
+      <GraficoDosMeses meses={meses} />
       {corrente ? <FunilDoMes m={corrente} /> : null}
       {corrente ? <QuemMaisVendeu m={corrente} /> : null}
       {corrente ? <ProdutosMaisVendidos m={corrente} /> : null}
-      <OsMeses meses={r.meses} />
+      <OsMeses meses={meses} />
     </>
   );
 }

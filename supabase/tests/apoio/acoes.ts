@@ -113,7 +113,7 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     chamada: `select api.delete_saved_filter('${ZERO}')`,
   },
   my_profile: { assinatura: 'api.my_profile()', chamada: 'select * from api.my_profile()' },
-  list_sales_reps: { assinatura: 'api.list_sales_reps()', chamada: 'select * from api.list_sales_reps()' },
+  list_sellers: { assinatura: 'api.list_sellers()', chamada: 'select * from api.list_sellers()' },
   set_sales_rep_nickname: {
     assinatura: 'api.set_sales_rep_nickname(text,text)',
     chamada: `select api.set_sales_rep_nickname('REP-INERTE', null)`,

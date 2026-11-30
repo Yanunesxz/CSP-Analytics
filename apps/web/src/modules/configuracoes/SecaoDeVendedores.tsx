@@ -1,7 +1,7 @@
 /**
- * Configurações → Vendedores (só o dono, só com banco): o nome de cada código REP-, para o top vendedores do Resumo dizer
- * quem é quem (decisão 0046). O nome não vem do CRM: é o dono quem escreve. Vale ao sair do campo ou no Enter, como o
- * resto da tela (sem botão Salvar). Lê `api.list_sales_reps()` e grava por `api.set_sales_rep_nickname`.
+ * Configurações → Vendedores (só o dono, só com banco): o apelido de cada código REP-, para o top vendedores do Resumo
+ * (decisão 0046). O nome vem do CRM quando ele tem (decisão 0047); o apelido do dono vale antes dele. Vale ao sair do campo ou no Enter, como o
+ * resto da tela (sem botão Salvar). Lê `api.list_sellers()` e grava por `api.set_sales_rep_nickname`.
  */
 
 import { UsersRound } from 'lucide-react';
@@ -42,7 +42,7 @@ function Vendedores() {
     const cliente = supabase();
     if (!cliente) return;
     let valendo = true;
-    void cliente.rpc('list_sales_reps').then(({ data, error }) => {
+    void cliente.rpc('list_sellers').then(({ data, error }) => {
       if (!valendo) return;
       if (error) setErro(codigoDoErro(error));
       else {
@@ -88,7 +88,7 @@ function Vendedores() {
     <Secao
       id="vendedores"
       titulo="Vendedores"
-      descricao="O nome de cada código, para o Resumo mostrar quem vendeu. Quem tem login no CRM é vendedora interna; o resto é representante."
+      descricao="O nome vem do CRM; dê um apelido só se quiser outro no Resumo. Sem nome no CRM, escreva aqui quem é. Vendedora interna é quem tem esse papel no CRM; o resto é representante."
     >
       {conteudo}
     </Secao>
@@ -128,6 +128,7 @@ function CampoDoVendedor({ vendedor }: { vendedor: ApiSalesRep }) {
   return (
     <div className="yn-field">
       <label className="yn-label" htmlFor={id}>
+        {vendedor.name ? `${vendedor.name} · ` : ''}
         {vendedor.code} · {TIPO[vendedor.kind]}
       </label>
       <input
@@ -135,7 +136,7 @@ function CampoDoVendedor({ vendedor }: { vendedor: ApiSalesRep }) {
         className="yn-input"
         value={valor}
         maxLength={40}
-        placeholder="Nome do vendedor"
+        placeholder={vendedor.name ? 'Apelido (opcional)' : 'Nome do vendedor'}
         aria-invalid={erro ? 'true' : undefined}
         aria-describedby={`${id}-dica${erro ? ` ${id}-erro` : ''}`}
         aria-busy={gravando || undefined}
