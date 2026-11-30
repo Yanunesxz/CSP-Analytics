@@ -3,7 +3,7 @@
  * só muda o formato (nomes, a série por marca), nunca soma, conta ou divide (decisão 0034; o banco faz a conta).
  *
  * Alcance é a soma do alcance de cada dia; "Impressões" vira as visualizações e "Engajamento", as interações
- * (decisão 0033). O bloco de anúncios traz o investimento da Meta por plataforma de veiculação (decisão 0046).
+ * (decisão 0033). O bloco de anúncios traz o investimento da Meta por plataforma de veiculação (decisão 0048).
  */
 
 import type { ApiKpiInstagram, Brand } from '@csp-mkt/shared';

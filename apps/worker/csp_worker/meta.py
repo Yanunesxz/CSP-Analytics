@@ -259,7 +259,7 @@ def campanhas_que_faltam(external_id: str, marca: str, conhecidas: set[str], nom
     ]
 
 
-# As plataformas de veiculação que a Meta devolve no recorte `publisher_platform` (decisão 0046). Outra que surgir
+# As plataformas de veiculação que a Meta devolve no recorte `publisher_platform` (decisão 0048). Outra que surgir
 # entra como "other", somada, para o total da conta continuar batendo.
 PLATAFORMAS_DE_VEICULACAO = {"instagram", "facebook", "audience_network", "messenger", "threads", "whatsapp"}
 

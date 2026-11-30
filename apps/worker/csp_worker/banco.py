@@ -113,7 +113,7 @@ class Banco:
     def trocar_dia_de_posicionamento(
         self, rodada: str, conta: str, dia: str, linhas: list[dict[str, Any]]
     ) -> list[str]:
-        """O gasto da conta por plataforma de veiculação no dia (decisão 0046): grava o lido e apaga o que não veio."""
+        """O gasto da conta por plataforma de veiculação no dia (decisão 0048): grava o lido e apaga o que não veio."""
         with self.conexao.transaction(), self.conexao.cursor() as cur:
             cur.execute(
                 "select code from ingest.replace_placement_day(%s, %s, %s, %s::jsonb) where is_refused",

@@ -25,7 +25,7 @@ export function detalheEngajamento(curtidas: number, comentarios: number, salvos
   return `${plural(curtidas, 'curtida', 'curtidas')}, ${plural(comentarios, 'comentário', 'comentários')} e ${plural(salvos, 'salvo', 'salvos')}`;
 }
 
-/** O nome de cada plataforma de veiculação da Meta (decisão 0046), como o gerenciador de anúncios mostra. */
+/** O nome de cada plataforma de veiculação da Meta (decisão 0048), como o gerenciador de anúncios mostra. */
 export const NOME_DA_PLATAFORMA: Readonly<Record<ApiPublisherPlatform, string>> = {
   instagram: 'Instagram',
   facebook: 'Facebook',

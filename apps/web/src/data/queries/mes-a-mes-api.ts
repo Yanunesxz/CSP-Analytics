@@ -61,7 +61,10 @@ export interface MesDoResumo extends NumerosDoMes {
 export interface VendedorNoMes {
   /** `REP-0001`; nulo nos pedidos sem vendedor. */
   codigo: string | null;
+  /** O nome que o dono deu em Configurações; vale antes do nome do CRM. */
   apelido: string | null;
+  /** O nome da pessoa no CSP 360 (decisão 0047). */
+  nomeNoCrm: string | null;
   tipo: ApiSellerKind;
   pedidos: number;
   valorDosPedidos: number;
@@ -177,6 +180,7 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
         m.by_seller?.map((v) => ({
           codigo: v.code,
           apelido: v.nickname,
+          nomeNoCrm: v.name,
           tipo: v.kind,
           pedidos: v.orders,
           valorDosPedidos: v.orders_total_cents,

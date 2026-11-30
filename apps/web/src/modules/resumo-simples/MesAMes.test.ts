@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MesDoResumo } from '../../data/queries/mes-a-mes-api';
-import { frasesDoMes, linhaDoMes, nomeDaOrigem, temAlgumNumero } from './MesAMes';
+import { frasesDoMes, linhaDoMes, mesesComDado, nomeDaOrigem, temAlgumNumero } from './MesAMes';
 
 const BASE: MesDoResumo = {
   chave: '2026-11',
@@ -89,5 +89,25 @@ describe('linhaDoMes e nomeDaOrigem', () => {
   it('a Meta Ads aparece como Instagram e Facebook', () => {
     expect(nomeDaOrigem('meta')).toBe('Instagram e Facebook (Meta Ads)');
     expect(nomeDaOrigem('site')).toBe('Site');
+  });
+});
+
+describe('mesesComDado', () => {
+  const zerado = (chave: string) => ({
+    ...BASE,
+    chave,
+    parcial: false,
+    investimento: 0,
+    interessados: null,
+    clientesNovos: null,
+    pedidos: null,
+    valorDosPedidos: null,
+  });
+  it('tira a ponta antiga zerada ou sem dados, e mantém o zero no meio da série', () => {
+    const meses = [BASE, zerado('2026-10'), { ...BASE, chave: '2026-09' }, zerado('2026-08'), zerado('2026-07')];
+    expect(mesesComDado(meses).map((m) => m.chave)).toEqual(['2026-11', '2026-10', '2026-09']);
+  });
+  it('o mês corrente fica mesmo zerado', () => {
+    expect(mesesComDado([zerado('2026-11'), zerado('2026-10')]).map((m) => m.chave)).toEqual(['2026-11']);
   });
 });

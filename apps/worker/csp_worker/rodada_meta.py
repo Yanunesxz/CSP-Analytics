@@ -1,4 +1,4 @@
-"""Os trabalhos da Meta Ads (integracoes.md, seções 2.1 e 4; decisão 0046): `ads_hourly` (hoje e ontem) e `ads_backfill`
+"""Os trabalhos da Meta Ads (integracoes.md, seções 2.1 e 4; decisão 0048): `ads_hourly` (hoje e ontem) e `ads_backfill`
 (os últimos 28 dias, ou desde uma data na primeira carga), uma rodada para todas as contas cadastradas.
 
 Por conta: grava a conta, as campanhas (inclusive apagadas e arquivadas, para a troca do dia não apagar o gasto delas)
@@ -106,7 +106,7 @@ def rodar(banco: BancoDaRodada, chamar: Chamada, janela: Janela, trabalho: str =
                     continue
                 contar(banco.trocar_dia_de_anuncio(rodada, conta.external_id, dia, linhas), len(linhas))
             gravou_alguma = True
-            # O gasto por plataforma de veiculação (decisão 0046) vem depois e à parte: se falhar, o gasto por campanha
+            # O gasto por plataforma de veiculação (decisão 0048) vem depois e à parte: se falhar, o gasto por campanha
             # já está gravado e a rodada termina partial com o código.
             try:
                 por_plataforma = ler_posicionamento(chamar, conta.external_id, conta.marca, janela)

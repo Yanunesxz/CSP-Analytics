@@ -1,10 +1,10 @@
 -- Migração 18 · Instagram no banco: o gasto da Meta por posicionamento (Instagram, Facebook...) e a tela Instagram
---   (docs/dados/metricas.md, seções 4.8 e 6.6; docs/dados/integracoes.md, seções 4 e 6; decisão 0046)
+--   (docs/dados/metricas.md, seções 4.8 e 6.6; docs/dados/integracoes.md, seções 4 e 6; decisão 0048)
 --
 -- O que faz:
 --   - cria mkt.ad_placement_daily: o gasto, as impressões e os cliques de cada conta de anúncio por dia e por
 --     plataforma de veiculação da Meta (publisher_platform: instagram, facebook, audience_network, messenger, threads,
---     whatsapp, other), lido do relatório da conta com o recorte por plataforma (decisão 0046). É a única forma de
+--     whatsapp, other), lido do relatório da conta com o recorte por plataforma (decisão 0048). É a única forma de
 --     saber quanto do gasto da Meta vai para o Instagram: a campanha pode rodar nos dois;
 --   - cria ingest.replace_placement_day: o worker troca o dia inteiro de uma conta (grava o que leu, apaga o que não
 --     veio), como a ingest.replace_day faz no gasto por campanha;
@@ -244,7 +244,7 @@ $$;
 
 -- Um perfil por marca do recorte ("As duas" traz as duas; a sem perfil lido vem com covered falso e números nulos),
 -- seguidores e alcance por dia, os posts do período (até 200) e, no bloco ads, o investimento da Meta no período por
--- plataforma de veiculação (decisão 0046), com a comparação nos dias completos da Meta.
+-- plataforma de veiculação (decisão 0048), com a comparação nos dias completos da Meta.
 create or replace function api.kpi_instagram(p_filters jsonb) returns jsonb
 language plpgsql stable security invoker set search_path = pg_catalog, pg_temp as $$
 declare
@@ -321,7 +321,7 @@ begin
            where (f.brand_id is null or l.brand_id = f.brand_id) and mkt.ig_covered(l.brand_id)
              and (l.published_at at time zone 'America/Sao_Paulo')::date <@ w.current_window) p;
 
-  -- Anúncios: o gasto da Meta por plataforma de veiculação, no período (decisão 0046).
+  -- Anúncios: o gasto da Meta por plataforma de veiculação, no período (decisão 0048).
   if v_ads then
     with
     g as materialized (

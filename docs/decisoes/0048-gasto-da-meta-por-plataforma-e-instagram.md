@@ -1,4 +1,4 @@
-# 0046 — Gasto da Meta por plataforma de veiculação e o Instagram ligado
+# 0048 — Gasto da Meta por plataforma de veiculação e o Instagram ligado
 
 - **Data:** 2026-11-30
 - **Status:** aceita em 2026-11-30 (pedido do dono: "quero ver o alcance no instagram tbm, quero ver como ta o mkt do

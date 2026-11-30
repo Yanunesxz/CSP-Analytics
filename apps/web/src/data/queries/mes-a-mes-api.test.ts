@@ -60,6 +60,7 @@ const RESPOSTA: ApiKpiMonths = {
         {
           code: 'REP-0001',
           nickname: 'Ana',
+          name: 'Ana Paula Souza',
           kind: 'internal_seller',
           orders: 1,
           orders_total_cents: 50000,
@@ -68,6 +69,7 @@ const RESPOSTA: ApiKpiMonths = {
         {
           code: null,
           nickname: null,
+          name: null,
           kind: 'none',
           orders: 2,
           orders_total_cents: 30000,
@@ -134,6 +136,7 @@ describe('mesAMesDaApi', () => {
     expect(r.meses[0]?.vendedores?.[0]).toEqual({
       codigo: 'REP-0001',
       apelido: 'Ana',
+      nomeNoCrm: 'Ana Paula Souza',
       tipo: 'internal_seller',
       pedidos: 1,
       valorDosPedidos: 50000,
