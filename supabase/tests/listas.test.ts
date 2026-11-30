@@ -21,7 +21,8 @@ const LISTA_DO_DOMAIN: Readonly<Record<string, string>> = {
  * um domain sem rótulo põe o nome aqui, com o motivo.
  */
 const SO_NO_BANCO: Readonly<Record<string, string>> = {
-  attribution_status: 'saída de mkt.v_leads (atribuído, ambíguo, sem campanha, sem UTM); a lista de leads mostra na fase 4',
+  attribution_status:
+    'saída de mkt.v_leads (atribuído, ambíguo, sem campanha, sem UTM); a lista de leads mostra na fase 4',
   data_source: 'o sistema de onde veio a linha; só aparece na tela no "Arquivo CSV" de um snapshot',
   lead_kind: 'de qual tabela do CRM veio o lead (negócio do funil ou lead do SDR); nenhuma tela mostra',
   crm_customer_status: 'o clientes.status do CRM, que decide a etapa "Cadastro"; não é etiqueta de tela',
@@ -176,7 +177,7 @@ describe('RLS-25: cada domain igual à lista do labels.ts', () => {
 });
 
 describe('role_permissions: a única lista de permissões', () => {
-  it('é o quadro de listas.md: o dono pode tudo menos ver dado pessoal de lead; o gestor, só ler e operar', async () => {
+  it('é o quadro de listas.md: o dono pode tudo menos ver dado pessoal de lead; o gestor, só ler e operar; o visualizador, só ler', async () => {
     await caso(db, postgres, async (s) => {
       const linhas = await s.linhas<{ role: string; acoes: string[] }>(
         `select role::text, array_agg(action::text order by action) as acoes
@@ -185,6 +186,7 @@ describe('role_permissions: a única lista de permissões', () => {
       expect(linhas).toEqual([
         { role: 'owner', acoes: ordenada(PODE.owner) },
         { role: 'traffic_manager', acoes: ordenada(PODE.traffic_manager) },
+        { role: 'viewer', acoes: ordenada(PODE.viewer) },
       ]);
       expect(
         await s.valor(
@@ -258,7 +260,7 @@ describe('quem lê as listas de apoio', () => {
     const leem: Quem[] = [servico('mkt_worker'), usuario(DONO), usuario(GESTOR), usuario(DONO, 'aal2')];
     for (const quem of leem) {
       await caso(db, quem, async (s) => {
-        expect(await s.linhas(contar)).toEqual([{ permissoes: 18, feriados: 20 }]);
+        expect(await s.linhas(contar)).toEqual([{ permissoes: 22, feriados: 20 }]);
       });
     }
     for (const quem of [usuario(EX_GESTOR, 'aal2'), usuario(SEM_PERFIL, 'aal2')]) {

@@ -55,6 +55,7 @@ const NOTA_DA_ACAO: Partial<Record<Acao, string>> = {
 export const RESUMO_DO_PAPEL: Readonly<Record<Role, string>> = {
   owner: 'Vê e faz tudo: aprova as ações do Claude e cuida dos acessos.',
   traffic_manager: 'Vê os números e opera o Tráfego com IA.',
+  viewer: 'Só vê os números, sem a lista de leads e sem operar nada.',
 };
 
 export interface PermissaoNoQuadro {

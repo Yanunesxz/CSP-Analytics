@@ -182,6 +182,7 @@ export const LISTAS = {
   role: {
     owner: status('info', 'Dono'),
     traffic_manager: status('info', 'Gestor de tráfego'),
+    viewer: status('info', 'Visualizador'),
   } satisfies Tabela<Role>,
 } as const;
 

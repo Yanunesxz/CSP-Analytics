@@ -14,7 +14,7 @@ export const EX_GESTOR = '00000000-0000-4000-8000-0000000000e2';
 /** Login sem convite: não tem perfil. */
 export const SEM_PERFIL = '00000000-0000-4000-8000-0000000000f1';
 
-export type Papel = 'owner' | 'traffic_manager';
+export type Papel = 'owner' | 'traffic_manager' | 'viewer';
 
 /** O que cada papel pode. Ninguém tem `view_lead_personal_data`: a ficha fica no CSP 360. */
 export const PODE: Readonly<Record<Papel, readonly string[]>> = {
@@ -40,6 +40,7 @@ export const PODE: Readonly<Record<Papel, readonly string[]>> = {
     'view_connectors',
     'edit_settings',
   ],
+  viewer: ['view_numbers', 'view_traffic', 'view_connectors', 'edit_settings'],
 };
 
 /** As ações que pedem o segundo fator (decisão 0023). Parar tudo nunca pede. */

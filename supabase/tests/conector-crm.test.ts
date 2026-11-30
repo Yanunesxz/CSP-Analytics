@@ -65,7 +65,13 @@ describe('conector do CSP 360: o que o worker gera, o banco grava', () => {
           is_known_by_erp: false,
           has_app_owner: false,
         },
-        { code: 'CLI-2', crm_status: 'active', first_utm_campaign: null, is_known_by_erp: true, has_app_owner: true },
+        {
+          code: 'CLI-2',
+          crm_status: 'active',
+          first_utm_campaign: null,
+          is_known_by_erp: true,
+          has_app_owner: true,
+        },
       ]);
       expect(
         await s.linhas(
