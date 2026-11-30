@@ -1,4 +1,8 @@
-"""`python -m csp_worker <trabalho>`: roda um trabalho uma vez e sai (o agendador do Railway chama).
+"""`python -m csp_worker [trabalho]`: roda um trabalho uma vez e sai (o agendador do Railway chama).
+
+Sem o trabalho no comando, ele vem de CSP_WORKER_TRABALHO e, sem ela, do nome do serviço no Railway
+(RAILWAY_SERVICE_NAME): csp-mkt-meta roda meta, csp-mkt-crm-completa roda crm-completa, e assim por diante. Assim
+um serviço duplicado no Railway não depende do comando de início (30/11/2026: o csp-mkt-meta ficou sem o argumento).
 
 - `ga4`: o `ga4_daily` (às 14:00), últimos 14 dias completos.
 - `meta`: o `ads_backfill` da Meta (às 04:00), últimos 28 dias; `--desde AAAA-MM-DD` faz a primeira carga.
@@ -47,6 +51,25 @@ def url_de_banco_valida(url: str) -> bool:
     return "@" in resto and bool(resto.rsplit("@", 1)[1].strip("/"))
 
 
+TRABALHOS = ("ga4", "meta", "meta-hora", "crm", "crm-completa")
+
+
+def trabalho_do_ambiente(ambiente: dict[str, str] | None = None) -> str | None:
+    """O trabalho quando o comando não diz: CSP_WORKER_TRABALHO, ou o nome do serviço no Railway."""
+    ambiente = os.environ if ambiente is None else ambiente
+    explicito = (ambiente.get("CSP_WORKER_TRABALHO") or "").strip().lower()
+    if explicito:
+        return explicito if explicito in TRABALHOS else None
+    servico = (ambiente.get("RAILWAY_SERVICE_NAME") or "").strip().lower()
+    if not servico:
+        return None
+    # Do mais comprido para o mais curto: "crm-completa" antes de "crm", "meta-hora" antes de "meta".
+    for trabalho in ("crm-completa", "meta-hora", "meta", "crm", "ga4"):
+        if trabalho in servico:
+            return trabalho
+    return "ga4" if "worker" in servico else None
+
+
 def main(argv: list[str] | None = None) -> int:
     # Tudo no stdout, sem buffer: cada linha sai na hora, mesmo se o processo morrer logo depois.
     logging.basicConfig(
@@ -73,10 +96,20 @@ def main(argv: list[str] | None = None) -> int:
 
 def _rodar(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(prog="csp_worker")
-    parser.add_argument("trabalho", choices=["ga4", "meta", "meta-hora", "crm", "crm-completa"])
+    parser.add_argument("trabalho", nargs="?", choices=TRABALHOS)
     parser.add_argument("--dias", type=int, default=None, help="dias a reler (ga4: 14; meta: 28)")
     parser.add_argument("--desde", type=date.fromisoformat, default=None, help="meta: primeira carga desde a data")
     args = parser.parse_args(argv)
+    if args.trabalho is None:
+        args.trabalho = trabalho_do_ambiente()
+        if args.trabalho is None:
+            LOG.error(
+                "não sei qual trabalho rodar: passe um de %s no comando, ou CSP_WORKER_TRABALHO no serviço "
+                "(o nome do serviço no Railway, %r, não diz)",
+                ", ".join(TRABALHOS),
+                os.environ.get("RAILWAY_SERVICE_NAME", ""),
+            )
+            return 2
     if args.dias is None:
         args.dias = {"ga4": DIAS_DE_RELEITURA, "meta": 28, "meta-hora": 2, "crm": 3, "crm-completa": 0}[args.trabalho]
     LOG.info("começando o %s (%d dias)", args.trabalho, args.dias)

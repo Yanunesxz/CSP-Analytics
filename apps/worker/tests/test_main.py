@@ -91,3 +91,38 @@ def test_sigterm_no_meio_da_rodada_vira_linha_no_log(monkeypatch, caplog, capsys
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
     assert "SIGTERM" in caplog.text + "".join(capsys.readouterr())
+
+
+@pytest.mark.parametrize(
+    ("ambiente", "trabalho"),
+    [
+        ({"RAILWAY_SERVICE_NAME": "csp-mkt-meta"}, "meta"),
+        ({"RAILWAY_SERVICE_NAME": "csp-mkt-meta-hora"}, "meta-hora"),
+        ({"RAILWAY_SERVICE_NAME": "csp-mkt-crm-completa"}, "crm-completa"),
+        ({"RAILWAY_SERVICE_NAME": "csp-mkt-crm"}, "crm"),
+        ({"RAILWAY_SERVICE_NAME": "@csp-mkt/worker"}, "ga4"),
+        ({"RAILWAY_SERVICE_NAME": "csp-mkt-meta", "CSP_WORKER_TRABALHO": "crm"}, "crm"),
+        ({"CSP_WORKER_TRABALHO": "outro"}, None),
+        ({"RAILWAY_SERVICE_NAME": "algo"}, None),
+        ({}, None),
+    ],
+)
+def test_trabalho_vem_do_nome_do_servico(ambiente, trabalho):
+    assert entrada.trabalho_do_ambiente(ambiente) == trabalho
+
+
+def test_sem_trabalho_nem_servico_diz_o_que_fazer(monkeypatch, caplog, capsys):
+    monkeypatch.setattr(entrada, "ESPERA_NO_FIM", 0)
+    monkeypatch.delenv("CSP_WORKER_TRABALHO", raising=False)
+    monkeypatch.delenv("RAILWAY_SERVICE_NAME", raising=False)
+    assert entrada.main([]) == 2
+    assert "CSP_WORKER_TRABALHO" in caplog.text + "".join(capsys.readouterr())
+
+
+def test_sem_argumento_usa_o_servico(monkeypatch, caplog, capsys):
+    monkeypatch.setattr(entrada, "ESPERA_NO_FIM", 0)
+    monkeypatch.delenv("CSP_WORKER_TRABALHO", raising=False)
+    monkeypatch.setenv("RAILWAY_SERVICE_NAME", "csp-mkt-meta")
+    monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)
+    assert entrada.main([]) == 2
+    assert "começando o meta" in caplog.text + "".join(capsys.readouterr())
