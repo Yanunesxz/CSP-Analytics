@@ -138,6 +138,8 @@ def _ler_e_gravar(chamar: Chamada, conv: Conversor, completa: bool, hoje_utc: da
     contar("negocios", negocios)
     contar("leads_sdr", sdr)
     contar("pedidos", pedidos)
+    # O nome do representante só de app vem do pedido (pedidos.vendedor_nome), depois dos logins de usuarios.
+    gravar("upsert_sales_rep_app_logins", conv.nomes_do_app(pedidos))
 
     # Clientes: todos na passada completa; na de 5 min, só os citados pelas linhas lidas, sempre relidos.
     if completa:

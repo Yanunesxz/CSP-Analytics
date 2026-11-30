@@ -86,6 +86,7 @@ def dados():
                 "criado_em": "2026-11-26T12:00:00Z",
                 "atualizado_em": "2026-11-26T12:00:00Z",
                 "vendedor_app": f"{CS}:42",
+                "vendedor_nome": "Ana pelo App",
             },
             {
                 "id": "p2",
@@ -94,7 +95,8 @@ def dados():
                 "status": "enviado",
                 "criado_em": None,
                 "atualizado_em": None,
-                "vendedor_app": None,
+                "vendedor_app": f"{CS}:99",
+                "vendedor_nome": " Bruno ",
             },
         ],
         "pedido_itens": [
@@ -201,7 +203,10 @@ def test_passada_completa_grava_tudo_na_ordem_e_apaga_o_que_sumiu():
     ]  # fmt: skip
     assert [b["brand"] for b in banco.gravado["upsert_brands"]] == ["cs", "plumene"]
     assert banco.gravado["upsert_sales_reps"][0]["values"]["crm_role"] == "internal_seller"
-    assert len(banco.gravado["upsert_sales_rep_app_logins"]) == 1  # o login sem id foi descartado
+    logins = banco.gravado["upsert_sales_rep_app_logins"]
+    assert len(logins) == 3  # o de usuarios (o sem id foi descartado) e os dois nomes do app, pelos pedidos
+    assert logins[0]["values"] == {"sales_rep_external_id": USU}
+    assert sorted(e["values"]["name"] for e in logins[1:]) == ["Ana pelo App", "Bruno"]
 
     clientes = {c["key"]["external_id"]: c["values"] for c in banco.gravado["upsert_crm_customers"]}
     assert clientes[CLI1]["first_utm_campaign"] == "120200" and clientes[CLI1]["crm_status"] == "prospect"
@@ -525,3 +530,20 @@ def test_toda_funcao_que_a_rodada_chama_esta_na_lista_do_banco(completa):
     rodar(banco, chamada_falsa(dados()), Conversor(CHAVE), completa, date(2026, 11, 27))
     assert {"upsert_crm_products", "replace_crm_order_items"} <= set(banco.gravado)
     assert set(banco.gravado) - set(FUNCOES_DE_GRAVACAO) == set()
+
+
+def test_nome_do_app_pelo_pedido_mais_novo_de_cada_login():
+    conv = Conversor(CHAVE)
+    conv.marcas([{"id": CS, "sigla": "CS"}])
+    eventos = conv.nomes_do_app(
+        [
+            {"vendedor_app": f"{CS}:7", "vendedor_nome": "Antigo", "criado_em": "2026-01-01T00:00:00Z"},
+            {"vendedor_app": f"{CS}:7", "vendedor_nome": " Novo ", "criado_em": "2026-11-01T00:00:00Z"},
+            {"vendedor_app": f"{CS}:8", "vendedor_nome": None, "criado_em": "2026-11-01T00:00:00Z"},
+            {"vendedor_app": f"{PL}:9", "vendedor_nome": "Marca que a rodada não leu", "criado_em": None},
+            {"vendedor_app": f"{CS}:", "vendedor_nome": "Sem login", "criado_em": None},
+        ]
+    )
+    assert [(e["brand"], e["values"]) for e in eventos] == [("cs", {"name": "Novo"})]
+    assert eventos[0]["key"]["app_login_key"] == resumo_do_login(CHAVE, f"{CS}:7")[1]
+    assert "Novo" not in json.dumps(eventos[0]["key"])

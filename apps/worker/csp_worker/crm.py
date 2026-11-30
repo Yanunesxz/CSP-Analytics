@@ -127,6 +127,25 @@ class Conversor:
                 saida.append(r)
         return saida
 
+    def nomes_do_app(self, pedidos: list[dict]) -> list[dict]:
+        """O nome do usuário do app de cada login que vendeu (pedidos.vendedor_nome), o do pedido mais novo. Vai para
+        o representante só de app; quem o CRM ligou a uma pessoa de usuarios fica com o nome de lá (o banco decide)."""
+        nome_do_login: dict[tuple[str, str], tuple[str, str]] = {}
+        for p in pedidos:
+            nome = _nome(p.get("vendedor_nome"))
+            login = resumo_do_login(self.chave_hmac, p.get("vendedor_app"))
+            marca = self.marca(login[0]) if login else None
+            if nome is None or login is None or marca is None:
+                continue
+            quando = str(p.get("criado_em") or "")
+            atual = nome_do_login.get((marca, login[1]))
+            if atual is None or quando > atual[0]:
+                nome_do_login[(marca, login[1])] = (quando, nome)
+        return [
+            evento("sales_rep_app_login", {"app_login_key": chave}, {"name": nome}, marca)
+            for (marca, chave), (_, nome) in sorted(nome_do_login.items())
+        ]
+
     # ---------- clientes ----------
 
     def cliente(self, c: dict, utm: dict | None) -> tuple[dict, list[dict]]:

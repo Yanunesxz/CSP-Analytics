@@ -61,6 +61,28 @@
         "sales_rep_external_id": "u0000000-0000-0000-0000-000000000001"
       },
       "brand": "cs"
+    },
+    {
+      "kind": "sales_rep_app_login",
+      "source": "csp360",
+      "key": {
+        "app_login_key": "8b067a4bb7a385db46b1c2de04739855ac9f65d37a8449504ff1a5a71725cdf7"
+      },
+      "values": {
+        "name": "Bruno"
+      },
+      "brand": "cs"
+    },
+    {
+      "kind": "sales_rep_app_login",
+      "source": "csp360",
+      "key": {
+        "app_login_key": "b8574ea78649a08988b1a4754a13b6f6cdc7d088baf49028e658f787a7b88159"
+      },
+      "values": {
+        "name": "Ana pelo App"
+      },
+      "brand": "cs"
     }
   ],
   "upsert_crm_customers": [
