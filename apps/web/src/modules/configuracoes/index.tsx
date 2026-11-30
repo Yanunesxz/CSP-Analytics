@@ -5,6 +5,7 @@
  * - Tema: Aparelho · Claro · Escuro (lib/tema.ts; localStorage "tema"; nunca na URL);
  * - Marca padrão: a marca que abre quando o link não diz qual (a mesma memória do menu);
  * - Avisos: e-mail e WhatsApp por aviso (SecaoDeAvisos.tsx);
+ * - Vendedores: o nome de cada código REP-, só o dono e só com banco (SecaoDeVendedores.tsx, decisão 0046);
  * - Sua conta: nome, e-mail e papel de quem está usando;
  * - Versão do sistema: a build aberta e se já há uma mais nova (/version.json, lido por lib/versao.ts).
  * Nada aqui depende dos dados de marketing: sem dados de exemplo, a tela abre igual. A Visão não muda
@@ -24,6 +25,7 @@ import { useTema, type Tema } from '../../lib/tema';
 import { lerMemoria, useFiltros } from '../../lib/url-state';
 import { recarregar, useVersaoNova, VERSAO_ATUAL } from '../../lib/versao';
 import { SecaoDeAvisos } from './SecaoDeAvisos';
+import { SecaoDeVendedores } from './SecaoDeVendedores';
 import { Secao } from './Secao';
 import { marcaPadrao, MARCAS_DO_PADRAO, rotuloDoModo } from './textos';
 
@@ -47,6 +49,7 @@ export default function Configuracoes() {
         <TemaDoSistema />
         <MarcaPadrao />
         <SecaoDeAvisos />
+        <SecaoDeVendedores />
         <SuaConta />
         <VersaoDoSistema />
       </div>

@@ -84,6 +84,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'mkt.ig_covered(uuid)',
       'mkt.ig_numbers(uuid,mkt.period_window,boolean)',
       'mkt.list_rank(text,text)',
+      'mkt.sales_rep_kind(text)',
       'mkt.metric(numeric,numeric,numeric,boolean,text)',
       'mkt.parse_filters(jsonb)',
       'mkt.period_json(mkt.period_window)',
