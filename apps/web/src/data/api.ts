@@ -26,9 +26,15 @@ export function useConsultaDaApi<R extends { has_data: boolean }, T>(
   funcao: string,
   mapear: (resposta: R, filtros: Filtros, agora: Date) => T,
   atualizadoEm: (resposta: R) => string | null,
+  /** Chaves de filtro que só esta tela usa (ex.: `order_kind` do Resumo). */
+  extras?: Record<string, string>,
 ): ConsultaDaApi<T> {
   const { filtros } = useFiltros();
-  const parametros = useMemo(() => filtrosDaApi(filtros), [filtros]);
+  const extrasTexto = JSON.stringify(extras ?? {});
+  const parametros = useMemo(
+    () => ({ ...filtrosDaApi(filtros), ...(JSON.parse(extrasTexto) as Record<string, string>) }),
+    [filtros, extrasTexto],
+  );
   const chave = JSON.stringify(parametros);
   const [vez, setVez] = useState(0);
   const [leitura, setLeitura] = useState<Leitura<R> | null>(null);
