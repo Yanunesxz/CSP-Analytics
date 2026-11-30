@@ -178,6 +178,20 @@ describe('api.kpi_months', () => {
     });
   });
 
+  it('começa em agosto de 2026: o gasto solto de antes não abre mês', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararMeta(s);
+      await s.exec(`
+        insert into mkt.ad_campaign_daily (campaign_id, brand_id, platform, metric_on, spend_cents, impressions, clicks,
+                                           source, fetched_at)
+        select c.id, c.brand_id, c.platform, '2026-07-10', 5000, 100, 1, 'meta_ads', now()
+          from mkt.campaigns c where c.id = '${CAMPANHA}';`);
+      await s.como(usuario(DONO));
+      const r = await meses(s);
+      expect(r.months.map((m) => m.month)).toEqual(['2026-11', '2026-10', '2026-09', '2026-08']);
+    });
+  });
+
   it('em "As duas", a linha de cada marca; a marca sem conta fica sem investimento', async () => {
     await caso(db, postgres, async (s) => {
       await prepararMeta(s);
@@ -283,17 +297,19 @@ describe('api.kpi_months', () => {
       await prepararGa4(s);
       // O nome vem do CRM (display_name); a segunda interna veio sem nome.
       // A segunda interna (u-3) e o segundo representante (u-4) não venderam no mês: aparecem com zero ("Ver todos").
+      // A gestora (u-5) não vendeu: não é vendedora nem representante, então fica fora das listas.
       const [interna, rep, semVenda, repSemVenda] = await s.linhas<{ id: string; code: string }>(`
         insert into mkt.sales_reps (external_id, crm_role, display_name, last_seen_at)
         values ('u-1', 'internal_seller', 'Ana Paula Souza', now()), ('u-2', 'field_rep', 'Carlos Lima', now()),
-               ('u-3', 'internal_seller', null, now()), ('u-4', 'field_rep', 'Davi Reis', now())
+               ('u-3', 'internal_seller', null, now()), ('u-4', 'field_rep', 'Davi Reis', now()),
+               ('u-5', 'manager', 'Gestora Sem Venda', now())
         returning id, code`);
       // O representante também é usuário do CRM: o papel decide. Sem usuário no CRM (só o login do app), representante.
       expect(
         await s.linhas(`select mkt.sales_rep_kind(null, null) as sem, mkt.sales_rep_kind('u-3', null) as fora`),
       ).toEqual([{ sem: 'field_rep', fora: 'internal_seller' }]);
       await s.exec(`
-        update mkt.crm_orders set sales_rep_id = '${interna!.id}' where external_id = 'p-a';
+        update mkt.crm_orders set sales_rep_id = '${interna!.id}', is_invoiced = true where external_id = 'p-a';
         update mkt.crm_orders set sales_rep_id = '${rep!.id}' where external_id in ('p-b', 'p-d');
         insert into mkt.crm_products (external_id, brand_id, code, name, last_seen_at)
         select v.ext, b.id, v.code, v.nome, now() from mkt.brands b,
@@ -323,6 +339,9 @@ describe('api.kpi_months', () => {
           orders: 1,
           orders_total_cents: 50000,
           new_customer_orders: 1,
+          invoiced_orders: 1,
+          invoiced_total_cents: 50000,
+          invoiced_new_customer_orders: 1,
         },
         {
           code: rep!.code,
@@ -332,6 +351,9 @@ describe('api.kpi_months', () => {
           orders: 2,
           orders_total_cents: 30000,
           new_customer_orders: 1,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
         {
           code: semVenda!.code,
@@ -341,6 +363,9 @@ describe('api.kpi_months', () => {
           orders: 0,
           orders_total_cents: 0,
           new_customer_orders: 0,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
         {
           code: repSemVenda!.code,
@@ -350,6 +375,9 @@ describe('api.kpi_months', () => {
           orders: 0,
           orders_total_cents: 0,
           new_customer_orders: 0,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
       ]);
 

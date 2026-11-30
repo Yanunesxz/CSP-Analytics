@@ -7,6 +7,7 @@ import {
   nomeDoVendedor,
   quantidadeDoProduto,
   vendedoresDoFiltro,
+  vendedoresNaVenda,
 } from './MaisDoMes';
 
 const MES: MesDoResumo = {
@@ -41,8 +42,18 @@ function vendedor(
   valor: number,
   apelido: string | null = null,
   nomeNoCrm: string | null = null,
-) {
-  return { codigo, apelido, nomeNoCrm, tipo, pedidos: valor > 0 ? 1 : 0, valorDosPedidos: valor, pedidosDeClientesNovos: 0 };
+  valorFaturado = 0,
+): VendedorNoMes {
+  return {
+    codigo,
+    apelido,
+    nomeNoCrm,
+    tipo,
+    pedidos: valor > 0 ? 1 : 0,
+    valorDosPedidos: valor,
+    pedidosDeClientesNovos: 0,
+    faturado: { pedidos: valorFaturado > 0 ? 1 : 0, valorDosPedidos: valorFaturado, pedidosDeClientesNovos: 0 },
+  };
 }
 
 describe('gráfico mês a mês', () => {
@@ -110,6 +121,20 @@ describe('quem mais vendeu', () => {
     const muitos = Array.from({ length: 8 }, (_, i) => vendedor(`REP-000${i}`, 'field_rep', i < 6 ? 1000 - i : 0));
     expect(vendedoresDoFiltro(muitos, 'representantes', true)).toHaveLength(8);
     expect(vendedoresDoFiltro(muitos, 'representantes')).toHaveLength(5);
+  });
+
+  it('no faturado, troca pelos números faturados e reordena; quem não faturou sai de Todos', () => {
+    const lista2 = [
+      vendedor('REP-0002', 'field_rep', 90000, null, null, 10000),
+      vendedor('REP-0001', 'internal_seller', 50000, 'Ana', null, 40000),
+      vendedor('REP-0003', 'field_rep', 10000),
+    ];
+    const fat = vendedoresNaVenda(lista2, 'faturado');
+    expect(vendedoresDoFiltro(fat, 'todos').map((v) => [nomeDoVendedor(v), v.valorDosPedidos])).toEqual([
+      ['Ana', 40000],
+      ['REP-0002', 10000],
+    ]);
+    expect(vendedoresNaVenda(lista2, 'enviado')).toBe(lista2);
   });
 
   it('até 5 por lista', () => {
