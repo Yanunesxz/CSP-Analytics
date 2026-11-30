@@ -197,7 +197,7 @@ A primeira carga é uma rodada `backfill`, em blocos (no TikTok, 30 dias por cha
 | `clientes` | `id, codigo, status, criado_em, retrato_carregado, donos_app` | `crm_customers`, `crm_customer_reps` | por id a cada 5 min (os citados) e passada diária |
 | `negocios` | `id, codigo, cliente_id, marca_id, funil_id, origem, criado_em, atualizado_em` (`origem` já vem limpa, nota abaixo) | `crm_leads` (`kind = 'deal'`) | a cada 5 min pela janela de 3 dias em `atualizado_em` (seção 3.4), de todos os funis, e passada diária |
 | `leads_sdr` | `id, criado_em, atualizado_em, cliente_id` | `crm_leads` (`kind = 'sdr'`) | idem |
-| `pedidos` | `id, marca_id, cliente_id, status, criado_em, atualizado_em, vendedor_app` | `crm_orders` | a cada 5 min pela janela de 3 dias em `atualizado_em` (no pedido sem carimbo, `criado_em`), e passada diária |
+| `pedidos` | `id, marca_id, cliente_id, status, criado_em, atualizado_em, vendedor_app, vendedor_nome` | `crm_orders`; o `vendedor_nome` vira o `display_name` do representante só de app (desde 30/11) | a cada 5 min pela janela de 3 dias em `atualizado_em` (no pedido sem carimbo, `criado_em`), e passada diária |
 | `pedido_itens` | `pedido_id, quantidade, preco_unitario, produto_id` | `crm_orders.total_cents` (soma) e `crm_order_items` (a lista inteira troca a cada leitura do pedido) | com os pedidos da rodada |
 | `produtos` | `id, marca_id, codigo, nome` | `crm_products` (não apaga: o item aponta para ele) | inteiro na passada completa; na de 5 min, só os citados pelos itens |
 | `sincronizacoes` | `id, marca_id, disparo, iniciada_em, terminada_em, ok` | `crm_upstream_runs` | a cada 5 min, as últimas de cada marca |
