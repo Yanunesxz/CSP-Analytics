@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { MesDoResumo } from '../../data/queries/mes-a-mes-api';
 import { AsTable } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
+import { custoSobreTicket, FAIXAS_DE_MERCADO, tomDeMercado, tomDoStatus } from '../../lib/mercado';
 import { reais } from './textos';
 
 export type MetricaDoCanal = 'visitas' | 'interessados' | 'clientes' | 'vendas' | 'gasto' | 'custo';
@@ -124,6 +125,12 @@ export function CompararCanais({ m }: { m: MesDoResumo }) {
     );
   if (m.porOrigem === null && m.site === null) return null;
   const linhas = linhasDaComparacao(m);
+  // O custo por cliente de cada canal ganha a cor da régua de mercado, contra o valor médio do 1º pedido do mês.
+  const tomDoCusto = (custo: number | null) =>
+    tomDeMercado(
+      'custoSobreTicket',
+      custoSobreTicket(custo, m.valorDosPedidosDeClientesNovos, m.pedidosDeClientesNovos),
+    );
   const noErp = linhas.reduce((t, l) => t + (l.compraramNoErp ?? 0), 0);
   const valores = linhas.map((l) => l[metrica]).filter((v): v is number => v !== null);
   const teto = valores.length ? Math.max(...valores) : 0;
@@ -165,7 +172,10 @@ export function CompararCanais({ m }: { m: MesDoResumo }) {
               <span className="yn-bars__track">
                 <span className="yn-bars__fill" style={{ background: cor('leadSource', l.origem) }} />
               </span>
-              <span className={valor === null ? 'yn-bars__value yn-muted' : 'yn-bars__value'}>
+              <span
+                className={valor === null ? 'yn-bars__value yn-muted' : 'yn-bars__value mkt-tom'}
+                data-tone={metrica === 'custo' ? tomDoStatus(tomDoCusto(valor)) : undefined}
+              >
                 {valor === null ? semValor(l, metrica) : formatoDaMetrica(metrica, valor)}
               </span>
             </li>
@@ -175,7 +185,8 @@ export function CompararCanais({ m }: { m: MesDoResumo }) {
       <p className="yn-muted text-xs">
         Visitas vêm do Google Analytics (só Corpo Sensual); interessados, clientes e vendas vêm da origem
         gravada no CRM. Por isso uma linha pode ter visita e nenhum cliente, ou o contrário. Custo por cliente
-        só existe onde há anúncio. &quot;Anúncio Insta&quot; soma Instagram e Facebook.
+        só existe onde há anúncio, com a cor da régua do mercado ({FAIXAS_DE_MERCADO.custoSobreTicket.regua}).
+        &quot;Anúncio Insta&quot; soma Instagram e Facebook.
         {noErp > 0
           ? ` Inclui ${plural(noErp, 'cliente que comprou', 'clientes que compraram')} direto no ERP, sem pedido no app, depois de chegar pelo canal; de quem já era cliente, o valor não entra porque o ERP só mostra o total.`
           : null}

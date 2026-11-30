@@ -384,3 +384,14 @@
     padding-inline: var(--space-4);
   }
 }
+
+/* Número com a cor da régua de mercado (lib/mercado.ts): verde bom, amarelo atenção, vermelho ruim. */
+.mkt-tom[data-tone='success'] {
+  color: var(--color-success);
+}
+.mkt-tom[data-tone='warning'] {
+  color: var(--color-warning);
+}
+.mkt-tom[data-tone='danger'] {
+  color: var(--color-danger);
+}

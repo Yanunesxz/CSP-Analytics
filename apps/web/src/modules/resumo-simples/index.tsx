@@ -37,7 +37,12 @@ const DO_BANCO = modoDeAcesso() === 'supabase';
 
 function useMesAMes(): ConsultaDaApi<MesAMes> {
   const tipo = useTipoDePedido();
-  return useConsultaDaApi('kpi_months', mesAMesDaApi, (r: ApiKpiMonths) => r.updated_at, filtroDoPedido(tipo));
+  return useConsultaDaApi(
+    'kpi_months',
+    mesAMesDaApi,
+    (r: ApiKpiMonths) => r.updated_at,
+    filtroDoPedido(tipo),
+  );
 }
 
 export default function ResumoSimples() {
