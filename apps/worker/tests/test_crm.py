@@ -514,3 +514,14 @@ def test_parada_de_fora_fecha_a_rodada_como_falha_e_sobe():
     with pytest.raises(ParadoDeFora):
         rodar(banco, chamar, Conversor(CHAVE), True, date(2026, 11, 30))
     assert banco.fechada[:2] == ("failed", "WORKER")
+
+
+@pytest.mark.parametrize("completa", [True, False])
+def test_toda_funcao_que_a_rodada_chama_esta_na_lista_do_banco(completa):
+    """30/11/2026: upsert_crm_products e replace_crm_order_items ficaram fora da lista, e a passada completa caiu."""
+    from csp_worker.banco import FUNCOES_DE_GRAVACAO
+
+    banco = BancoFalso()
+    rodar(banco, chamada_falsa(dados()), Conversor(CHAVE), completa, date(2026, 11, 27))
+    assert {"upsert_crm_products", "replace_crm_order_items"} <= set(banco.gravado)
+    assert set(banco.gravado) - set(FUNCOES_DE_GRAVACAO) == set()
