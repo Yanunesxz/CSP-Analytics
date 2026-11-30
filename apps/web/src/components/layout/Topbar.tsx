@@ -54,11 +54,12 @@ export function Topbar({ navAberta, aoAbrirMenu }: TopbarProps) {
             <button
               key={v.codigo}
               type="button"
+              title={v.rotulo}
               aria-pressed={filtros.visao === v.codigo}
               onClick={() => definir({ visao: v.codigo })}
             >
               <v.icone strokeWidth={1.75} aria-hidden="true" />
-              {v.rotulo}
+              <span className="mkt-visao__rotulo">{v.rotulo}</span>
             </button>
           ))}
         </div>

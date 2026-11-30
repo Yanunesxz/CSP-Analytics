@@ -165,6 +165,7 @@ export function ListaDeLeads({ painel, semDados, aoMudarEtapa, aoLimpar }: Lista
         empilhar
         ordenacaoInicial={{ chave: 'data', direcao: 'desc' }}
         legenda="Lista de leads"
+        porVez={30}
         vazio={vazio}
       />
     </section>
