@@ -111,6 +111,11 @@ export interface ApiKpiMonthNumbers {
   cost_per_new_customer_cents: number | null;
   orders: number | null;
   orders_total_cents: number | null;
+  /** O 1º pedido de quem virou cliente novo no mês e o resto (quem já comprava). */
+  new_customer_orders: number | null;
+  new_customer_orders_cents: number | null;
+  returning_orders: number | null;
+  returning_orders_cents: number | null;
 }
 
 /** Uma origem no mês: o gasto e o custo só nas origens pagas (Meta, TikTok, Google), com base de mídia. */
@@ -121,6 +126,11 @@ export interface ApiKpiMonthOrigin {
   attributed_new_customers: number;
   investment_cents: number | null;
   cost_per_new_customer_cents: number | null;
+  /** Pedidos enviados no mês pelos clientes que chegaram por esta origem (estimada pela regra de origem). */
+  orders: number;
+  orders_total_cents: number;
+  /** Valor desses pedidos ÷ gasto da plataforma; só nas origens pagas. */
+  return_on_ad_spend: number | null;
 }
 
 /** Resumo simples no banco: um item por mês, do mais novo para o mais antigo (api.kpi_months). */
@@ -137,6 +147,14 @@ export interface ApiKpiMonths {
       by_brand: Array<ApiKpiMonthNumbers & { brand: Brand }>;
       /** De onde vieram: só as origens com algum número; `null` antes do CSP 360. */
       by_origin: ApiKpiMonthOrigin[] | null;
+      /** Os anúncios somados; `null` sem mídia ou sem CSP 360 no mês. */
+      ads: {
+        investment_cents: number | null;
+        orders: number;
+        orders_total_cents: number;
+        new_customers: number;
+        return_on_ad_spend: number | null;
+      } | null;
       /** Visitas do site (GA4); `null` sem GA4 ou antes do primeiro dia lido. */
       site: { sessions: number; by_channel: Array<{ channel: ApiGa4Channel; sessions: number }> } | null;
     }
