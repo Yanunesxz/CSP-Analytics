@@ -309,7 +309,7 @@ describe('api.kpi_months', () => {
         await s.linhas(`select mkt.sales_rep_kind(null, null) as sem, mkt.sales_rep_kind('u-3', null) as fora`),
       ).toEqual([{ sem: 'field_rep', fora: 'internal_seller' }]);
       await s.exec(`
-        update mkt.crm_orders set sales_rep_id = '${interna!.id}' where external_id = 'p-a';
+        update mkt.crm_orders set sales_rep_id = '${interna!.id}', is_invoiced = true where external_id = 'p-a';
         update mkt.crm_orders set sales_rep_id = '${rep!.id}' where external_id in ('p-b', 'p-d');
         insert into mkt.crm_products (external_id, brand_id, code, name, last_seen_at)
         select v.ext, b.id, v.code, v.nome, now() from mkt.brands b,
@@ -339,6 +339,9 @@ describe('api.kpi_months', () => {
           orders: 1,
           orders_total_cents: 50000,
           new_customer_orders: 1,
+          invoiced_orders: 1,
+          invoiced_total_cents: 50000,
+          invoiced_new_customer_orders: 1,
         },
         {
           code: rep!.code,
@@ -348,6 +351,9 @@ describe('api.kpi_months', () => {
           orders: 2,
           orders_total_cents: 30000,
           new_customer_orders: 1,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
         {
           code: semVenda!.code,
@@ -357,6 +363,9 @@ describe('api.kpi_months', () => {
           orders: 0,
           orders_total_cents: 0,
           new_customer_orders: 0,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
         {
           code: repSemVenda!.code,
@@ -366,6 +375,9 @@ describe('api.kpi_months', () => {
           orders: 0,
           orders_total_cents: 0,
           new_customer_orders: 0,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
       ]);
 

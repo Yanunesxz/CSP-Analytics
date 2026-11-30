@@ -16,10 +16,11 @@ import {
   FunilDoMes,
   GraficoDosMeses,
   nomeDoVendedor,
+  vendedoresNaVenda,
   ProdutosMaisVendidos,
   QuemMaisVendeu,
 } from './MaisDoMes';
-import { PALAVRAS_DO_PEDIDO, useTipoDePedido, type TipoDePedido } from './pedido';
+import { PALAVRAS_DO_PEDIDO, useTipoDaVenda, useTipoDePedido, type TipoDePedido } from './pedido';
 import { marcaDoResumo, porReal, reais } from './textos';
 
 const SEM_DADOS = 'Sem dados';
@@ -397,11 +398,15 @@ function OSite({ m }: { m: MesDoResumo }) {
 }
 
 function OsVendedores({ m }: { m: MesDoResumo }) {
-  const lista = m.vendedores?.filter((v) => v.tipo !== 'none').slice(0, 5) ?? [];
+  const tipo = useTipoDaVenda();
+  const lista =
+    vendedoresNaVenda(m.vendedores ?? [], tipo)
+      .filter((v) => v.tipo !== 'none' && v.pedidos > 0)
+      .slice(0, 5);
   if (lista.length === 0) return null;
   return (
     <div className="mkt-mes__bloco">
-      <h4>Quem mais vendeu</h4>
+      <h4>Quem mais vendeu ({tipo === 'faturado' ? 'faturado' : 'enviado'})</h4>
       <dl className="yn-dl yn-dl--rows">
         {lista.map((v) => (
           <div key={v.codigo ?? 'sem'}>

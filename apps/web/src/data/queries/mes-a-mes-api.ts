@@ -69,6 +69,8 @@ export interface VendedorNoMes {
   pedidos: number;
   valorDosPedidos: number;
   pedidosDeClientesNovos: number;
+  /** Os mesmos números só dos faturados. */
+  faturado: { pedidos: number; valorDosPedidos: number; pedidosDeClientesNovos: number };
 }
 
 export interface ProdutoNoMes {
@@ -185,6 +187,11 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
           pedidos: v.orders,
           valorDosPedidos: v.orders_total_cents,
           pedidosDeClientesNovos: v.new_customer_orders,
+          faturado: {
+            pedidos: v.invoiced_orders,
+            valorDosPedidos: v.invoiced_total_cents,
+            pedidosDeClientesNovos: v.invoiced_new_customer_orders,
+          },
         })) ?? null,
       produtos:
         m.by_product?.map((p) => ({

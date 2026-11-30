@@ -10,7 +10,13 @@ import type { MesDoResumo, ProdutoNoMes, VendedorNoMes } from '../../data/querie
 import { GraficoColunas, type ColunaDoGrafico } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
 import { useFiltros, type Marca } from '../../lib/url-state';
-import { PALAVRAS_DO_PEDIDO, useTipoDePedido, type TipoDePedido } from './pedido';
+import {
+  PALAVRAS_DO_PEDIDO,
+  SeletorDaVenda,
+  useTipoDaVenda,
+  useTipoDePedido,
+  type TipoDePedido,
+} from './pedido';
 import { reais } from './textos';
 
 /* ---------- Marca ---------- */
@@ -199,6 +205,17 @@ export function nomeDoVendedor(v: VendedorNoMes): string {
 }
 
 /**
+ * Os vendedores com os números do tipo escolhido no card: no faturado, troca pelos faturados e reordena pelo valor
+ * (o banco manda na ordem do enviado). Só escolhe e ordena o que veio pronto; nada é somado aqui.
+ */
+export function vendedoresNaVenda(vendedores: VendedorNoMes[], tipo: TipoDePedido): VendedorNoMes[] {
+  if (tipo === 'enviado') return vendedores;
+  return vendedores
+    .map((v) => ({ ...v, ...v.faturado }))
+    .sort((a, b) => b.valorDosPedidos - a.valorDosPedidos || (a.codigo ?? '').localeCompare(b.codigo ?? ''));
+}
+
+/**
  * Os vendedores do filtro, na ordem do banco (por valor); os pedidos sem vendedor ficam fora do ranking.
  * Fechada, a lista mostra os 5 primeiros: em Internas a equipe toda, com zero quem não vendeu; em Todos e
  * Representantes, só quem vendeu. "Ver todos" mostra todo vendedor ativo do filtro, inclusive com zero.
@@ -229,7 +246,7 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
   const [params, setParams] = useSearchParams();
   const filtro = filtroDaUrl(params.get('vendedor'));
   const verTodos = params.get('vendedores') === 'todos';
-  const tipo = useTipoDePedido();
+  const tipo = useTipoDaVenda();
   const mudar = (chave: string, valor: string | null) =>
     setParams(
       (atual) => {
@@ -242,16 +259,18 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
     );
   const escolher = (proximo: FiltroDeVendedor) => mudar('vendedor', proximo === 'todos' ? null : proximo);
   if (m.vendedores === null) return null;
-  const lista = vendedoresDoFiltro(m.vendedores, filtro, verTodos);
-  const total = vendedoresDoFiltro(m.vendedores, filtro, true).length;
-  const fechada = vendedoresDoFiltro(m.vendedores, filtro).length;
-  const sem = filtro === 'todos' ? m.vendedores.find((v) => v.tipo === 'none') : undefined;
+  const vendedores = vendedoresNaVenda(m.vendedores, tipo);
+  const lista = vendedoresDoFiltro(vendedores, filtro, verTodos);
+  const total = vendedoresDoFiltro(vendedores, filtro, true).length;
+  const fechada = vendedoresDoFiltro(vendedores, filtro).length;
+  const sem = filtro === 'todos' ? vendedores.find((v) => v.tipo === 'none' && v.pedidos > 0) : undefined;
   return (
     <section className="yn-card mkt-stack" aria-labelledby="resumo-vendedores">
       <div className="grid gap-1">
         <p className="yn-eyebrow">{m.parcial ? `${m.nome}, até ${m.ateODia}` : m.nome}</p>
         <h2 id="resumo-vendedores">Quem mais vendeu</h2>
       </div>
+      <SeletorDaVenda />
       <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Tipo de vendedor">
         {FILTROS_DE_VENDEDOR.map((f) => (
           <button

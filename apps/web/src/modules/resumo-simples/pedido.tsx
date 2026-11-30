@@ -64,3 +64,36 @@ export function SeletorDePedido() {
     </div>
   );
 }
+
+/* ---------- Em "Quem mais vendeu" ---------- */
+
+/** O tipo do card "Quem mais vendeu" (`?vendas=`): troca ali mesmo; sem escolha, segue o do topo. */
+export function useTipoDaVenda(): TipoDePedido {
+  const [params] = useSearchParams();
+  const doTopo = useTipoDePedido();
+  const v = params.get('vendas');
+  return v === 'faturado' || v === 'enviado' ? v : doTopo;
+}
+
+export function SeletorDaVenda() {
+  const tipo = useTipoDaVenda();
+  const [, setParams] = useSearchParams();
+  const escolher = (proximo: TipoDePedido) =>
+    setParams(
+      (atual) => {
+        const p = new URLSearchParams(atual);
+        p.set('vendas', proximo);
+        return p;
+      },
+      { replace: true },
+    );
+  return (
+    <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Vendas contadas">
+      {OPCOES.map((o) => (
+        <button key={o.tipo} type="button" aria-pressed={tipo === o.tipo} onClick={() => escolher(o.tipo)}>
+          {o.rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}

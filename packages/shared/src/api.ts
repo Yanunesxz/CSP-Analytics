@@ -147,6 +147,10 @@ export interface ApiKpiMonthSeller {
   orders: number;
   orders_total_cents: number;
   new_customer_orders: number;
+  /** Os mesmos números só dos faturados (contados no dia do envio). */
+  invoiced_orders: number;
+  invoiced_total_cents: number;
+  invoiced_new_customer_orders: number;
 }
 
 /** `api.list_sellers()`: os vendedores para o dono dar apelido, quem mais vendeu em 90 dias primeiro. */
