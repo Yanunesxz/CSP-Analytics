@@ -1,9 +1,10 @@
 """Os trabalhos do CSP 360 (integracoes.md, seção 3.4): `crm_incremental` (a cada 5 min, a janela de 3 dias) e
 `crm_full_pass` (uma vez por dia, tudo, apagando o que sumiu do CRM).
 
-Ordem na rodada: marcas → funis → representantes → clientes e as views deles → leads → pedidos com itens → rodadas
-apps → CRM. Antes de ler, confere as 12 views com a lista exata de colunas (SCHEMA_DRIFT). Na passada completa,
-`clientes`, `pedidos` ou `negocios` vazios terminam a rodada `failed` com EMPTY_SOURCE, sem apagar nada.
+Ordem na rodada: marcas → funis → representantes → clientes e as views deles → leads → produtos → pedidos → itens
+dos pedidos → rodadas apps → CRM. Antes de ler, confere as 13 views com a lista exata de colunas (SCHEMA_DRIFT).
+Na passada completa, `clientes`, `pedidos` ou `negocios` vazios terminam a rodada `failed` com EMPTY_SOURCE, sem
+apagar nada.
 """
 
 from __future__ import annotations
@@ -180,9 +181,22 @@ def _ler_e_gravar(chamar: Chamada, conv: Conversor, completa: bool, hoje_utc: da
         "pedido_itens", list(por_ids(chamar, "pedido_itens", "pedido_id", [str(p["id"]) for p in pedidos]))
     ):
         itens_do_pedido.setdefault(str(item["pedido_id"]), []).append(item)
+    # Produtos: o cadastro inteiro na passada completa; na de 5 min, só os citados pelos itens lidos.
+    if completa:
+        produtos = list(por_chave(chamar, "produtos"))
+    else:
+        citados = sorted(
+            {str(i["produto_id"]) for lista in itens_do_pedido.values() for i in lista if i.get("produto_id")}
+        )
+        produtos = list(por_ids(chamar, "produtos", "id", citados))
+    contar("produtos", produtos)
+    gravar("upsert_crm_products", [e for e in (conv.produto(p) for p in produtos) if e is not None])
+
+    gravados = [(p, conv.pedido(p, itens_do_pedido.get(str(p["id"]), []))) for p in pedidos]
+    gravar("upsert_crm_orders", [e for _, e in gravados if e is not None])
     gravar(
-        "upsert_crm_orders",
-        [e for e in (conv.pedido(p, itens_do_pedido.get(str(p["id"]), [])) for p in pedidos) if e is not None],
+        "replace_crm_order_items",
+        [conv.itens(p["id"], itens_do_pedido.get(str(p["id"]), [])) for p, e in gravados if e is not None],
     )
 
     sincronizacoes = contar(

@@ -2073,3 +2073,90 @@ describe('a passada completa apaga o que sumiu do CRM: delete_missing', () => {
     });
   });
 });
+
+describe('produtos e itens dos pedidos (produtos mais vendidos)', () => {
+  it('o produto entra pela marca; os itens trocam a lista do pedido, com o total no banco e o produto que a réplica não tem nulo', async () => {
+    await caso(db, postgres, async (s) => {
+      const rodada = await abrirRodada(s, 'csp360', 'crm_full_pass');
+      expect(
+        await gravar(s, 'upsert_crm_products', rodada, [
+          {
+            brand: 'cs',
+            key: { external_id: 'prod-teste-0001' },
+            values: { code: ' REF-1 ', name: ' Peça um ' },
+          },
+          { brand: 'cs', key: { external_id: 'prod-teste-0002' }, values: { code: 'REF-2', name: '' } },
+          { brand: 'nao-existe', key: { external_id: 'prod-teste-0003' }, values: { code: 'X', name: 'X' } },
+          {
+            brand: 'cs',
+            key: { external_id: 'prod-teste-0004' },
+            values: { code: 'Y', name: 'Y', price: 1 },
+          },
+        ]),
+      ).toEqual([
+        { item: 2, code: 'NOT_NULL', is_refused: true },
+        { item: 3, code: 'UNKNOWN_BRAND', is_refused: true },
+        { item: 4, code: 'UNKNOWN_FIELD', is_refused: true },
+      ]);
+      expect(
+        await gravar(s, 'upsert_crm_orders', rodada, [
+          {
+            brand: 'cs',
+            key: { external_id: 'ped-itens-0001' },
+            values: { status: 'sent', total_cents: 16970, source_created_at: '2026-11-04T10:00:00Z' },
+          },
+        ]),
+      ).toEqual([]);
+      const itens = [
+        { product_external_id: 'prod-teste-0001', quantity: 3, unit_price_cents: 4990 },
+        { product_external_id: null, quantity: 1, unit_price_cents: 2000 },
+      ];
+      expect(
+        await gravar(s, 'replace_crm_order_items', rodada, [
+          { key: { order_external_id: 'ped-itens-0001' }, values: { items: itens } },
+          { key: { order_external_id: 'ped-nao-existe' }, values: { items: itens } },
+          { key: { order_external_id: 'ped-itens-0001' }, values: { items: [{ quantity: 1 }] } },
+        ]),
+      ).toEqual([
+        { item: 2, code: 'UNKNOWN_ORDER', is_refused: true },
+        { item: 3, code: 'NOT_NULL', is_refused: true },
+      ]);
+      const lerItens = () =>
+        s.linhas(
+          `select p.code, p.name, i.quantity::text, i.unit_price_cents::int as unit, i.total_cents::int as total
+             from mkt.crm_order_items i
+             join mkt.crm_orders o on o.id = i.order_id
+             left join mkt.crm_products p on p.id = i.product_id
+            where o.external_id = 'ped-itens-0001'
+            order by i.total_cents desc`,
+        );
+      expect(await lerItens()).toEqual([
+        { code: 'REF-1', name: 'Peça um', quantity: '3.000', unit: 4990, total: 14970 },
+        { code: null, name: null, quantity: '1.000', unit: 2000, total: 2000 },
+      ]);
+      // A releitura troca a lista inteira: não duplica.
+      expect(
+        await gravar(s, 'replace_crm_order_items', rodada, [
+          { key: { order_external_id: 'ped-itens-0001' }, values: { items: [itens[0]] } },
+        ]),
+      ).toEqual([]);
+      expect(await lerItens()).toEqual([
+        { code: 'REF-1', name: 'Peça um', quantity: '3.000', unit: 4990, total: 14970 },
+      ]);
+    });
+  });
+
+  it('a tela lê com view_numbers; o executor não lê nem grava', async () => {
+    await caso(db, usuario(DONO, 'aal2'), async (s) => {
+      expect(await s.valor<number>(`select count(*)::int from mkt.crm_products`)).toBeGreaterThanOrEqual(0);
+      expect(await s.valor<number>(`select count(*)::int from mkt.crm_order_items`)).toBeGreaterThanOrEqual(
+        0,
+      );
+      await s.erro('42501', `select * from ingest.upsert_crm_products(null, '[]')`);
+    });
+    await caso(db, servico('mkt_executor'), async (s) => {
+      await s.erro('42501', `select count(*) from mkt.crm_products`);
+      await s.erro('42501', `select * from ingest.replace_crm_order_items(null, '[]')`);
+    });
+  });
+});
