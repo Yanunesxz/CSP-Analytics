@@ -65,6 +65,9 @@ const RESPOSTA: ApiKpiMonths = {
           orders: 1,
           orders_total_cents: 50000,
           new_customer_orders: 1,
+          invoiced_orders: 1,
+          invoiced_total_cents: 40000,
+          invoiced_new_customer_orders: 0,
         },
         {
           code: null,
@@ -74,6 +77,9 @@ const RESPOSTA: ApiKpiMonths = {
           orders: 2,
           orders_total_cents: 30000,
           new_customer_orders: 1,
+          invoiced_orders: 0,
+          invoiced_total_cents: 0,
+          invoiced_new_customer_orders: 0,
         },
       ],
       funnel: { lead_rate: 0.1, new_customer_rate: 0.6667 },
@@ -141,6 +147,7 @@ describe('mesAMesDaApi', () => {
       pedidos: 1,
       valorDosPedidos: 50000,
       pedidosDeClientesNovos: 1,
+      faturado: { pedidos: 1, valorDosPedidos: 40000, pedidosDeClientesNovos: 0 },
     });
     expect(r.meses[0]?.funil).toEqual({ interessadosPorVisita: 0.1, clientesPorInteressado: 0.6667 });
     expect(r.meses[1]?.vendedores).toBeNull();
