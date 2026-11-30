@@ -16,6 +16,7 @@ CS, PL = "00000000-0000-0000-0000-0000000000c5", "00000000-0000-0000-0000-000000
 FUNIL = "f0000000-0000-0000-0000-000000000001"
 CLI1, CLI2 = "c0000000-0000-0000-0000-000000000001", "c0000000-0000-0000-0000-000000000002"
 USU = "u0000000-0000-0000-0000-000000000001"
+PROD = "d0000000-0000-0000-0000-000000000001"
 
 
 def dados():
@@ -89,8 +90,12 @@ def dados():
             },
         ],
         "pedido_itens": [
-            {"pedido_id": "p1", "quantidade": 3, "preco_unitario": "10.10"},
-            {"pedido_id": "p1", "quantidade": 1, "preco_unitario": 0.005},
+            {"pedido_id": "p1", "quantidade": 3, "preco_unitario": "10.10", "produto_id": PROD},
+            {"pedido_id": "p1", "quantidade": 1, "preco_unitario": 0.005, "produto_id": None},
+        ],
+        "produtos": [
+            {"id": PROD, "marca_id": CS, "codigo": "REF-1", "nome": "Peça de mentira"},
+            {"id": "prod-sem-marca", "marca_id": "marca-que-nao-existe", "codigo": "X", "nome": "X"},
         ],
         "sincronizacoes": [
             {
@@ -184,7 +189,7 @@ def test_passada_completa_grava_tudo_na_ordem_e_apaga_o_que_sumiu():
     assert list(banco.gravado) == [
         "upsert_brands", "upsert_crm_funnels", "upsert_sales_reps", "upsert_sales_rep_app_logins",
         "upsert_crm_customers", "upsert_crm_customer_brands", "upsert_crm_customer_reps", "upsert_crm_leads",
-        "upsert_crm_orders", "upsert_crm_upstream_runs",
+        "upsert_crm_products", "upsert_crm_orders", "replace_crm_order_items", "upsert_crm_upstream_runs",
     ]  # fmt: skip
     assert [b["brand"] for b in banco.gravado["upsert_brands"]] == ["cs", "plumene"]
     assert banco.gravado["upsert_sales_reps"][0]["values"]["crm_role"] == "internal_seller"
@@ -206,6 +211,17 @@ def test_passada_completa_grava_tudo_na_ordem_e_apaga_o_que_sumiu():
     assert pedidos[0]["values"]["status"] == "sent" and pedidos[0]["values"]["is_invoiced"] is True
     assert pedidos[0]["values"]["total_cents"] == 3031  # 3 × 10,10 + 0,005 arredondado
     assert len(pedidos[0]["values"]["sales_rep_app_login_key"]) == 64
+    assert banco.gravado["upsert_crm_products"] == [
+        {"kind": "crm_product", "source": "csp360", "key": {"external_id": PROD}, "brand": "cs",
+         "values": {"code": "REF-1", "name": "Peça de mentira"}},
+    ]  # fmt: skip  (o produto de marca desconhecida fica de fora)
+    assert banco.gravado["replace_crm_order_items"] == [
+        {"kind": "crm_order_items", "source": "csp360", "key": {"order_external_id": "p1"},
+         "values": {"items": [
+             {"product_external_id": PROD, "quantity": 3.0, "unit_price_cents": 1010},
+             {"product_external_id": None, "quantity": 1.0, "unit_price_cents": 1},
+         ]}},
+    ]  # fmt: skip
 
     assert [s["key"]["external_id"] for s in banco.gravado["upsert_crm_upstream_runs"]] == ["y1"]
     assert banco.apagadas[0] == "crm_orders" and banco.apagadas[-1] == "crm_funnels" and r.apagadas == 8
