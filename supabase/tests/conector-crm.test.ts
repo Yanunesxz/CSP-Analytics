@@ -110,6 +110,18 @@ describe('conector do CSP 360: o que o worker gera, o banco grava', () => {
         { code: null, name: null, quantity: '1.000', total_cents: 1 },
       ]);
       expect(
+        await s.linhas(
+          `select p.code, p.name, i.quantity::text, i.total_cents::int
+             from mkt.crm_order_items i
+             join mkt.crm_orders o on o.id = i.order_id
+             left join mkt.crm_products p on p.id = i.product_id
+            where o.external_id = 'p1' order by i.total_cents desc`,
+        ),
+      ).toEqual([
+        { code: 'REF-1', name: 'Peça de mentira', quantity: '3.000', total_cents: 3030 },
+        { code: null, name: null, quantity: '1.000', total_cents: 1 },
+      ]);
+      expect(
         await s.valor<number>(
           `select erp_earliest_purchase_on = '2025-03-10'::date and erp_total_purchased_cents = 123457
              from mkt.crm_customer_brands cb join mkt.crm_customers c on c.id = cb.customer_id
