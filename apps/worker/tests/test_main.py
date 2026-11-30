@@ -126,3 +126,33 @@ def test_sem_argumento_usa_o_servico(monkeypatch, caplog, capsys):
     monkeypatch.delenv("WORKER_DATABASE_URL", raising=False)
     assert entrada.main([]) == 2
     assert "começando o meta" in caplog.text + "".join(capsys.readouterr())
+
+
+def test_sigterm_no_meio_da_chamada_ao_crm_nao_vira_falha_de_rede(monkeypatch, caplog, capsys):
+    """30/11/2026: a parada caía no "except Exception" que repete a chamada, e o contêiner morria calado."""
+    import os
+    import signal
+
+    from csp_worker.crm_http import chamada_do_crm
+
+    monkeypatch.setattr(entrada, "ESPERA_NO_FIM", 0)
+    pedidos = []
+
+    class SessaoParada:
+        def get(self, *_args, **_kwargs):
+            pedidos.append(1)
+            os.kill(os.getpid(), signal.SIGTERM)
+            raise AssertionError("o SIGTERM devia ter parado antes")
+
+    def rodar_chamando_o_crm(_argv):
+        chamar = chamada_do_crm("https://abc.supabase.co", "anon", "tok", sessao=SessaoParada(), dormir=lambda s: None)
+        chamar("marcas", {"select": "id"})
+        raise AssertionError("a chamada devia ter parado")
+
+    monkeypatch.setattr(entrada, "_rodar", rodar_chamando_o_crm)
+    try:
+        assert entrada.main(["crm-completa"]) == 1
+    finally:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    assert pedidos == [1]
+    assert "SIGTERM" in caplog.text + "".join(capsys.readouterr())

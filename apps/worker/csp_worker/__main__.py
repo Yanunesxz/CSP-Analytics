@@ -35,8 +35,12 @@ LOG = logging.getLogger("csp_worker")
 ESPERA_NO_FIM = float(os.environ.get("WORKER_ESPERA_NO_FIM", "3"))
 
 
-class ParadoDeFora(Exception):  # noqa: N818 (o nome diz o que aconteceu)
-    """O Railway (ou alguém) mandou parar o contêiner no meio da rodada: um deploy novo, outro Run now."""
+class ParadoDeFora(BaseException):  # noqa: N818 (o nome diz o que aconteceu)
+    """O Railway (ou alguém) mandou parar o contêiner no meio da rodada: um deploy novo, outro Run now.
+
+    BaseException, como o Ctrl+C: o "except Exception" que repete a chamada de rede não pode engolir a parada
+    (30/11/2026: o SIGTERM caiu no meio de uma chamada ao CRM, virou "falha de rede", a rodada seguiu e o Railway
+    matou o contêiner calado, sem linha nenhuma no log)."""
 
 
 def _ao_receber_sigterm(_sinal, _quadro) -> None:

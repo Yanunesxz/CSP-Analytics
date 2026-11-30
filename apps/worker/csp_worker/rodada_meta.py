@@ -95,7 +95,7 @@ def rodar(banco: BancoDaRodada, chamar: Chamada, janela: Janela, trabalho: str =
                     continue
                 contar(banco.trocar_dia_de_anuncio(rodada, conta.external_id, dia, linhas), len(linhas))
             gravou_alguma = True
-    except Exception as erro:  # falha do banco ou inesperada: fecha a rodada antes de sair
+    except BaseException as erro:  # falha do banco, inesperada ou parada de fora: fecha a rodada antes de sair
         banco.fechar_rodada(rodada, "failed", "WORKER", type(erro).__name__)
         raise
 
