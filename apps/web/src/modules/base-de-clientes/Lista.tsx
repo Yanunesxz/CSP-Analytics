@@ -189,6 +189,7 @@ export function Lista({ painel }: { painel: PainelDaBase }) {
         empilhar
         ordenacaoInicial={{ chave: 'ultimaCompra', direcao: 'asc' }}
         legenda="Clientes da base"
+        porVez={30}
         vazio={vazio}
       />
       {cortada ? <p className="yn-muted text-sm">{textoListaCortada(linhas.length, total)}</p> : null}
