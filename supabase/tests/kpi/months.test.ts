@@ -486,6 +486,28 @@ describe('api.kpi_months', () => {
       });
       // Quem já tinha pedido no app não entra pelo ERP: a Meta segue só com o pedido do CRM.
       expect(nov.by_origin.find((o) => o.origin === 'meta')).toMatchObject({ erp_buyers: 0, orders: 1 });
+      // H: lead do ChatGPT na Corpo Sensual em 04/11, comprou Plumene no ERP em 10/11: conta em "As duas", não na CS.
+      await s.como(postgres);
+      await s.exec(`
+        insert into mkt.crm_customers (id, external_id, code, crm_status, source_created_at, last_seen_at)
+        values ('00000000-0000-4000-8000-0000000007c8', 'h', 'CLI-H', 'prospect', '2026-11-04 10:00:00-03', now());
+        insert into mkt.crm_leads (kind, external_id, code, brand_id, customer_id, utm_source, source_created_at,
+                                   last_seen_at)
+        select 'deal', 'n-h', 'NEG-H', b.id, '00000000-0000-4000-8000-0000000007c8', 'chatgpt.com',
+               '2026-11-04 10:00:00-03', now() from mkt.brands b where b.code = 'cs';
+        insert into mkt.crm_customer_brands (customer_id, brand_id, erp_last_purchase_on, erp_earliest_purchase_on,
+                                             erp_total_purchased_cents, last_seen_at)
+        select '00000000-0000-4000-8000-0000000007c8', b.id, '2026-11-10', '2026-11-10', 215200, now()
+          from mkt.brands b where b.code = 'plumene';`);
+      await s.como(usuario(DONO));
+      const geo = async (filtro: string) =>
+        (
+          await s.valor<{ months: Array<{ by_origin: Record<string, unknown>[] }> }>(
+            `select api.kpi_months('${filtro}')`,
+          )
+        ).months[0]!.by_origin.find((o) => o.origin === 'ai_assistant');
+      expect(await geo('{}')).toMatchObject({ erp_new_customers: 2, erp_total_cents: 295200 });
+      expect(await geo('{"brand": "cs"}')).toMatchObject({ erp_new_customers: 1, erp_total_cents: 80000 });
     });
   });
 

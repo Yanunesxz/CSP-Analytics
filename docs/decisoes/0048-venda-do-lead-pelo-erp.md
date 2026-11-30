@@ -21,6 +21,9 @@ e a regra do cliente novo (decisão 0012, 1º pedido enviado no CRM) não via es
   Só então o total do retrato conta como venda do lead. Para quem já comprava, o total mistura compras de antes do
   lead e fica de fora: o cliente conta como comprador, sem valor.
 - A origem é a do primeiro lead do cliente antes da compra, como na decisão 0031.
+- Em "As duas", o lead de uma marca vale para a compra de qualquer marca, como o cliente novo do grupo (decisão
+  0030): o lead do ChatGPT na Corpo Sensual que comprou Plumene conta. Com a marca escolhida, só o lead sem marca ou
+  da mesma marca (migração `20261201130000`).
 - O "Comparar canais" soma esses clientes novos e esse valor em "Clientes novos" e "Vendas", e diz quantos
   compraram direto no ERP.
 - Os outros números do Resumo (clientes novos do mês, pedidos) não mudam: continuam pelo pedido do CRM.
