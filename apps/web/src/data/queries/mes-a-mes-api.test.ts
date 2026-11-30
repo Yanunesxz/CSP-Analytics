@@ -15,7 +15,14 @@ const NUMEROS = {
 const RESPOSTA: ApiKpiMonths = {
   has_data: true,
   updated_at: '2026-11-30T12:00:00Z',
-  coverage: { ads: true, csp360: true, ads_since: '2026-10-10', csp360_since: '2026-11-15' },
+  coverage: {
+    ads: true,
+    csp360: true,
+    ga4: true,
+    ads_since: '2026-10-10',
+    csp360_since: '2026-11-15',
+    ga4_since: '2026-11-17',
+  },
   months: [
     {
       ...NUMEROS,
@@ -24,6 +31,17 @@ const RESPOSTA: ApiKpiMonths = {
       to: '2026-11-30',
       is_partial: true,
       by_brand: [{ ...NUMEROS, brand: 'cs' }],
+      by_origin: [
+        {
+          origin: 'meta',
+          leads: 1,
+          new_customers: 1,
+          attributed_new_customers: 1,
+          investment_cents: 42000,
+          cost_per_new_customer_cents: 42000,
+        },
+      ],
+      site: { sessions: 30, by_channel: [{ channel: 'organic_social', sessions: 10 }] },
     },
     {
       investment_cents: 15000,
@@ -38,6 +56,8 @@ const RESPOSTA: ApiKpiMonths = {
       to: '2026-10-31',
       is_partial: false,
       by_brand: [],
+      by_origin: null,
+      site: null,
     },
   ],
 };
@@ -52,6 +72,17 @@ describe('mesAMesDaApi', () => {
     expect(r.meses[0]?.custoPorClienteNovo).toBe(42000);
     expect(r.meses[0]?.porMarca[0]).toMatchObject({ marca: 'cs', clientesNovos: 2, valorDosPedidos: 80000 });
     expect(r.meses[1]?.interessados).toBeNull();
+    expect(r.meses[0]?.porOrigem?.[0]).toEqual({
+      origem: 'meta',
+      interessados: 1,
+      clientesNovos: 1,
+      clientesDeAnuncio: 1,
+      investimento: 42000,
+      custoPorClienteNovo: 42000,
+    });
+    expect(r.meses[0]?.site).toEqual({ visitas: 30, porCanal: [{ canal: 'organic_social', visitas: 10 }] });
+    expect(r.meses[1]?.porOrigem).toBeNull();
+    expect(r.meses[1]?.site).toBeNull();
   });
 
   it('nome do mês sem fuso', () => {

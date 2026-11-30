@@ -4,8 +4,11 @@
  * Os números vêm prontos de `api.kpi_months`: a tela só escreve (decisão 0034). Nulo é "Sem dados", nunca 0.
  */
 
-import { cor, rotulo } from '@csp-mkt/shared';
-import type { MesAMes, MesDoResumo, NumerosDoMes } from '../../data/queries/mes-a-mes-api';
+import { cor, rotulo, type LeadSource } from '@csp-mkt/shared';
+import { ChevronDown } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import type { MesAMes, MesDoResumo, NumerosDoMes, OrigemNoMes } from '../../data/queries/mes-a-mes-api';
+import { ROTULO_CANAL_GA4 } from '../../data/queries/seo-geo';
 import { PontoDeSerie, Tabela, type Coluna } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
 import type { Filtros } from '../../lib/url-state';
@@ -140,55 +143,8 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
   );
 }
 
-function colunasDeNumeros<T extends NumerosDoMes>(): Coluna<T>[] {
-  return [
-    { chave: 'gastou', titulo: 'Gastou', numerica: true, render: (l) => reais(l.investimento) },
-    {
-      chave: 'interessados',
-      titulo: 'Interessados',
-      numerica: true,
-      render: (l) => contagem(l.interessados),
-    },
-    { chave: 'novos', titulo: 'Clientes novos', numerica: true, render: (l) => contagem(l.clientesNovos) },
-    {
-      chave: 'custo',
-      titulo: 'Custo por cliente',
-      numerica: true,
-      render: (l) => reais(l.custoPorClienteNovo),
-    },
-    { chave: 'pedidos', titulo: 'Pedidos', numerica: true, render: (l) => contagem(l.pedidos) },
-    { chave: 'valor', titulo: 'Valor dos pedidos', numerica: true, render: (l) => reais(l.valorDosPedidos) },
-  ];
-}
-
 function nomeNaTabela(m: MesDoResumo): string {
   return m.parcial ? `${m.nomeCurto} (até ${m.ateODia})` : m.nomeCurto;
-}
-
-function TabelaDosMeses({ meses }: { meses: MesDoResumo[] }) {
-  const colunas: Coluna<MesDoResumo>[] = [
-    { chave: 'mes', titulo: 'Mês', render: (m) => nomeNaTabela(m) },
-    ...colunasDeNumeros<MesDoResumo>(),
-  ];
-  return (
-    <section className="mkt-stack" aria-labelledby="resumo-meses">
-      <div className="grid gap-1">
-        <h2 id="resumo-meses">Mês a mês</h2>
-        <p className="yn-muted m-0 text-sm">
-          Do mais novo para o mais antigo. "—" quer dizer que aquela fonte ainda não tinha dado no mês.
-        </p>
-      </div>
-      <div className="yn-container">
-        <Tabela
-          colunas={colunas}
-          linhas={meses}
-          chaveDaLinha={(m) => m.chave}
-          empilhar
-          legenda="Os números de cada mês"
-        />
-      </div>
-    </section>
-  );
 }
 
 export function temAlgumNumero(n: NumerosDoMes): boolean {
@@ -197,49 +153,215 @@ export function temAlgumNumero(n: NumerosDoMes): boolean {
   );
 }
 
-type LinhaDaMarcaNoMes = NumerosDoMes & {
-  chave: string;
-  mes: string;
-  marca: MesDoResumo['porMarca'][number]['marca'];
-};
+/** A Meta Ads é por onde vêm os anúncios do Instagram e do Facebook: o nome diz isso a quem não é de marketing. */
+export function nomeDaOrigem(origem: LeadSource): string {
+  return origem === 'meta' ? 'Instagram e Facebook (Meta Ads)' : rotulo('leadSource', origem);
+}
 
-function TabelaPorMarca({ meses }: { meses: MesDoResumo[] }) {
-  // A marca sem nenhum número no mês (nem gasto, nem CRM) só ocuparia a tela do celular com "—".
-  const linhas: LinhaDaMarcaNoMes[] = meses.flatMap((m) =>
-    m.porMarca
-      .filter((b) => temAlgumNumero(b))
-      .map((b) => ({ ...b, chave: `${m.chave}-${b.marca}`, mes: nomeNaTabela(m) })),
-  );
-  if (linhas.length === 0) return null;
-  const colunas: Coluna<LinhaDaMarcaNoMes>[] = [
-    {
-      chave: 'marca',
-      titulo: 'Mês e marca',
-      render: (l) => (
-        <span className="inline-flex items-center gap-2">
-          <PontoDeSerie cor={cor('brand', l.marca)} />
-          {l.mes} · {rotulo('brand', l.marca)}
-        </span>
-      ),
-    },
-    ...colunasDeNumeros<LinhaDaMarcaNoMes>(),
-  ];
+/** A linha do mês fechado: o que mais importa, numa frase curta, só com o que existe. */
+export function linhaDoMes(m: MesDoResumo): string {
+  const partes: string[] = [];
+  if (m.investimento !== null) partes.push(`${reais(m.investimento)} em anúncios`);
+  if (m.clientesNovos !== null) partes.push(plural(m.clientesNovos, 'cliente novo', 'clientes novos'));
+  if (m.valorDosPedidos !== null) partes.push(`${reais(m.valorDosPedidos)} em pedidos`);
+  return partes.length > 0 ? partes.join(' · ') : SEM_DADOS;
+}
+
+const OS_NUMEROS: Array<{ chave: keyof NumerosDoMes; titulo: string; dinheiro: boolean }> = [
+  { chave: 'investimento', titulo: 'Gastou em anúncios', dinheiro: true },
+  { chave: 'interessados', titulo: 'Interessados', dinheiro: false },
+  { chave: 'clientesNovos', titulo: 'Clientes novos', dinheiro: false },
+  { chave: 'clientesDeAnuncio', titulo: 'Clientes novos de anúncio', dinheiro: false },
+  { chave: 'custoPorClienteNovo', titulo: 'Custo por cliente novo', dinheiro: true },
+  { chave: 'pedidos', titulo: 'Pedidos enviados', dinheiro: false },
+  { chave: 'valorDosPedidos', titulo: 'Valor dos pedidos', dinheiro: true },
+];
+
+function NumerosDoMesEmLista({ m }: { m: NumerosDoMes }) {
   return (
-    <section className="mkt-stack" aria-labelledby="resumo-marcas-mes">
+    <dl className="yn-dl yn-dl--rows">
+      {OS_NUMEROS.map((n) => {
+        const valor = m[n.chave];
+        return (
+          <div key={n.chave}>
+            <dt>{n.titulo}</dt>
+            <dd className={valor === null ? 'yn-muted' : undefined}>
+              {valor === null ? VAZIO : n.dinheiro ? reais(valor) : numero(valor)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+const COLUNAS_DA_ORIGEM: Coluna<OrigemNoMes>[] = [
+  {
+    chave: 'origem',
+    titulo: 'Origem',
+    render: (o) => (
+      <span className="inline-flex items-center gap-2">
+        <PontoDeSerie cor={cor('leadSource', o.origem)} />
+        {nomeDaOrigem(o.origem)}
+      </span>
+    ),
+  },
+  { chave: 'interessados', titulo: 'Interessados', numerica: true, render: (o) => numero(o.interessados) },
+  { chave: 'novos', titulo: 'Clientes novos', numerica: true, render: (o) => numero(o.clientesNovos) },
+  { chave: 'gastou', titulo: 'Gastou', numerica: true, render: (o) => reais(o.investimento) },
+  {
+    chave: 'custo',
+    titulo: 'Custo por cliente',
+    numerica: true,
+    render: (o) => reais(o.custoPorClienteNovo),
+  },
+];
+
+function DeOndeVieram({ m }: { m: MesDoResumo }) {
+  return (
+    <div className="mkt-mes__bloco">
+      <h4>De onde vieram</h4>
+      {m.porOrigem === null ? (
+        <p className="yn-muted m-0 text-sm">O CRM ainda não tinha dado neste mês.</p>
+      ) : m.porOrigem.length === 0 ? (
+        <p className="yn-muted m-0 text-sm">Nenhum interessado nem cliente novo neste mês.</p>
+      ) : (
+        <>
+          <Tabela
+            colunas={COLUNAS_DA_ORIGEM}
+            linhas={m.porOrigem}
+            chaveDaLinha={(o) => o.origem}
+            empilhar
+            legenda={`De onde vieram os interessados e os clientes novos de ${m.nome}`}
+          />
+          <p className="yn-muted m-0 text-xs">
+            O gasto e o custo só existem nos anúncios. Cada cliente novo conta na origem do primeiro contato.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function OSite({ m }: { m: MesDoResumo }) {
+  return (
+    <div className="mkt-mes__bloco">
+      <h4>Site</h4>
+      {m.site === null ? (
+        <p className="yn-muted m-0 text-sm">O Google Analytics ainda não tinha dado neste mês.</p>
+      ) : (
+        <>
+          <p className="m-0">
+            <strong className="font-bold">{plural(m.site.visitas, 'visita', 'visitas')}</strong> no site no
+            mês.
+          </p>
+          {m.site.porCanal.length > 0 ? (
+            <dl className="yn-dl yn-dl--rows">
+              {m.site.porCanal.map((c) => (
+                <div key={c.canal}>
+                  <dt>
+                    {c.canal === 'organic_social'
+                      ? 'Redes sociais (Instagram e outras)'
+                      : ROTULO_CANAL_GA4[c.canal]}
+                  </dt>
+                  <dd>{numero(c.visitas)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+type LinhaDaMarca = MesDoResumo['porMarca'][number];
+
+const COLUNAS_DA_MARCA: Coluna<LinhaDaMarca>[] = [
+  {
+    chave: 'marca',
+    titulo: 'Marca',
+    render: (l) => (
+      <span className="inline-flex items-center gap-2">
+        <PontoDeSerie cor={cor('brand', l.marca)} />
+        {rotulo('brand', l.marca)}
+      </span>
+    ),
+  },
+  { chave: 'gastou', titulo: 'Gastou', numerica: true, render: (l) => reais(l.investimento) },
+  { chave: 'novos', titulo: 'Clientes novos', numerica: true, render: (l) => contagem(l.clientesNovos) },
+  { chave: 'pedidos', titulo: 'Pedidos', numerica: true, render: (l) => contagem(l.pedidos) },
+  { chave: 'valor', titulo: 'Valor dos pedidos', numerica: true, render: (l) => reais(l.valorDosPedidos) },
+];
+
+function PorMarca({ m }: { m: MesDoResumo }) {
+  // A marca sem nenhum número no mês (nem gasto, nem CRM) só ocuparia a tela do celular com "—".
+  const linhas = m.porMarca.filter((b) => temAlgumNumero(b));
+  if (linhas.length === 0) return null;
+  return (
+    <div className="mkt-mes__bloco">
+      <h4>Por marca</h4>
+      <Tabela
+        colunas={COLUNAS_DA_MARCA}
+        linhas={linhas}
+        chaveDaLinha={(l) => l.marca}
+        empilhar
+        legenda={`Cada marca em ${m.nome}`}
+      />
+      <p className="yn-muted m-0 text-xs">
+        Aqui o cliente novo é o da marca: quem já comprava da outra marca conta como novo nesta.
+      </p>
+    </div>
+  );
+}
+
+function OsMeses({ meses }: { meses: MesDoResumo[] }) {
+  const [params, setParams] = useSearchParams();
+  const aberto = params.get('mes');
+  const alternar = (chave: string, abrir: boolean) => {
+    if (abrir === (aberto === chave)) return;
+    setParams(
+      (atual) => {
+        const proximo = new URLSearchParams(atual);
+        if (abrir) proximo.set('mes', chave);
+        else proximo.delete('mes');
+        return proximo;
+      },
+      { replace: true },
+    );
+  };
+  return (
+    <section className="mkt-stack" aria-labelledby="resumo-meses">
       <div className="grid gap-1">
-        <h2 id="resumo-marcas-mes">Por marca, mês a mês</h2>
+        <h2 id="resumo-meses">Mês a mês</h2>
         <p className="yn-muted m-0 text-sm">
-          Aqui o cliente novo é o da marca: quem já comprava da outra marca conta como novo nesta.
+          Toque num mês para ver de onde vieram os clientes, o site e cada marca. "—" quer dizer que aquela
+          fonte ainda não tinha dado no mês.
         </p>
       </div>
-      <div className="yn-container">
-        <Tabela
-          colunas={colunas}
-          linhas={linhas}
-          chaveDaLinha={(l) => l.chave}
-          empilhar
-          legenda="Cada marca, mês a mês"
-        />
+      <div className="mkt-meses">
+        {meses.map((m) => (
+          <details
+            key={m.chave}
+            className="yn-card mkt-mes"
+            open={aberto === m.chave}
+            onToggle={(e) => alternar(m.chave, e.currentTarget.open)}
+          >
+            <summary>
+              <span className="mkt-mes__titulo">
+                <strong>{nomeNaTabela(m)}</strong>
+                <span className="yn-muted text-sm">{linhaDoMes(m)}</span>
+              </span>
+              <ChevronDown className="mkt-mes__seta" strokeWidth={1.75} aria-hidden="true" />
+            </summary>
+            <div className="yn-container mkt-mes__corpo">
+              <NumerosDoMesEmLista m={m} />
+              <DeOndeVieram m={m} />
+              <OSite m={m} />
+              <PorMarca m={m} />
+            </div>
+          </details>
+        ))}
       </div>
     </section>
   );
@@ -250,8 +372,7 @@ export function MesAMesDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros })
   return (
     <>
       {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
-      <TabelaDosMeses meses={r.meses} />
-      <TabelaPorMarca meses={r.meses} />
+      <OsMeses meses={r.meses} />
     </>
   );
 }
