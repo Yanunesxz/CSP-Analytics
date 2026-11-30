@@ -385,3 +385,51 @@ def test_token_recusado_diz_o_que_e_sem_mostrar_a_assinatura():
     with pytest.raises(ErroDoCrm) as e:
         chamar("marcas", {"select": "id"})
     assert "papel csp_mkt_api_abc12345" in str(e.value) and "assinatura" not in str(e.value)
+
+
+class SessaoSemRede:
+    def __init__(self, erro):
+        self.erro = erro
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        raise self.erro
+
+
+def _falha_de_dns():
+    import socket
+
+    import requests
+
+    try:
+        try:
+            raise socket.gaierror(-2, "Name or service not known")
+        except socket.gaierror as dns:
+            raise requests.exceptions.ConnectionError("Max retries: /rest/v1/marcas") from dns
+    except requests.exceptions.ConnectionError as erro:
+        return erro
+
+
+@pytest.mark.parametrize(
+    ("erro", "causa"),
+    [
+        (_falha_de_dns(), "DNS"),
+        (ConnectionRefusedError(), "recusada"),
+        (TimeoutError(), "sem resposta em"),
+        (ValueError("x"), "ValueError"),
+    ],
+)
+def test_falha_de_rede_diz_o_host_e_a_causa_sem_o_token(erro, causa):
+    chamar = chamada_do_crm(
+        "https://abc.supabase.co", "anon", "segredo", sessao=SessaoSemRede(erro), dormir=lambda s: None
+    )
+    with pytest.raises(ErroDoCrm) as e:
+        chamar("marcas", {"select": "id"})
+    assert e.value.codigo == "NETWORK"
+    assert "abc.supabase.co" in str(e.value) and causa in str(e.value) and "segredo" not in str(e.value)
+
+
+def test_url_com_caminho_para_antes_de_chamar():
+    with pytest.raises(ErroDoCrm) as e:
+        chamada_do_crm("https://abc.supabase.co/project/default", "anon", "t")
+    assert e.value.codigo == "CONFIG"
+    chamada_do_crm("https://abc.supabase.co/rest/v1/", "anon", "t", sessao=Sessao([]))

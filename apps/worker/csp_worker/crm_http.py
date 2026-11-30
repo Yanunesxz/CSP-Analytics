@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import base64
 import json
+import socket
 import time
 from collections.abc import Callable, Iterator
 from typing import Any
+from urllib.parse import urlsplit
 
 TEMPO_LIMITE_S = 60
 TENTATIVAS = 5
@@ -74,6 +76,27 @@ def diagnostico_do_token(token: str, agora: float | None = None) -> str:
     return f"token {cabecalho.get('alg', '?')}, papel {papel}, {situacao}"
 
 
+def causa_da_falha_de_rede(erro: BaseException) -> str:
+    """O tipo da falha de rede, em palavras, sem a mensagem da biblioteca (que repete a URL e os parâmetros)."""
+    cadeia: list[BaseException] = []
+    atual: BaseException | None = erro
+    while atual is not None and atual not in cadeia and len(cadeia) < 10:
+        cadeia.append(atual)
+        atual = atual.__cause__ or atual.__context__
+        if atual is None and cadeia[-1].args and isinstance(cadeia[-1].args[0], BaseException):
+            atual = cadeia[-1].args[0]
+    nomes = [type(e).__name__ for e in cadeia]
+    if any(isinstance(e, socket.gaierror) for e in cadeia) or "NameResolutionError" in nomes:
+        return "o endereço não existe (DNS): confira CSP360_API_URL"
+    if any(isinstance(e, ConnectionRefusedError) for e in cadeia):
+        return "conexão recusada"
+    if any("SSL" in n for n in nomes):
+        return "falha de SSL"
+    if any(isinstance(e, TimeoutError) for e in cadeia) or any("Timeout" in n for n in nomes):
+        return f"sem resposta em {TEMPO_LIMITE_S} s"
+    return " < ".join(dict.fromkeys(nomes))
+
+
 def chamada_do_crm(url: str | None, chave: str | None, token: str | None, sessao=None, dormir=time.sleep) -> Chamada:
     url = _limpo(url).rstrip("/")
     chave = _limpo(chave)
@@ -86,6 +109,9 @@ def chamada_do_crm(url: str | None, chave: str | None, token: str | None, sessao
         raise ErroDoCrm("AUTH", "CSP360_API_TOKEN vazio: gere o token no CRM e cole no Railway")
     if url.endswith("/rest/v1"):
         url = url[: -len("/rest/v1")]
+    host = urlsplit(url).hostname or ""
+    if not host or urlsplit(url).path not in ("", "/"):
+        raise ErroDoCrm("CONFIG", "CSP360_API_URL fora do formato: só https://<ref>.supabase.co, sem caminho")
     if sessao is None:
         import requests
 
@@ -109,7 +135,9 @@ def chamada_do_crm(url: str | None, chave: str | None, token: str | None, sessao
             except Exception as erro:  # rede: espera e repete
                 if tentativa == TENTATIVAS - 1:
                     raise ErroDoCrm(
-                        "NETWORK", f"{view}: sem resposta do CRM depois de {TENTATIVAS} tentativas"
+                        "NETWORK",
+                        f"{view}: sem resposta do CRM em {host} depois de {TENTATIVAS} tentativas "
+                        f"({causa_da_falha_de_rede(erro)})",
                     ) from erro
                 dormir(espera)
                 espera *= 2

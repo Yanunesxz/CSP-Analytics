@@ -14,5 +14,6 @@ COPY pyproject.toml README.md ./
 COPY csp_worker ./csp_worker
 RUN pip install .
 
-# O comando do serviço no Railway (python -m csp_worker ga4) vale por cima deste.
-CMD ["python", "-m", "csp_worker", "ga4"]
+# Sem trabalho no comando: o worker escolhe pelo nome do serviço no Railway (csp-mkt-meta roda meta, e assim por
+# diante) ou por CSP_WORKER_TRABALHO. Um comando de início no serviço vale por cima deste.
+CMD ["python", "-m", "csp_worker"]
