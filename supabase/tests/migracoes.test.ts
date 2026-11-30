@@ -26,7 +26,7 @@ import {
 const migracoes = lerMigracoes();
 
 /**
- * Os comandos do "Como reverter" do cabeçalho de uma migração. Um comando começa na linha que abre com reaplicar, drop, alter,
+ * Os comandos do "Como reverter" do cabeçalho de uma migração. Um comando começa na linha que abre com reaplicar, drop, alter, delete,
  * select, revoke ou grant e vai até o ";" fora de aspas; a linha de texto fora de um comando (a explicação da 09) fica
  * de fora, e o "-- …" no fim da linha é comentário.
  */
@@ -40,7 +40,7 @@ function comandosDeReverter(m: Migracao): string[] {
   let atual = '';
   for (const bruta of linhas.slice(inicio + 1, conferir < 0 ? linhas.length : conferir)) {
     const linha = bruta.replace(/^--\s?/, '');
-    if (!atual && !/^\s*(drop|alter|select|revoke|grant|reaplicar)\b/i.test(linha)) continue;
+    if (!atual && !/^\s*(drop|alter|delete|select|revoke|grant|reaplicar)\b/i.test(linha)) continue;
     let aspas = false;
     for (let i = 0; i < linha.length; i += 1) {
       const c = linha.charAt(i);

@@ -150,6 +150,7 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
     'ver_conectores',
     'editar_configuracoes',
   ],
+  viewer: ['ver_numeros', 'ver_trafego_ia', 'ver_conectores', 'editar_configuracoes'],
 };
 
 /** Lista de ações permitidas ao papel. Papel desconhecido não pode nada. */

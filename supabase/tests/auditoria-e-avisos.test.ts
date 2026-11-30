@@ -287,6 +287,10 @@ describe('avisos: mkt.notice_default e notification_preferences', () => {
           role: 'traffic_manager',
           avisos: ['connector_down', 'cost_per_lead_high', 'spend_near_limit', 'weekly_report'],
         },
+        {
+          role: 'viewer',
+          avisos: ['connector_down', 'cost_per_lead_high', 'spend_near_limit', 'weekly_report'],
+        },
       ]);
     });
   });

@@ -440,6 +440,35 @@ describe('o convite de outro dono pelo CI (decisão 0044)', () => {
   });
 });
 
+describe('o convite de qualquer papel pelo SQL do dono (decisão 0045)', () => {
+  it('o visualizador aceito vê os números, não vê a lista de leads nem opera', async () => {
+    await caso(db, servico('mkt_setup'), async (s) => {
+      const convite = await s.valor<string>(
+        `select setup.create_invitation('joao@exemplo.com', 'João', 'viewer')::text`,
+      );
+      expect(
+        await s.valor<string>(`select setup.create_invitation('joao@exemplo.com', 'João', 'viewer')::text`),
+      ).toBe(convite);
+      expect(
+        (await s.erro('PT422', `select setup.create_invitation('joao@exemplo.com', 'João', 'owner')`)).detail,
+      ).toBe('open_invitation');
+      await s.como(postgres);
+      await s.exec(`insert into auth.users (id, email, invited_at)
+                    values ('00000000-0000-4000-8000-0000000000c9', 'joao@exemplo.com', now())`);
+      expect(
+        await s.linhas(`select role from mkt.profiles where id = '00000000-0000-4000-8000-0000000000c9'`),
+      ).toEqual([{ role: 'viewer' }]);
+      await s.como(usuario('00000000-0000-4000-8000-0000000000c9'));
+      expect(
+        await s.linhas(
+          `select a.action::text as acao from unnest(array['view_numbers','view_leads','operate_traffic','manage_users']::mkt.app_action[]) a(action)
+            where authz.can(a.action) order by 1`,
+        ),
+      ).toEqual([{ acao: 'view_numbers' }]);
+    });
+  });
+});
+
 describe('o convite do primeiro dono, num banco sem ninguém', () => {
   let vazio: PGlite;
 

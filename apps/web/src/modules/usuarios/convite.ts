@@ -18,7 +18,7 @@ export interface Convite {
 }
 
 /** Ordem das opções na janela: o gestor de tráfego primeiro, porque é quem falta entrar na v1. */
-export const PAPEIS_DO_CONVITE: readonly Role[] = ['traffic_manager', 'owner'];
+export const PAPEIS_DO_CONVITE: readonly Role[] = ['traffic_manager', 'viewer', 'owner'];
 export const PAPEL_PADRAO_DO_CONVITE: Role = 'traffic_manager';
 
 /** Tempo da resposta simulada na demonstração: dá para ver o botão travado enquanto envia. */
