@@ -435,6 +435,60 @@ describe('api.kpi_months', () => {
     });
   });
 
+  it('venda do lead feita direto no ERP, sem pedido no app, entra na origem do lead (decisão 0048)', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararCrm(s);
+      // E: lead do ChatGPT em 05/11, prospecto, comprou no ERP em 12/11 (primeira compra vista): novo, R$ 800,00.
+      // F: lead do Google em 06/11, já comprava no ERP desde 2025; comprou de novo em 14/11: compra, sem valor.
+      // G: lead do site em 13/11, a última compra do ERP é de 10/11, antes do lead: não conta.
+      await s.exec(`
+        insert into mkt.crm_customers (id, external_id, code, crm_status, source_created_at, last_seen_at)
+        values ('00000000-0000-4000-8000-0000000007c5', 'e', 'CLI-E', 'prospect', '2026-11-05 10:00:00-03', now()),
+               ('00000000-0000-4000-8000-0000000007c6', 'f', 'CLI-F', 'active', '2025-01-01 10:00:00-03', now()),
+               ('00000000-0000-4000-8000-0000000007c7', 'g', 'CLI-G', 'active', '2025-01-01 10:00:00-03', now());
+        insert into mkt.crm_leads (kind, external_id, code, brand_id, customer_id, utm_source, utm_medium,
+                                   source_created_at, last_seen_at)
+        select 'deal', v.ext, v.code, b.id, v.cli::uuid, v.src, v.med, v.em::timestamptz, now()
+          from mkt.brands b,
+               (values ('n-e', 'NEG-E', '00000000-0000-4000-8000-0000000007c5', 'chatgpt.com', null,
+                        '2026-11-05 10:00:00-03'),
+                       ('n-f', 'NEG-F', '00000000-0000-4000-8000-0000000007c6', 'google', 'organic',
+                        '2026-11-06 10:00:00-03'),
+                       ('n-g', 'NEG-G', '00000000-0000-4000-8000-0000000007c7', 'google', 'organic',
+                        '2026-11-13 10:00:00-03')) as v(ext, code, cli, src, med, em)
+         where b.code = 'cs';
+        insert into mkt.crm_customer_brands (customer_id, brand_id, erp_last_purchase_on, erp_earliest_purchase_on,
+                                             erp_total_purchased_cents, last_seen_at)
+        select v.cli::uuid, b.id, v.ultima::date, v.antiga::date, v.total, now()
+          from mkt.brands b,
+               (values ('00000000-0000-4000-8000-0000000007c5', '2026-11-12', '2026-11-12', 80000),
+                       ('00000000-0000-4000-8000-0000000007c6', '2026-11-14', '2025-05-01', 300000),
+                       ('00000000-0000-4000-8000-0000000007c7', '2026-11-10', '2025-05-01', 90000))
+                 as v(cli, ultima, antiga, total)
+         where b.code = 'cs';`);
+      await s.como(usuario(DONO));
+      const r = await s.valor<{ months: Array<{ by_origin: Record<string, unknown>[] }> }>(
+        `select api.kpi_months('{}')`,
+      );
+      const nov = r.months[0]!;
+      expect(nov.by_origin.find((o) => o.origin === 'ai_assistant')).toMatchObject({
+        erp_buyers: 1,
+        erp_new_customers: 1,
+        erp_total_cents: 80000,
+        new_customers: 0,
+        orders: 0,
+      });
+      expect(nov.by_origin.find((o) => o.origin === 'organic')).toMatchObject({
+        leads: 2,
+        erp_buyers: 1,
+        erp_new_customers: 0,
+        erp_total_cents: 0,
+      });
+      // Quem já tinha pedido no app não entra pelo ERP: a Meta segue só com o pedido do CRM.
+      expect(nov.by_origin.find((o) => o.origin === 'meta')).toMatchObject({ erp_buyers: 0, orders: 1 });
+    });
+  });
+
   it('o gestor de tráfego lê; sem perfil ativo é KPI-403; filtro desconhecido é KPI-400', async () => {
     await caso(db, postgres, async (s) => {
       await prepararMeta(s);
