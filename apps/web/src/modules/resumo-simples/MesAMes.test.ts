@@ -16,7 +16,12 @@ const BASE: MesDoResumo = {
   pedidos: 3,
   valorDosPedidos: 80000,
   porMarca: [],
+  pedidosDeClientesNovos: 2,
+  valorDosPedidosDeClientesNovos: 70000,
+  pedidosDeQuemJaComprava: 50,
+  valorDosPedidosDeQuemJaComprava: 2314000,
   porOrigem: null,
+  anuncios: null,
   site: null,
 };
 
@@ -25,7 +30,18 @@ describe('frasesDoMes', () => {
     const f = frasesDoMes(BASE);
     expect(f[0]).toMatch(/^Em novembro, até 30\/11, foram \*\*R\$/);
     expect(f[1]).toBe('Chegaram **2 clientes novos**, 1 veio de anúncio.');
-    expect(f).toHaveLength(4);
+    expect(f[4]?.replace(/\s/g, ' ')).toBe('Desses, 2 foram de clientes novos (R$ 700) e 50 de quem já comprava (R$ 23.140).');
+    expect(f).toHaveLength(5);
+  });
+
+  it('diz quanto venderam os clientes de anúncio, como estimado', () => {
+    const f = frasesDoMes({
+      ...BASE,
+      anuncios: { investimento: 67752, pedidos: 3, valorDosPedidos: 150000, clientesNovos: 1, retorno: 2.21 },
+    });
+    expect(f.at(-1)?.replace(/\s/g, ' ')).toBe(
+      'Quem chegou por anúncio comprou **R$ 1.500** no mês: **R$ 2,21** para cada R$ 1 gasto (estimado).',
+    );
   });
 
   it('não inventa zero para o que não chegou', () => {
@@ -60,7 +76,9 @@ describe('temAlgumNumero', () => {
 describe('linhaDoMes e nomeDaOrigem', () => {
   it('a linha do mês fechado só diz o que existe', () => {
     expect(linhaDoMes(BASE)).toMatch(/em anúncios · 18 clientes novos|em anúncios · 2 clientes novos/);
-    expect(linhaDoMes({ ...BASE, investimento: null, clientesNovos: null, valorDosPedidos: null })).toBe('Sem dados');
+    expect(linhaDoMes({ ...BASE, investimento: null, clientesNovos: null, valorDosPedidos: null })).toBe(
+      'Sem dados',
+    );
   });
 
   it('a Meta Ads aparece como Instagram e Facebook', () => {

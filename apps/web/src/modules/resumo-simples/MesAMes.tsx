@@ -12,7 +12,7 @@ import { ROTULO_CANAL_GA4 } from '../../data/queries/seo-geo';
 import { PontoDeSerie, Tabela, type Coluna } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
 import type { Filtros } from '../../lib/url-state';
-import { marcaDoResumo, reais } from './textos';
+import { marcaDoResumo, porReal, reais } from './textos';
 
 const SEM_DADOS = 'Sem dados';
 
@@ -39,6 +39,19 @@ export function frasesDoMes(m: MesDoResumo): string[] {
   if (m.pedidos !== null && m.valorDosPedidos !== null)
     frases.push(
       `Saíram **${plural(m.pedidos, 'pedido', 'pedidos')}**, somando **${reais(m.valorDosPedidos)}**.`,
+    );
+  if (m.pedidosDeClientesNovos !== null && m.pedidosDeQuemJaComprava !== null && (m.pedidos ?? 0) > 0)
+    frases.push(
+      `Desses, ${plural(m.pedidosDeClientesNovos, 'foi de cliente novo', 'foram de clientes novos')} ` +
+        `(${reais(m.valorDosPedidosDeClientesNovos)}) e ${numero(m.pedidosDeQuemJaComprava)} de quem já comprava ` +
+        `(${reais(m.valorDosPedidosDeQuemJaComprava)}).`,
+    );
+  if (m.anuncios && m.anuncios.valorDosPedidos > 0)
+    frases.push(
+      `Quem chegou por anúncio comprou **${reais(m.anuncios.valorDosPedidos)}** no mês` +
+        (m.anuncios.retorno !== null
+          ? `: **${porReal(m.anuncios.retorno)}** para cada R$ 1 gasto (estimado).`
+          : ' (estimado).'),
     );
   return frases;
 }
@@ -171,11 +184,15 @@ const OS_NUMEROS: Array<{ chave: keyof NumerosDoMes; titulo: string; dinheiro: b
   { chave: 'investimento', titulo: 'Gastou em anúncios', dinheiro: true },
   { chave: 'interessados', titulo: 'Interessados', dinheiro: false },
   { chave: 'clientesNovos', titulo: 'Clientes novos', dinheiro: false },
-  { chave: 'clientesDeAnuncio', titulo: 'Clientes novos de anúncio', dinheiro: false },
+  { chave: 'clientesDeAnuncio', titulo: 'Clientes novos de anúncio (pela campanha)', dinheiro: false },
   { chave: 'custoPorClienteNovo', titulo: 'Custo por cliente novo', dinheiro: true },
   { chave: 'pedidos', titulo: 'Pedidos enviados', dinheiro: false },
   { chave: 'valorDosPedidos', titulo: 'Valor dos pedidos', dinheiro: true },
 ];
+
+function pedidosEValor(pedidos: number | null, valor: number | null): string {
+  return pedidos === null ? VAZIO : `${plural(pedidos, 'pedido', 'pedidos')} · ${reais(valor)}`;
+}
 
 function NumerosDoMesEmLista({ m }: { m: NumerosDoMes }) {
   return (
@@ -191,6 +208,14 @@ function NumerosDoMesEmLista({ m }: { m: NumerosDoMes }) {
           </div>
         );
       })}
+      <div>
+        <dt>De clientes novos</dt>
+        <dd>{pedidosEValor(m.pedidosDeClientesNovos, m.valorDosPedidosDeClientesNovos)}</dd>
+      </div>
+      <div>
+        <dt>De quem já comprava</dt>
+        <dd>{pedidosEValor(m.pedidosDeQuemJaComprava, m.valorDosPedidosDeQuemJaComprava)}</dd>
+      </div>
     </dl>
   );
 }
@@ -215,6 +240,8 @@ const COLUNAS_DA_ORIGEM: Coluna<OrigemNoMes>[] = [
     numerica: true,
     render: (o) => reais(o.custoPorClienteNovo),
   },
+  { chave: 'vendas', titulo: 'Vendas (estimado)', numerica: true, render: (o) => reais(o.valorDosPedidos) },
+  { chave: 'retorno', titulo: 'Retorno por R$ 1', numerica: true, render: (o) => porReal(o.retorno) },
 ];
 
 function DeOndeVieram({ m }: { m: MesDoResumo }) {
@@ -235,7 +262,10 @@ function DeOndeVieram({ m }: { m: MesDoResumo }) {
             legenda={`De onde vieram os interessados e os clientes novos de ${m.nome}`}
           />
           <p className="yn-muted m-0 text-xs">
-            O gasto e o custo só existem nos anúncios. Cada cliente novo conta na origem do primeiro contato.
+            Vendas: o valor dos pedidos enviados no mês pelos clientes que chegaram por aquela origem. É
+            estimado: a origem é a do primeiro contato do cliente no CRM (UTM, site de onde veio ou a origem
+            escrita lá). É valor de pedido, não faturado. O gasto, o custo e o retorno só existem nos
+            anúncios.
           </p>
         </>
       )}
@@ -243,7 +273,46 @@ function DeOndeVieram({ m }: { m: MesDoResumo }) {
   );
 }
 
+function OsAnuncios({ m }: { m: MesDoResumo }) {
+  const a = m.anuncios;
+  if (a === null) return null;
+  const semRastro = (a.investimento ?? 0) > 0 && a.clientesNovos === 0 && a.pedidos === 0;
+  return (
+    <div className="mkt-mes__bloco">
+      <h4>Quanto os anúncios renderam</h4>
+      <dl className="yn-dl yn-dl--rows">
+        <div>
+          <dt>Gastou</dt>
+          <dd>{reais(a.investimento)}</dd>
+        </div>
+        <div>
+          <dt>Clientes novos que chegaram por anúncio (estimado)</dt>
+          <dd>{numero(a.clientesNovos)}</dd>
+        </div>
+        <div>
+          <dt>Vendas desses clientes (estimado)</dt>
+          <dd>{pedidosEValor(a.pedidos, a.valorDosPedidos)}</dd>
+        </div>
+        <div>
+          <dt>Retorno para cada R$ 1 gasto</dt>
+          <dd>{porReal(a.retorno)}</dd>
+        </div>
+      </dl>
+      {semRastro ? (
+        <div className="yn-alert" data-tone="warning">
+          <div>
+            <strong className="yn-alert__title">Nenhum cliente do mês veio marcado como de anúncio</strong>
+            Para o retorno aparecer, o link do anúncio precisa levar a UTM até o site e o CRM precisa guardar
+            a origem do negócio. Enquanto isso, o retorno fica zerado mesmo com venda.
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function OSite({ m }: { m: MesDoResumo }) {
+  const doSite = m.porOrigem?.find((o) => o.origem === 'site') ?? null;
   return (
     <div className="mkt-mes__bloco">
       <h4>Site</h4>
@@ -255,6 +324,14 @@ function OSite({ m }: { m: MesDoResumo }) {
             <strong className="font-bold">{plural(m.site.visitas, 'visita', 'visitas')}</strong> no site no
             mês.
           </p>
+          {doSite ? (
+            <p className="m-0">
+              Quem chegou pelo site comprou{' '}
+              <strong className="font-bold">{reais(doSite.valorDosPedidos)}</strong> (estimado), com{' '}
+              {plural(doSite.clientesNovos, 'cliente novo', 'clientes novos')}. O site não tem gasto de
+              anúncio: o Google Ads aparece na linha do Google.
+            </p>
+          ) : null}
           {m.site.porCanal.length > 0 ? (
             <dl className="yn-dl yn-dl--rows">
               {m.site.porCanal.map((c) => (
@@ -356,6 +433,7 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
             </summary>
             <div className="yn-container mkt-mes__corpo">
               <NumerosDoMesEmLista m={m} />
+              <OsAnuncios m={m} />
               <DeOndeVieram m={m} />
               <OSite m={m} />
               <PorMarca m={m} />
