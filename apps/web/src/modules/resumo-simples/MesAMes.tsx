@@ -84,6 +84,8 @@ const NUMEROS_DO_MES: Array<{
   titulo: string;
   dinheiro: boolean;
   explicacao: string;
+  /** A contagem de pedidos que vai embaixo do valor. */
+  contagem?: keyof NumerosDoMes;
 }> = [
   {
     chave: 'investimento',
@@ -114,6 +116,14 @@ const NUMEROS_DO_MES: Array<{
     titulo: 'Pedidos enviados',
     dinheiro: true,
     explicacao: 'O valor dos pedidos que saíram no mês.',
+    contagem: 'pedidos',
+  },
+  {
+    chave: 'valorDosPedidosDeClientesNovos',
+    titulo: 'Pedidos de clientes novos',
+    dinheiro: true,
+    explicacao: 'Dos pedidos enviados, os de quem comprou pela primeira vez.',
+    contagem: 'pedidosDeClientesNovos',
   },
 ];
 
@@ -150,8 +160,8 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
                 ) : (
                   <p className="yn-kpi__value">{n.dinheiro ? reais(valor) : numero(valor)}</p>
                 )}
-                {n.chave === 'valorDosPedidos' && m.pedidos !== null ? (
-                  <span className="yn-kpi__delta">{plural(m.pedidos, 'pedido', 'pedidos')}</span>
+                {n.contagem && valor !== null && m[n.contagem] !== null ? (
+                  <span className="yn-kpi__delta">{plural(m[n.contagem]!, 'pedido', 'pedidos')}</span>
                 ) : null}
                 <p className="yn-muted m-0 text-sm">{n.explicacao}</p>
               </div>
