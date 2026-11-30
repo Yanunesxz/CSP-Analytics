@@ -391,6 +391,22 @@ describe('api.kpi_months', () => {
     });
   });
 
+  it('faturado: só os pedidos faturados, no mesmo dia do enviado; clientes novos não mudam', async () => {
+    await caso(db, postgres, async (s) => {
+      await prepararCrm(s);
+      await s.exec(`update mkt.crm_orders set is_invoiced = true where external_id = 'p-a'`);
+      await s.como(usuario(DONO));
+      const enviado = (await meses(s, { order_kind: 'sent' })).months[0];
+      expect([enviado?.orders, enviado?.orders_total_cents]).toEqual([3, 80000]);
+      const r = await meses(s, { order_kind: 'invoiced' });
+      const nov = r.months[0];
+      expect([nov?.orders, nov?.orders_total_cents]).toEqual([1, 50000]);
+      expect(nov?.new_customers).toBe(2);
+      const e400 = await s.erro('PT400', `select api.kpi_months('{"order_kind": "billed"}')`);
+      expect(e400.message).toBe('KPI-400');
+    });
+  });
+
   it('o gestor de tráfego lê; sem perfil ativo é KPI-403; filtro desconhecido é KPI-400', async () => {
     await caso(db, postgres, async (s) => {
       await prepararMeta(s);

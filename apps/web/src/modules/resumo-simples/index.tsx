@@ -29,13 +29,15 @@ import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
 import { MesAMesDoBanco } from './MesAMes';
 import { SeletorDeMarca } from './MaisDoMes';
+import { filtroDoPedido, SeletorDePedido, useTipoDePedido } from './pedido';
 import { linkDoResumo } from './textos';
 
 // O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
 const DO_BANCO = modoDeAcesso() === 'supabase';
 
 function useMesAMes(): ConsultaDaApi<MesAMes> {
-  return useConsultaDaApi('kpi_months', mesAMesDaApi, (r: ApiKpiMonths) => r.updated_at);
+  const tipo = useTipoDePedido();
+  return useConsultaDaApi('kpi_months', mesAMesDaApi, (r: ApiKpiMonths) => r.updated_at, filtroDoPedido(tipo));
 }
 
 export default function ResumoSimples() {
@@ -78,6 +80,7 @@ function ResumoDoBanco() {
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
       {/* Sem barra de filtros: o período aqui é o mês, e só a marca recorta (aqui no topo, a mesma do menu). */}
       <SeletorDeMarca />
+      <SeletorDePedido />
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>
