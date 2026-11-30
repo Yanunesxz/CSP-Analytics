@@ -193,7 +193,7 @@ A primeira carga é uma rodada `backfill`, em blocos (no TikTok, 30 dias por cha
 |---|---|---|---|
 | `marcas` | `id, sigla, nome_fantasia` | `brands` (`external_id`, `name`) | passada diária |
 | `funis_venda` | `id, nome, padrao` | `crm_funnels` | passada diária |
-| `usuarios` | `id, papel, ativo, logins_app` | `sales_reps`, `sales_rep_app_logins` (login como resumo HMAC) | passada diária |
+| `usuarios` | `id, papel, ativo, logins_app, nome` | `sales_reps` (o nome em `display_name`, desde 30/11), `sales_rep_app_logins` (login como resumo HMAC) | todas as rodadas |
 | `clientes` | `id, codigo, status, criado_em, retrato_carregado, donos_app` | `crm_customers`, `crm_customer_reps` | por id a cada 5 min (os citados) e passada diária |
 | `negocios` | `id, codigo, cliente_id, marca_id, funil_id, origem, criado_em, atualizado_em` (`origem` já vem limpa, nota abaixo) | `crm_leads` (`kind = 'deal'`) | a cada 5 min pela janela de 3 dias em `atualizado_em` (seção 3.4), de todos os funis, e passada diária |
 | `leads_sdr` | `id, criado_em, atualizado_em, cliente_id` | `crm_leads` (`kind = 'sdr'`) | idem |
