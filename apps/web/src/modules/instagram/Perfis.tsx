@@ -1,6 +1,6 @@
 /**
- * Um bloco por perfil (marca): seguidores e saldo no período, alcance, impressões, engajamento,
- * taxa de engajamento e salvos. Em "As duas" os dois blocos ficam lado a lado (.mkt-grid-2) e
+ * Um bloco por perfil (marca): seguidores e saldo no período, alcance somado dos dias, visualizações,
+ * interações, taxa de interação e salvos (decisão 0033). Em "As duas" os dois blocos ficam lado a lado (.mkt-grid-2) e
  * empilham quando o espaço aperta.
  */
 
@@ -46,10 +46,10 @@ function Perfil({ perfil, deltaTexto }: { perfil: PerfilInstagram; deltaTexto?: 
           nota={notaSeguidores(perfil.variacaoSeguidores.atual)}
         />
         <Kpi rotulo="Alcance" metrica={perfil.alcance} deltaTexto={deltaTexto} />
-        <Kpi rotulo="Impressões" metrica={perfil.impressoes} deltaTexto={deltaTexto} />
-        <Kpi rotulo="Engajamento" metrica={perfil.engajamento} deltaTexto={deltaTexto} />
+        <Kpi rotulo="Visualizações" metrica={perfil.impressoes} deltaTexto={deltaTexto} />
+        <Kpi rotulo="Interações" metrica={perfil.engajamento} deltaTexto={deltaTexto} />
         <Kpi
-          rotulo="Taxa de engajamento"
+          rotulo="Taxa de interação"
           metrica={perfil.taxaEngajamento}
           formato="percentual"
           casas={1}

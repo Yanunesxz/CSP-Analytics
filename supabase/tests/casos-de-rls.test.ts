@@ -407,6 +407,7 @@ describe('o catálogo (RLS-24, 27 e 29)', () => {
         'mkt.v_first_orders',
         'mkt.v_ga4_ai_daily',
         'mkt.v_ga4_channel_daily',
+        'mkt.v_ig_media_latest',
         'mkt.v_leads',
         'mkt.v_new_customers',
       ]);

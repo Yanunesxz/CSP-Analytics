@@ -9,9 +9,11 @@ um serviço duplicado no Railway não depende do comando de início (30/11/2026:
 - `meta-hora`: o `ads_hourly` da Meta (de hora em hora), hoje e ontem.
 - `crm`: o `crm_incremental` do CSP 360 (a cada 5 min), a janela de 3 dias.
 - `crm-completa`: o `crm_full_pass` do CSP 360 (às 03:00), tudo, apagando o que sumiu do CRM.
+- `instagram`: o `ig_daily` do Instagram, os 3 últimos dias completos, os seguidores de hoje e os posts de 30 dias;
+  `--dias 30` faz a primeira carga.
 
 Variáveis (nomes no .env.example): WORKER_DATABASE_URL (papel mkt_worker), GOOGLE_SERVICE_ACCOUNT_JSON (ga4),
-META_ACCESS_TOKEN_READ e META_APP_SECRET (meta), CSP360_API_URL, CSP360_API_KEY, CSP360_API_TOKEN e
+META_ACCESS_TOKEN_READ e META_APP_SECRET (meta e instagram), CSP360_API_URL, CSP360_API_KEY, CSP360_API_TOKEN e
 REP_LOGIN_HMAC_KEY (crm).
 """
 
@@ -51,7 +53,7 @@ def url_de_banco_valida(url: str) -> bool:
     return "@" in resto and bool(resto.rsplit("@", 1)[1].strip("/"))
 
 
-TRABALHOS = ("ga4", "meta", "meta-hora", "crm", "crm-completa")
+TRABALHOS = ("ga4", "meta", "meta-hora", "crm", "crm-completa", "instagram")
 
 
 def trabalho_do_ambiente(ambiente: dict[str, str] | None = None) -> str | None:
@@ -64,7 +66,7 @@ def trabalho_do_ambiente(ambiente: dict[str, str] | None = None) -> str | None:
     if not servico:
         return None
     # Do mais comprido para o mais curto: "crm-completa" antes de "crm", "meta-hora" antes de "meta".
-    for trabalho in ("crm-completa", "meta-hora", "meta", "crm", "ga4"):
+    for trabalho in ("crm-completa", "meta-hora", "instagram", "meta", "crm", "ga4"):
         if trabalho in servico:
             return trabalho
     return "ga4" if "worker" in servico else None
@@ -111,7 +113,14 @@ def _rodar(argv: list[str] | None) -> int:
             )
             return 2
     if args.dias is None:
-        args.dias = {"ga4": DIAS_DE_RELEITURA, "meta": 28, "meta-hora": 2, "crm": 3, "crm-completa": 0}[args.trabalho]
+        args.dias = {
+            "ga4": DIAS_DE_RELEITURA,
+            "meta": 28,
+            "meta-hora": 2,
+            "crm": 3,
+            "crm-completa": 0,
+            "instagram": 3,
+        }[args.trabalho]
     LOG.info("começando o %s (%d dias)", args.trabalho, args.dias)
 
     url = (os.environ.get("WORKER_DATABASE_URL") or "").strip()
@@ -128,6 +137,8 @@ def _rodar(argv: list[str] | None) -> int:
 
     if args.trabalho in ("crm", "crm-completa"):
         return _rodar_crm(url, args.trabalho == "crm-completa")
+    if args.trabalho == "instagram":
+        return _rodar_instagram(url, args.dias)
     if args.trabalho != "ga4":
         return _rodar_meta(url, args)
 
@@ -214,6 +225,34 @@ def _rodar_meta(url: str, args) -> int:
             f", falhas {', '.join(r.falhas)}" if r.falhas else "",
         )
     return 1 if any(r.status == "failed" for r in resultados) else 0
+
+
+def _rodar_instagram(url: str, dias: int) -> int:
+    from .banco import Banco
+    from .meta import ErroDaMeta
+    from .meta_http import chamada_da_meta
+    from .rodada_instagram import rodar
+
+    try:
+        chamar = chamada_da_meta(os.environ.get("META_ACCESS_TOKEN_READ"), os.environ.get("META_APP_SECRET"))
+    except ErroDaMeta as erro:
+        LOG.error("%s", erro)
+        return 2
+    LOG.info("token da Meta lido; lendo o Instagram (%d dias)", dias)
+    conexao = _conectar(url)
+    if conexao is None:
+        return 2
+    with conexao:
+        r = rodar(Banco(conexao), chamar, datetime.now(FUSO).date(), dias)
+    LOG.info(
+        "ig_daily: %s, %d linhas, %d recusadas%s%s",
+        r.status,
+        r.linhas,
+        r.recusadas,
+        f", falhas {', '.join(r.falhas)}" if r.falhas else "",
+        f"; {r.mensagem}" if r.mensagem else "",
+    )
+    return 1 if r.status == "failed" else 0
 
 
 def _rodar_crm(url: str, completa: bool) -> int:

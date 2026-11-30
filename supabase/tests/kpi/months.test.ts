@@ -72,7 +72,6 @@ async function prepararMeta(s: Sessao, opcoes: { comBase?: boolean } = {}): Prom
      where c.id = v.camp::uuid;`);
 }
 
-
 /**
  * O CSP 360 em novembro (o mesmo da Visão geral):
  *   A: lead com UTM da campanha 1201 em 15/11 e 1º pedido em 17/11 (R$ 500,00): novo e atribuído;
@@ -114,7 +113,6 @@ async function prepararCrm(s: Sessao): Promise<void> {
     insert into mkt.crm_customer_brands (customer_id, brand_id, erp_earliest_purchase_on, last_seen_at)
     select '00000000-0000-4000-8000-0000000007c4', b.id, '2026-01-10', now() from mkt.brands b where b.code = 'cs';`);
 }
-
 
 async function meses(s: Sessao, filtros: Record<string, unknown> = {}): Promise<Resposta> {
   return s.valor<Resposta>('select api.kpi_months($1::jsonb)', [JSON.stringify(filtros)]);

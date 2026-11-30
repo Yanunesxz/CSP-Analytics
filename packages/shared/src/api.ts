@@ -3,7 +3,7 @@
  * como o banco devolve; a tela traduz pelo `labels.ts`. Número sem base vem `null` ("Sem dados"), nunca 0.
  */
 
-import type { Brand, ConnectorStatus, GeoSource, Platform } from './types';
+import type { Brand, ConnectorStatus, GeoSource, IgMediaType, Platform } from './types';
 
 /** Número com comparação: o valor de até agora e a variação só com os dias completos da fonte. */
 export interface ApiMetric {
@@ -73,7 +73,7 @@ export interface ApiKpiOverviewLine {
 
 export interface ApiKpiOverview {
   period: ApiPeriod;
-  coverage: { ads: boolean; csp360: boolean };
+  coverage: { ads: boolean; csp360: boolean; instagram?: boolean };
   has_data: boolean;
   updated_at: string | null;
   investment: ApiMetric;
@@ -84,6 +84,8 @@ export interface ApiKpiOverview {
   cost_per_new_customer: ApiMetric;
   attributed_new_customers: number | null;
   leads_without_brand: number | null;
+  /** Alcance somado dos dias dos perfis do Instagram (VG9); nulo sem perfil lido. */
+  instagram_reach_sum?: ApiMetric;
   /** Pedidos enviados do CSP 360; só a marca recorta (com canal, campanha, operador, origem ou representante: nulos). */
   orders: {
     count: ApiMetric;
@@ -130,4 +132,64 @@ export interface ApiKpiMonths {
   coverage: { ads: boolean; csp360: boolean; ads_since: string | null; csp360_since: string | null };
   has_data: boolean;
   updated_at: string | null;
+}
+
+/** Plataforma de veiculação da Meta (decisão 0046): onde o anúncio apareceu. */
+export type ApiPublisherPlatform =
+  'instagram' | 'facebook' | 'audience_network' | 'messenger' | 'threads' | 'whatsapp' | 'other';
+
+/** Um perfil do Instagram (uma marca) em api.kpi_instagram; sem perfil lido, `covered` falso e números nulos. */
+export interface ApiKpiInstagramProfile {
+  brand: Brand;
+  covered: boolean;
+  username: string | null;
+  followers: number | null;
+  followers_change: ApiMetric;
+  reach_sum: ApiMetric;
+  views: ApiMetric;
+  interactions: ApiMetric;
+  interaction_rate: ApiMetric;
+  saves: ApiMetric;
+  posts_count: number | null;
+}
+
+/** Tela Instagram (api.kpi_instagram, metricas.md, seção 6.6), com o gasto da Meta por plataforma de veiculação. */
+export interface ApiKpiInstagram {
+  period: ApiPeriod;
+  coverage: { instagram: boolean; ads: boolean };
+  has_data: boolean;
+  profiles: ApiKpiInstagramProfile[];
+  daily: Array<{ brand: Brand; metric_on: string; followers: number | null; reach: number | null }>;
+  posts: Array<{
+    brand: Brand;
+    external_id: string;
+    media_type: IgMediaType;
+    published_at: string;
+    caption_excerpt: string | null;
+    permalink: string | null;
+    reach: number | null;
+    views: number | null;
+    likes: number | null;
+    comments: number | null;
+    saves: number | null;
+    shares: number | null;
+    interactions: number | null;
+    interaction_rate: number | null;
+  }>;
+  posts_total: number;
+  ads: {
+    covered: boolean;
+    investment: ApiMetric;
+    instagram_investment: ApiMetric;
+    instagram_share: number | null;
+    by_placement: Array<{
+      publisher_platform: ApiPublisherPlatform;
+      investment: ApiMetric;
+      impressions: number;
+      clicks: number;
+      share: number | null;
+    }>;
+    complete_through_on: string | null;
+  };
+  source: ApiSourceStatus;
 }

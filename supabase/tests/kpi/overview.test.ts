@@ -34,7 +34,12 @@ interface Resposta {
   orders: { count: Metrica; total_cents: Metrica; invoiced_count: Metrica; invoiced_total_cents: Metrica };
   by_brand: Linha[];
   by_platform: Linha[];
-  daily: { metric_on: string; investment_cents: number | null; leads: number | null; new_customers: number | null }[];
+  daily: {
+    metric_on: string;
+    investment_cents: number | null;
+    leads: number | null;
+    new_customers: number | null;
+  }[];
   period: { start_on: string; compared_through_on: string | null };
 }
 
@@ -89,7 +94,7 @@ describe('api.kpi_overview: mídia', () => {
       const r = await kpi(s, { period: 'last_7_days' });
 
       expect(r.has_data).toBe(true);
-      expect(r.coverage).toEqual({ ads: true, csp360: false });
+      expect(r.coverage).toEqual({ ads: true, csp360: false, instagram: false });
       // 14 a 20/11 (hoje entra no valor); comparado de 14 a 19/11 contra 07 a 12/11.
       expect(r.period.start_on).toBe('2026-11-14');
       expect(r.period.compared_through_on).toBe('2026-11-19');
@@ -225,7 +230,7 @@ describe('api.kpi_overview: CSP 360', () => {
       await prepararCrm(s);
       await s.como(usuario(DONO));
       const r = await kpi(s, { period: 'last_7_days', compare: false });
-      expect(r.coverage).toEqual({ ads: true, csp360: true });
+      expect(r.coverage).toEqual({ ads: true, csp360: true, instagram: false });
       expect(r.leads.current).toBe(3);
       expect(r.leads_without_brand).toBe(1);
       expect(r.new_customers.current).toBe(2);

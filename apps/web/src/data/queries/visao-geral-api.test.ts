@@ -64,11 +64,18 @@ describe('visaoGeralDaApi', () => {
   });
 
   it('por marca e por canal levam investimento, leads, custo por lead, clientes novos e custo', () => {
-    expect(v.porMarca.map((l) => [l.marca, l.investimento.atual, l.leads.atual, l.clientesNovos.atual, l.custo.atual]))
-      .toEqual([
-        ['cs', 32000, 3, 2, 32000],
-        ['plumene', null, 1, 0, null],
-      ]);
+    expect(
+      v.porMarca.map((l) => [
+        l.marca,
+        l.investimento.atual,
+        l.leads.atual,
+        l.clientesNovos.atual,
+        l.custo.atual,
+      ]),
+    ).toEqual([
+      ['cs', 32000, 3, 2, 32000],
+      ['plumene', null, 1, 0, null],
+    ]);
     expect(v.porCanal[0]).toMatchObject({
       canal: 'meta',
       marca: null,

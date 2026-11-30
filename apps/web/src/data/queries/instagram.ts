@@ -6,11 +6,11 @@
  * `ig_media`. Métrica sem base é `null`, nunca 0 nem NaN.
  */
 
-import type { ConnectorStatus, IgMedia } from '@csp-mkt/shared';
+import type { ApiPublisherPlatform, ConnectorStatus, IgMedia } from '@csp-mkt/shared';
 import type { Intervalo } from '../../lib/periodo';
 import type { Filtros } from '../../lib/url-state';
 import type { Dados } from '../dados';
-import { instagram, razao, type InstagramPorMarca } from '../queries';
+import { instagram, razao, type InstagramPorMarca, type Metrica } from '../queries';
 
 /** Um ponto da série diária: dia `AAAA-MM-DD` e o número do dia (null quando não chegou). */
 export interface PontoDiario {
@@ -40,6 +40,26 @@ export interface ConectorInstagram {
   lastSyncAt: string | null;
 }
 
+/** Uma plataforma de veiculação da Meta (decisão 0046): onde o anúncio apareceu. */
+export interface PlataformaDosAnuncios {
+  plataforma: ApiPublisherPlatform;
+  investimento: Metrica;
+  impressoes: number;
+  cliques: number;
+  /** Parte do investimento da Meta no período; null sem investimento. */
+  parte: number | null;
+}
+
+/** O investimento da Meta no período, quanto dele foi no Instagram e o resto por plataforma (só no modo Supabase). */
+export interface AnunciosDoInstagram {
+  /** Já existe gasto por plataforma lido para o recorte. */
+  coberto: boolean;
+  investimento: Metrica;
+  investimentoInstagram: Metrica;
+  parteInstagram: number | null;
+  porPlataforma: PlataformaDosAnuncios[];
+}
+
 export interface PainelInstagram {
   intervalo: Intervalo;
   /** Um por marca: as duas em "As duas", só a escolhida quando há marca. */
@@ -50,6 +70,8 @@ export interface PainelInstagram {
   temDados: boolean;
   /** null quando o conector do Instagram não existe no conjunto. */
   conector: ConectorInstagram | null;
+  /** O gasto da Meta por plataforma; null no modo demonstração (o conjunto de exemplo não tem esse recorte). */
+  anuncios: AnunciosDoInstagram | null;
 }
 
 export function painelInstagram(dados: Dados, filtros: Filtros, agora: Date = new Date()): PainelInstagram {
@@ -80,5 +102,6 @@ export function painelInstagram(dados: Dados, filtros: Filtros, agora: Date = ne
     posts,
     temDados: dados.igDaily.length > 0 || dados.igMedia.length > 0,
     conector: cartao ? { status: cartao.status, lastSyncAt: cartao.lastSyncAt } : null,
+    anuncios: null,
   };
 }
