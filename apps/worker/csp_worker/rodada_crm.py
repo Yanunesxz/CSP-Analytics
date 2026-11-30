@@ -91,7 +91,7 @@ def rodar(banco: BancoDaRodada, chamar: Chamada, conversor: Conversor, completa:
                     log.warning("passada completa: %s em %s, nada apagado nela", codigo, tabela)
                     r.codigo = codigo
                     r.mensagem = f"{tabela}: exclusão em massa segurada; confira e confirme na tela de Conectores"
-    except Exception as erro:  # falha do banco ou inesperada: fecha a rodada antes de sair
+    except BaseException as erro:  # falha do banco, inesperada ou parada de fora: fecha a rodada antes de sair
         banco.fechar_rodada(rodada, "failed", "WORKER", type(erro).__name__)
         raise
 

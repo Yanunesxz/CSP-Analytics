@@ -97,7 +97,7 @@ def rodar(banco: BancoDaRodada, chamar: Chamada, hoje: date, dias: int = 3) -> R
             except ErroDaMeta as erro:
                 log.warning("Instagram %s (%s): %s", perfil.marca, erro.codigo, erro)
                 falhou(perfil, erro.codigo, str(erro))
-    except Exception as erro:  # falha do banco ou inesperada: fecha a rodada antes de sair
+    except BaseException as erro:  # falha do banco, inesperada ou parada de fora: fecha a rodada antes de sair
         banco.fechar_rodada(rodada, "failed", "WORKER", type(erro).__name__)
         raise
 

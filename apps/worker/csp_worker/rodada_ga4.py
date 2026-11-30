@@ -70,7 +70,7 @@ def rodar(banco: BancoDaRodada, chamar: Chamada, hoje: date, dias: int = 14) -> 
                 if recusadas:
                     r.codigo = r.codigo or recusadas[0]
             gravou_alguma = True
-    except Exception as erro:  # falha do banco ou inesperada: fecha a rodada antes de sair
+    except BaseException as erro:  # falha do banco, inesperada ou parada de fora: fecha a rodada antes de sair
         banco.fechar_rodada(rodada, "failed", "WORKER", type(erro).__name__)
         raise
 

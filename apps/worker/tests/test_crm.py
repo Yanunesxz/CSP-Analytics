@@ -501,3 +501,16 @@ def test_nome_da_pessoa_da_equipe_sem_espaco_e_vazio_vira_nulo():
     assert nome({}) is None
     assert nome({"nome": 123}) is None
     assert nome({"nome": "x" * 200}) == "x" * 150
+
+
+def test_parada_de_fora_fecha_a_rodada_como_falha_e_sobe():
+    from csp_worker.__main__ import ParadoDeFora
+
+    banco = BancoFalso()
+
+    def chamar(_view, _parametros):
+        raise ParadoDeFora("SIGTERM")
+
+    with pytest.raises(ParadoDeFora):
+        rodar(banco, chamar, Conversor(CHAVE), True, date(2026, 11, 30))
+    assert banco.fechada[:2] == ("failed", "WORKER")
