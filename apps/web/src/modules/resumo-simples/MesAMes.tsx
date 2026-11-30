@@ -21,6 +21,7 @@ import {
   QuemMaisVendeu,
 } from './MaisDoMes';
 import { PALAVRAS_DO_PEDIDO, useTipoDaVenda, useTipoDePedido, type TipoDePedido } from './pedido';
+import { CompararCanais } from './Canais';
 import { marcaDoResumo, porReal, reais } from './textos';
 
 const SEM_DADOS = 'Sem dados';
@@ -197,7 +198,9 @@ export function temAlgumNumero(n: NumerosDoMes): boolean {
 
 /** O mês tem algum número acima de zero (gasto, interessados, clientes novos ou pedidos). */
 function temMovimento(n: NumerosDoMes): boolean {
-  return [n.investimento, n.interessados, n.clientesNovos, n.pedidos, n.valorDosPedidos].some((v) => (v ?? 0) > 0);
+  return [n.investimento, n.interessados, n.clientesNovos, n.pedidos, n.valorDosPedidos].some(
+    (v) => (v ?? 0) > 0,
+  );
 }
 
 /**
@@ -307,10 +310,10 @@ function DeOndeVieram({ m }: { m: MesDoResumo }) {
             legenda={`De onde vieram os interessados e os clientes novos de ${m.nome}`}
           />
           <p className="yn-muted m-0 text-xs">
-            Vendas: o valor dos pedidos do mês (enviados ou faturados, como escolhido no topo) pelos clientes que chegaram por aquela origem. É
-            estimado: a origem é a do primeiro contato do cliente no CRM (UTM, site de onde veio ou a origem
-            escrita lá). É valor de pedido, não faturado. O gasto, o custo e o retorno só existem nos
-            anúncios.
+            Vendas: o valor dos pedidos do mês (enviados ou faturados, como escolhido no topo) pelos clientes
+            que chegaram por aquela origem. É estimado: a origem é a do primeiro contato do cliente no CRM
+            (UTM, site de onde veio ou a origem escrita lá). É valor de pedido, não faturado. O gasto, o custo
+            e o retorno só existem nos anúncios.
           </p>
         </>
       )}
@@ -399,10 +402,9 @@ function OSite({ m }: { m: MesDoResumo }) {
 
 function OsVendedores({ m }: { m: MesDoResumo }) {
   const tipo = useTipoDaVenda();
-  const lista =
-    vendedoresNaVenda(m.vendedores ?? [], tipo)
-      .filter((v) => v.tipo !== 'none' && v.pedidos > 0)
-      .slice(0, 5);
+  const lista = vendedoresNaVenda(m.vendedores ?? [], tipo)
+    .filter((v) => v.tipo !== 'none' && v.pedidos > 0)
+    .slice(0, 5);
   if (lista.length === 0) return null;
   return (
     <div className="mkt-mes__bloco">
@@ -545,6 +547,7 @@ export function MesAMesDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros })
       {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
       <GraficoDosMeses meses={meses} />
       {corrente ? <FunilDoMes m={corrente} /> : null}
+      {corrente ? <CompararCanais m={corrente} /> : null}
       {corrente ? <QuemMaisVendeu m={corrente} /> : null}
       {corrente ? <ProdutosMaisVendidos m={corrente} /> : null}
       <OsMeses meses={meses} />
