@@ -192,24 +192,30 @@ function filtroDaUrl(valor: string | null): FiltroDeVendedor {
   return valor === 'internas' || valor === 'representantes' ? valor : 'todos';
 }
 
-/** O nome na lista: o apelido que o dono deu, ou o código. */
 /** O apelido que o dono deu, senão o nome no CRM, senão o código. */
 export function nomeDoVendedor(v: VendedorNoMes): string {
   return v.apelido ?? v.nomeNoCrm ?? v.codigo ?? 'Sem vendedor';
 }
 
-/** Os vendedores do filtro, até 5, na ordem do banco (por valor). Os pedidos sem vendedor ficam de fora do ranking. */
-/** Até 5 do tipo. Em Internas aparece a equipe toda, com zero quem não vendeu; em Todos, só quem vendeu. */
-export function vendedoresDoFiltro(vendedores: VendedorNoMes[], filtro: FiltroDeVendedor): VendedorNoMes[] {
-  return vendedores
-    .filter((v) =>
-      filtro === 'internas'
-        ? v.tipo === 'internal_seller'
-        : filtro === 'representantes'
-          ? v.tipo === 'field_rep'
-          : v.tipo !== 'none' && v.pedidos > 0,
-    )
-    .slice(0, 5);
+/**
+ * Os vendedores do filtro, na ordem do banco (por valor); os pedidos sem vendedor ficam fora do ranking.
+ * Fechada, a lista mostra os 5 primeiros: em Internas a equipe toda, com zero quem não vendeu; em Todos e
+ * Representantes, só quem vendeu. "Ver todos" mostra todo vendedor ativo do filtro, inclusive com zero.
+ */
+export function vendedoresDoFiltro(
+  vendedores: VendedorNoMes[],
+  filtro: FiltroDeVendedor,
+  verTodos = false,
+): VendedorNoMes[] {
+  const doTipo = vendedores.filter((v) =>
+    filtro === 'internas'
+      ? v.tipo === 'internal_seller'
+      : filtro === 'representantes'
+        ? v.tipo === 'field_rep'
+        : v.tipo !== 'none',
+  );
+  if (verTodos) return doTipo;
+  return doTipo.filter((v) => filtro === 'internas' || v.pedidos > 0).slice(0, 5);
 }
 
 const TIPO_DO_VENDEDOR: Record<VendedorNoMes['tipo'], string> = {
@@ -221,18 +227,22 @@ const TIPO_DO_VENDEDOR: Record<VendedorNoMes['tipo'], string> = {
 export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
   const [params, setParams] = useSearchParams();
   const filtro = filtroDaUrl(params.get('vendedor'));
-  const escolher = (proximo: FiltroDeVendedor) =>
+  const verTodos = params.get('vendedores') === 'todos';
+  const mudar = (chave: string, valor: string | null) =>
     setParams(
       (atual) => {
         const p = new URLSearchParams(atual);
-        if (proximo === 'todos') p.delete('vendedor');
-        else p.set('vendedor', proximo);
+        if (valor === null) p.delete(chave);
+        else p.set(chave, valor);
         return p;
       },
       { replace: true },
     );
+  const escolher = (proximo: FiltroDeVendedor) => mudar('vendedor', proximo === 'todos' ? null : proximo);
   if (m.vendedores === null) return null;
-  const lista = vendedoresDoFiltro(m.vendedores, filtro);
+  const lista = vendedoresDoFiltro(m.vendedores, filtro, verTodos);
+  const total = vendedoresDoFiltro(m.vendedores, filtro, true).length;
+  const fechada = vendedoresDoFiltro(m.vendedores, filtro).length;
   const sem = filtro === 'todos' ? m.vendedores.find((v) => v.tipo === 'none') : undefined;
   return (
     <section className="yn-card mkt-stack" aria-labelledby="resumo-vendedores">
@@ -273,6 +283,16 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
           ))}
         </ol>
       )}
+      {total > fechada ? (
+        <button
+          type="button"
+          className="yn-btn yn-btn--secondary yn-btn--sm justify-self-start"
+          aria-expanded={verTodos}
+          onClick={() => mudar('vendedores', verTodos ? null : 'todos')}
+        >
+          {verTodos ? 'Ver só os primeiros' : `Ver todos (${total})`}
+        </button>
+      ) : null}
       {sem ? (
         <p className="yn-muted m-0 text-sm">
           Sem vendedor do app no pedido: {plural(sem.pedidos, 'pedido', 'pedidos')},{' '}
