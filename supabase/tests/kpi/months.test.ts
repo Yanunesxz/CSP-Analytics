@@ -83,7 +83,6 @@ async function prepararMeta(s: Sessao, opcoes: { comBase?: boolean } = {}): Prom
      where c.id = v.camp::uuid;`);
 }
 
-
 /**
  * O CSP 360 em novembro (o mesmo da Visão geral):
  *   A: lead com UTM da campanha 1201 em 15/11 e 1º pedido em 17/11 (R$ 500,00): novo e atribuído;
@@ -125,7 +124,6 @@ async function prepararCrm(s: Sessao): Promise<void> {
     insert into mkt.crm_customer_brands (customer_id, brand_id, erp_earliest_purchase_on, last_seen_at)
     select '00000000-0000-4000-8000-0000000007c4', b.id, '2026-01-10', now() from mkt.brands b where b.code = 'cs';`);
 }
-
 
 /** O GA4 da Corpo Sensual em novembro: 10 visitas do Instagram em 17/11 e 20 da busca em 18/11. */
 async function prepararGa4(s: Sessao): Promise<void> {
@@ -279,7 +277,7 @@ describe('api.kpi_months', () => {
     });
   });
 
-  it('o funil do mês e quem mais vendeu, separando vendedora interna (login no CRM) de representante', async () => {
+  it('o funil do mês, os produtos e quem mais vendeu, separando vendedora interna (login no CRM) de representante', async () => {
     await caso(db, postgres, async (s) => {
       await prepararCrm(s);
       await prepararGa4(s);
@@ -289,7 +287,19 @@ describe('api.kpi_months', () => {
         returning id, code`);
       await s.exec(`
         update mkt.crm_orders set sales_rep_id = '${interna!.id}' where external_id = 'p-a';
-        update mkt.crm_orders set sales_rep_id = '${rep!.id}' where external_id in ('p-b', 'p-d');`);
+        update mkt.crm_orders set sales_rep_id = '${rep!.id}' where external_id in ('p-b', 'p-d');
+        insert into mkt.crm_products (external_id, brand_id, code, name, last_seen_at)
+        select v.ext, b.id, v.code, v.nome, now() from mkt.brands b,
+               (values ('pr-1', 'CAL-01', 'Calcinha renda'), ('pr-2', 'SUT-02', 'Sutiã básico')) as v(ext, code, nome)
+         where b.code = 'cs';
+        insert into mkt.crm_order_items (order_id, product_id, quantity, unit_price_cents, total_cents)
+        select o.id, p.id, v.qtd, v.preco, v.qtd * v.preco
+          from (values ('p-a', 'pr-1', 2, 25000), ('p-b', 'pr-1', 1, 10000), ('p-b', 'pr-2', 1, 10000))
+                 as v(pedido, produto, qtd, preco)
+          join mkt.crm_orders o on o.external_id = v.pedido
+          join mkt.crm_products p on p.external_id = v.produto;
+        insert into mkt.crm_order_items (order_id, product_id, quantity, unit_price_cents, total_cents)
+        select o.id, null, 1, 10000, 10000 from mkt.crm_orders o where o.external_id = 'p-d';`);
       await s.como(usuario(DONO));
       expect(await s.valor(`select api.set_sales_rep_nickname($1, '  Ana  ')`, [interna!.code])).toBe('Ana');
 
@@ -298,26 +308,56 @@ describe('api.kpi_months', () => {
       // 3 interessados em 30 visitas; 2 clientes novos em 3 interessados.
       expect(nov.funnel).toEqual({ lead_rate: 0.1, new_customer_rate: 0.6667 });
       expect(nov.by_seller).toEqual([
-        { code: interna!.code, nickname: 'Ana', kind: 'internal_seller', orders: 1, orders_total_cents: 50000,
-          new_customer_orders: 1 },
-        { code: rep!.code, nickname: null, kind: 'field_rep', orders: 2, orders_total_cents: 30000,
-          new_customer_orders: 1 },
+        {
+          code: interna!.code,
+          nickname: 'Ana',
+          kind: 'internal_seller',
+          orders: 1,
+          orders_total_cents: 50000,
+          new_customer_orders: 1,
+        },
+        {
+          code: rep!.code,
+          nickname: null,
+          kind: 'field_rep',
+          orders: 2,
+          orders_total_cents: 30000,
+          new_customer_orders: 1,
+        },
+      ]);
+
+      // O item sem produto no cadastro (p-d) fica fora.
+      expect(nov.by_product).toEqual([
+        { code: 'CAL-01', name: 'Calcinha renda', quantity: 3, orders: 2, total_cents: 60000 },
+        { code: 'SUT-02', name: 'Sutiã básico', quantity: 1, orders: 1, total_cents: 10000 },
       ]);
 
       const lista = await s.linhas(`select * from api.list_sales_reps()`);
       expect(lista).toEqual([
-        { code: interna!.code, kind: 'internal_seller', nickname: 'Ana', orders_90d: 1, orders_90d_cents: 50000 },
+        {
+          code: interna!.code,
+          kind: 'internal_seller',
+          nickname: 'Ana',
+          orders_90d: 1,
+          orders_90d_cents: 50000,
+        },
         { code: rep!.code, kind: 'field_rep', nickname: null, orders_90d: 2, orders_90d_cents: 30000 },
       ]);
       // Vazio apaga; e-mail ou telefone no apelido é recusado; código que não existe, REP-404.
       expect(await s.valor(`select api.set_sales_rep_nickname($1, '')`, [interna!.code])).toBeNull();
-      expect((await s.erro('PT422', `select api.set_sales_rep_nickname('${rep!.code}', 'ana@exemplo.com')`)).message)
-        .toBe('REP-422');
-      expect((await s.erro('PT404', `select api.set_sales_rep_nickname('REP-9999', 'Bia')`)).message).toBe('REP-404');
+      expect(
+        (await s.erro('PT422', `select api.set_sales_rep_nickname('${rep!.code}', 'ana@exemplo.com')`))
+          .message,
+      ).toBe('REP-422');
+      expect((await s.erro('PT404', `select api.set_sales_rep_nickname('REP-9999', 'Bia')`)).message).toBe(
+        'REP-404',
+      );
     });
     // O gestor de tráfego vê a lista, mas não dá apelido.
     await caso(db, usuario(GESTOR), async (s) => {
-      expect((await s.erro('PT403', `select api.set_sales_rep_nickname('REP-0001', 'Bia')`)).message).toBe('REP-403');
+      expect((await s.erro('PT403', `select api.set_sales_rep_nickname('REP-0001', 'Bia')`)).message).toBe(
+        'REP-403',
+      );
     });
   });
 

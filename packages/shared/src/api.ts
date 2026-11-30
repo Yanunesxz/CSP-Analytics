@@ -182,6 +182,14 @@ export interface ApiKpiMonths {
       site: { sessions: number; by_channel: Array<{ channel: ApiGa4Channel; sessions: number }> } | null;
       /** Quem mais vendeu: os 5 maiores de cada tipo e, por último, os pedidos sem vendedor; `null` antes do CSP 360. */
       by_seller: ApiKpiMonthSeller[] | null;
+      /** Os 10 produtos que mais venderam (valor dos itens dos pedidos enviados); `null` antes do CSP 360. */
+      by_product: Array<{
+        code: string;
+        name: string;
+        quantity: number;
+        orders: number;
+        total_cents: number;
+      }> | null;
       /** Taxas aproximadas do mês (o que aconteceu no mês, não a mesma pessoa passo a passo). */
       funnel: { lead_rate: number | null; new_customer_rate: number | null };
     }

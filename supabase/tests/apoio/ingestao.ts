@@ -42,7 +42,8 @@ export async function gravar(
   rodada: string | null,
   linhas: unknown[],
 ): Promise<NaoGravada[]> {
-  if (!/^upsert_[a-z0-9_]+$/.test(funcao)) throw new Error(`Função de ingestão inválida: ${funcao}`);
+  if (!/^(upsert_[a-z0-9_]+|replace_crm_order_items)$/.test(funcao))
+    throw new Error(`Função de ingestão inválida: ${funcao}`);
   if (funcao === 'upsert_site_checks') {
     return s.linhas<NaoGravada>(`select item, code, is_refused from ingest.upsert_site_checks($1::jsonb)`, [
       JSON.stringify(linhas),

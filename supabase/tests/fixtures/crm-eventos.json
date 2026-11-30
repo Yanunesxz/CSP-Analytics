@@ -158,6 +158,20 @@
       }
     }
   ],
+  "upsert_crm_products": [
+    {
+      "kind": "crm_product",
+      "source": "csp360",
+      "key": {
+        "external_id": "d0000000-0000-0000-0000-000000000001"
+      },
+      "values": {
+        "code": "REF-1",
+        "name": "Peça de mentira"
+      },
+      "brand": "cs"
+    }
+  ],
   "upsert_crm_orders": [
     {
       "kind": "crm_order",
@@ -175,6 +189,29 @@
         "source_updated_at": "2026-11-26T12:00:00Z"
       },
       "brand": "cs"
+    }
+  ],
+  "replace_crm_order_items": [
+    {
+      "kind": "crm_order_items",
+      "source": "csp360",
+      "key": {
+        "order_external_id": "p1"
+      },
+      "values": {
+        "items": [
+          {
+            "product_external_id": "d0000000-0000-0000-0000-000000000001",
+            "quantity": 3.0,
+            "unit_price_cents": 1010
+          },
+          {
+            "product_external_id": null,
+            "quantity": 1.0,
+            "unit_price_cents": 1
+          }
+        ]
+      }
     }
   ],
   "upsert_crm_upstream_runs": [

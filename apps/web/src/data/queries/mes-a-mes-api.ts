@@ -52,6 +52,8 @@ export interface MesDoResumo extends NumerosDoMes {
   } | null;
   /** Quem mais vendeu; `null` = "Sem dados" (antes do CSP 360). */
   vendedores: VendedorNoMes[] | null;
+  /** O que mais saiu; `null` = "Sem dados" (antes do CSP 360). */
+  produtos: ProdutoNoMes[] | null;
   /** Taxas aproximadas: interessados por visita e clientes novos por interessado (0 a 1). */
   funil: { interessadosPorVisita: number | null; clientesPorInteressado: number | null };
 }
@@ -64,6 +66,14 @@ export interface VendedorNoMes {
   pedidos: number;
   valorDosPedidos: number;
   pedidosDeClientesNovos: number;
+}
+
+export interface ProdutoNoMes {
+  codigo: string;
+  nome: string;
+  quantidade: number;
+  pedidos: number;
+  valor: number;
 }
 
 export interface OrigemNoMes {
@@ -171,6 +181,14 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
           pedidos: v.orders,
           valorDosPedidos: v.orders_total_cents,
           pedidosDeClientesNovos: v.new_customer_orders,
+        })) ?? null,
+      produtos:
+        m.by_product?.map((p) => ({
+          codigo: p.code,
+          nome: p.name,
+          quantidade: p.quantity,
+          pedidos: p.orders,
+          valor: p.total_cents,
         })) ?? null,
       funil: {
         interessadosPorVisita: m.funnel?.lead_rate ?? null,

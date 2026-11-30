@@ -65,9 +65,17 @@ const RESPOSTA: ApiKpiMonths = {
           orders_total_cents: 50000,
           new_customer_orders: 1,
         },
-        { code: null, nickname: null, kind: 'none', orders: 2, orders_total_cents: 30000, new_customer_orders: 1 },
+        {
+          code: null,
+          nickname: null,
+          kind: 'none',
+          orders: 2,
+          orders_total_cents: 30000,
+          new_customer_orders: 1,
+        },
       ],
       funnel: { lead_rate: 0.1, new_customer_rate: 0.6667 },
+      by_product: [{ code: 'CAL-01', name: 'Calcinha renda', quantity: 3, orders: 2, total_cents: 60000 }],
     },
     {
       investment_cents: 15000,
@@ -90,6 +98,7 @@ const RESPOSTA: ApiKpiMonths = {
       ads: null,
       site: null,
       by_seller: null,
+      by_product: null,
       funnel: { lead_rate: null, new_customer_rate: null },
     },
   ],
@@ -132,6 +141,10 @@ describe('mesAMesDaApi', () => {
     });
     expect(r.meses[0]?.funil).toEqual({ interessadosPorVisita: 0.1, clientesPorInteressado: 0.6667 });
     expect(r.meses[1]?.vendedores).toBeNull();
+    expect(r.meses[0]?.produtos).toEqual([
+      { codigo: 'CAL-01', nome: 'Calcinha renda', quantidade: 3, pedidos: 2, valor: 60000 },
+    ]);
+    expect(r.meses[1]?.produtos).toBeNull();
   });
 
   it('nome do mês sem fuso', () => {

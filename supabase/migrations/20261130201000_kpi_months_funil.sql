@@ -1,5 +1,5 @@
--- Migração 20 · Mês a mês com o funil e os vendedores: quantas visitas viraram interessados, quantos interessados
---   viraram clientes novos e quem vendeu mais no mês (docs/dados/metricas.md, seções 4.3 e 6.1)
+-- Migração 20 · Mês a mês com o funil, os vendedores e os produtos: quantas visitas viraram interessados, quantos
+--   interessados viraram clientes novos, quem vendeu mais e o que mais saiu no mês (docs/dados/metricas.md, seções 4.3 e 6.1)
 --
 -- O que faz: troca a api.kpi_months. Em cada mês, na linha do total:
 --   - funnel: lead_rate (interessados ÷ visitas do site) e new_customer_rate (clientes novos ÷ interessados), com 4
@@ -9,6 +9,9 @@
 --     migração 19): kind internal_seller (vendedora interna) ou field_rep (representante), pelo código REP- (decisão 0025) e o apelido que o dono deu (decisão 0046), com quantos desses pedidos foram o 1º
 --     pedido de um cliente novo; e uma linha kind none, com code nulo, para os pedidos sem representante. Nulo antes do
 --     CSP 360.
+--   - by_product: os 10 produtos que mais venderam no mês, pelo valor dos itens dos pedidos enviados (mkt.crm_order_items,
+--     migração 20261130190000), com código, nome, quantidade e em quantos pedidos apareceram. Item sem produto no
+--     cadastro fica fora. Nulo antes do CSP 360; lista vazia até a passada completa trazer os itens.
 --   O resto do item é o mesmo da migração anterior.
 -- Risco: baixo. Só troca uma função de leitura (security invoker: a RLS das tabelas vale); nada grava.
 -- Como reverter (só no projeto de teste, antes de produção, e depois de reverter as migrações seguintes):
@@ -209,6 +212,23 @@ begin
       from meses m
      where v_crm and m.fim >= v_crm_since
   ),
+  -- O que mais saiu: os itens dos pedidos enviados do mês, por produto, os 10 maiores por valor.
+  produto_mes as (
+    select m.inicio,
+           (select coalesce(jsonb_agg(jsonb_build_object('code', x.code, 'name', x.name, 'quantity', x.qtd,
+                                                         'orders', x.pedidos, 'total_cents', x.total)
+                                      order by x.total desc, x.code), '[]')
+              from (select pr.code, pr.name, sum(i.quantity) as qtd, count(distinct p.id) as pedidos,
+                           sum(i.total_cents) as total
+                      from ped p
+                      join mkt.crm_order_items i on i.order_id = p.id
+                      join mkt.crm_products pr on pr.id = i.product_id
+                     where p.sent_on between m.inicio and m.fim
+                     group by pr.id, pr.code, pr.name
+                     order by sum(i.total_cents) desc, pr.code limit 10) x) as linhas
+      from meses m
+     where v_crm and m.fim >= v_crm_since
+  ),
   conta as (
     select m.inicio, m.fim, m.parcial, k.chave,
            -- Sem base no mês inteiro: nulo ("Sem dados"); com base, 0 quando não houve nada.
@@ -281,6 +301,7 @@ begin
                                  'by_seller', (select vm.linhas || case when vm.sem is null then '[]'::jsonb
                                                                         else jsonb_build_array(vm.sem) end
                                                  from vendedor_mes vm where vm.inicio = t.inicio),
+                                 'by_product', (select pm.linhas from produto_mes pm where pm.inicio = t.inicio),
                                  'funnel', jsonb_build_object(
                                    'lead_rate', round(mkt.ratio(
                                      (t.numeros ->> 'leads')::numeric,

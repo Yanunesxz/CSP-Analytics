@@ -623,9 +623,12 @@ describe('funções, gatilhos e índices da migração 05', () => {
         'crm_leads_rep',
         'crm_leads_sdr_code',
         'crm_leads_utm',
+        'crm_order_items_order',
+        'crm_order_items_product',
         'crm_orders_brand_order_on',
         'crm_orders_customer',
         'crm_orders_rep',
+        'crm_products_brand',
         'crm_upstream_runs_started',
       ]);
       for (const nome of ['crm_orders_brand_order_on', 'crm_orders_customer']) {

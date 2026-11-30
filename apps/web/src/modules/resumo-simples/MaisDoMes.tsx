@@ -6,7 +6,7 @@
 
 import { rotulo } from '@csp-mkt/shared';
 import { useSearchParams } from 'react-router-dom';
-import type { MesDoResumo, VendedorNoMes } from '../../data/queries/mes-a-mes-api';
+import type { MesDoResumo, ProdutoNoMes, VendedorNoMes } from '../../data/queries/mes-a-mes-api';
 import { GraficoColunas, type ColunaDoGrafico } from '../../components/ui';
 import { numero, plural, VAZIO } from '../../lib/format';
 import { useFiltros, type Marca } from '../../lib/url-state';
@@ -85,7 +85,12 @@ export function GraficoDosMeses({ meses }: { meses: MesDoResumo[] }) {
     <section className="mkt-stack" aria-label="Gráfico mês a mês">
       <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="O que mostrar no gráfico">
         {SERIES.map((s) => (
-          <button key={s.serie} type="button" aria-pressed={s.serie === serie} onClick={() => escolher(s.serie)}>
+          <button
+            key={s.serie}
+            type="button"
+            aria-pressed={s.serie === serie}
+            onClick={() => escolher(s.serie)}
+          >
             {s.rotulo}
           </button>
         ))}
@@ -119,7 +124,8 @@ export interface EtapaDoFunil {
 /** As etapas do funil, só com o que existe; sem base nenhuma, vazio. */
 export function etapasDoFunil(m: MesDoResumo): EtapaDoFunil[] {
   const etapas: EtapaDoFunil[] = [];
-  if (m.site) etapas.push({ titulo: plural(m.site.visitas, 'visita no site', 'visitas no site'), meta: null });
+  if (m.site)
+    etapas.push({ titulo: plural(m.site.visitas, 'visita no site', 'visitas no site'), meta: null });
   if (m.interessados !== null)
     etapas.push({
       titulo: plural(m.interessados, 'interessado', 'interessados'),
@@ -165,8 +171,8 @@ export function FunilDoMes({ m }: { m: MesDoResumo }) {
         ))}
       </ol>
       <p className="yn-muted m-0 text-xs">
-        Aproximado: conta o que aconteceu no mês, não a mesma pessoa passo a passo. Interessado também chega pelo
-        WhatsApp e por indicação, sem passar pelo site.
+        Aproximado: conta o que aconteceu no mês, não a mesma pessoa passo a passo. Interessado também chega
+        pelo WhatsApp e por indicação, sem passar pelo site.
       </p>
     </section>
   );
@@ -234,7 +240,12 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
       </div>
       <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Tipo de vendedor">
         {FILTROS_DE_VENDEDOR.map((f) => (
-          <button key={f.filtro} type="button" aria-pressed={f.filtro === filtro} onClick={() => escolher(f.filtro)}>
+          <button
+            key={f.filtro}
+            type="button"
+            aria-pressed={f.filtro === filtro}
+            onClick={() => escolher(f.filtro)}
+          >
             {f.rotulo}
           </button>
         ))}
@@ -262,12 +273,59 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
       )}
       {sem ? (
         <p className="yn-muted m-0 text-sm">
-          Sem vendedor do app no pedido: {plural(sem.pedidos, 'pedido', 'pedidos')}, {reais(sem.valorDosPedidos)}.
+          Sem vendedor do app no pedido: {plural(sem.pedidos, 'pedido', 'pedidos')},{' '}
+          {reais(sem.valorDosPedidos)}.
         </p>
       ) : null}
       <p className="yn-muted m-0 text-xs">
-        Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem login no CRM; o resto é representante.
-        O nome é o que você deu em Configurações; sem nome, aparece o código.
+        Valor dos pedidos enviados, não faturado. Vendedora interna é quem tem login no CRM; o resto é
+        representante. O nome é o que você deu em Configurações; sem nome, aparece o código.
+      </p>
+    </section>
+  );
+}
+
+/* ---------- O que mais saiu ---------- */
+
+/** "3 unidades em 2 pedidos"; quantidade quebrada (metro, quilo) com até 3 casas. */
+export function quantidadeDoProduto(p: ProdutoNoMes): string {
+  const inteira = Number.isInteger(p.quantidade);
+  const qtd = inteira
+    ? plural(p.quantidade, 'unidade', 'unidades')
+    : `${numero(p.quantidade, 3).replace(/,?0+$/, '')} unidades`;
+  return `${qtd} em ${plural(p.pedidos, 'pedido', 'pedidos')}`;
+}
+
+export function ProdutosMaisVendidos({ m }: { m: MesDoResumo }) {
+  if (m.produtos === null) return null;
+  return (
+    <section className="yn-card mkt-stack" aria-labelledby="resumo-produtos">
+      <div className="grid gap-1">
+        <p className="yn-eyebrow">{m.parcial ? `${m.nome}, até ${m.ateODia}` : m.nome}</p>
+        <h2 id="resumo-produtos">Produtos mais vendidos</h2>
+      </div>
+      {m.produtos.length === 0 ? (
+        <p className="yn-muted m-0 text-sm">
+          Os itens dos pedidos chegam na próxima leitura completa do CRM, de madrugada.
+        </p>
+      ) : (
+        <ol className="yn-ranking mkt-vendedores">
+          {m.produtos.map((p) => (
+            <li key={p.codigo}>
+              <span className="mkt-vendedores__nome">
+                <span className="yn-ranking__name">{p.nome}</span>
+                <span className="yn-muted text-xs">
+                  {p.codigo} · {quantidadeDoProduto(p)}
+                </span>
+              </span>
+              <span className="yn-ranking__value">{reais(p.valor)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="yn-muted m-0 text-xs">
+        Valor dos itens nos pedidos enviados do mês, não faturado. Item digitado à mão, fora do cadastro de
+        produtos, não entra.
       </p>
     </section>
   );

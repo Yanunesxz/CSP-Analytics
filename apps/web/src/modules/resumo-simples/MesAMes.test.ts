@@ -24,6 +24,7 @@ const BASE: MesDoResumo = {
   anuncios: null,
   site: null,
   vendedores: null,
+  produtos: null,
   funil: { interessadosPorVisita: null, clientesPorInteressado: null },
 };
 
@@ -32,7 +33,9 @@ describe('frasesDoMes', () => {
     const f = frasesDoMes(BASE);
     expect(f[0]).toMatch(/^Em novembro, até 30\/11, foram \*\*R\$/);
     expect(f[1]).toBe('Chegaram **2 clientes novos**, 1 veio de anúncio.');
-    expect(f[4]?.replace(/\s/g, ' ')).toBe('Desses, 2 foram de clientes novos (R$ 700) e 50 de quem já comprava (R$ 23.140).');
+    expect(f[4]?.replace(/\s/g, ' ')).toBe(
+      'Desses, 2 foram de clientes novos (R$ 700) e 50 de quem já comprava (R$ 23.140).',
+    );
     expect(f).toHaveLength(5);
   });
 

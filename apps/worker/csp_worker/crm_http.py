@@ -1,4 +1,4 @@
-"""Leitura das 12 views do esquema `csp_mkt` do CRM pela API de dados de lá (decisão 0040).
+"""Leitura das 13 views do esquema `csp_mkt` do CRM pela API de dados de lá (decisão 0040).
 
 Três variáveis, só no Railway: CSP360_API_URL (o endereço do projeto do CRM), CSP360_API_KEY (a chave pública da API
 de lá, que sozinha não lê as views) e CSP360_API_TOKEN (o token do papel de leitura, segredo). Toda chamada pede a
@@ -31,7 +31,8 @@ VIEWS: dict[str, tuple[str, ...]] = {
     "negocios": ("id", "codigo", "cliente_id", "marca_id", "funil_id", "origem", "criado_em", "atualizado_em"),
     "leads_sdr": ("id", "criado_em", "atualizado_em", "cliente_id"),
     "pedidos": ("id", "marca_id", "cliente_id", "status", "criado_em", "atualizado_em", "vendedor_app"),
-    "pedido_itens": ("pedido_id", "quantidade", "preco_unitario"),
+    "pedido_itens": ("pedido_id", "quantidade", "preco_unitario", "produto_id"),
+    "produtos": ("id", "marca_id", "codigo", "nome"),
     "sincronizacoes": ("id", "marca_id", "disparo", "iniciada_em", "terminada_em", "ok"),
     "clientes_utm": ("cliente_id", "utm_source", "utm_medium", "utm_campaign"),
     "clientes_compras_marca": ("cliente_id", "marca_id", "primeira_compra", "ultima_compra", "total_comprado"),

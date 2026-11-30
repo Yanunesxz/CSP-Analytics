@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { MesDoResumo, VendedorNoMes } from '../../data/queries/mes-a-mes-api';
-import { colunasDoGrafico, deCada100, etapasDoFunil, nomeDoVendedor, vendedoresDoFiltro } from './MaisDoMes';
+import {
+  colunasDoGrafico,
+  deCada100,
+  etapasDoFunil,
+  nomeDoVendedor,
+  quantidadeDoProduto,
+  vendedoresDoFiltro,
+} from './MaisDoMes';
 
 const MES: MesDoResumo = {
   chave: '2026-11',
@@ -24,10 +31,16 @@ const MES: MesDoResumo = {
   anuncios: null,
   site: { visitas: 30, porCanal: [] },
   vendedores: null,
+  produtos: null,
   funil: { interessadosPorVisita: 0.1, clientesPorInteressado: 0.6667 },
 };
 
-function vendedor(codigo: string | null, tipo: VendedorNoMes['tipo'], valor: number, apelido: string | null = null) {
+function vendedor(
+  codigo: string | null,
+  tipo: VendedorNoMes['tipo'],
+  valor: number,
+  apelido: string | null = null,
+) {
   return { codigo, apelido, tipo, pedidos: 1, valorDosPedidos: valor, pedidosDeClientesNovos: 0 };
 }
 
@@ -57,7 +70,9 @@ describe('funil do mês', () => {
       { titulo: '2 clientes novos', meta: '67 de cada 100 interessados (aproximado)' },
       { titulo: '3 pedidos enviados', meta: expect.stringMatching(/^R\$\s800$/) },
     ]);
-    expect(etapasDoFunil({ ...MES, site: null, interessados: null, clientesNovos: null, pedidos: null })).toEqual([]);
+    expect(
+      etapasDoFunil({ ...MES, site: null, interessados: null, clientesNovos: null, pedidos: null }),
+    ).toEqual([]);
   });
 });
 
@@ -78,5 +93,14 @@ describe('quem mais vendeu', () => {
   it('até 5 por lista', () => {
     const muitos = Array.from({ length: 8 }, (_, i) => vendedor(`REP-000${i}`, 'field_rep', 1000 - i));
     expect(vendedoresDoFiltro(muitos, 'representantes')).toHaveLength(5);
+  });
+});
+
+describe('produtos mais vendidos', () => {
+  it('quantidade inteira em unidades e quebrada com as casas que tem', () => {
+    const p = { codigo: 'CAL-01', nome: 'Calcinha', quantidade: 3, pedidos: 2, valor: 60000 };
+    expect(quantidadeDoProduto(p)).toBe('3 unidades em 2 pedidos');
+    expect(quantidadeDoProduto({ ...p, quantidade: 1, pedidos: 1 })).toBe('1 unidade em 1 pedido');
+    expect(quantidadeDoProduto({ ...p, quantidade: 2.5 })).toBe('2,5 unidades em 2 pedidos');
   });
 });
