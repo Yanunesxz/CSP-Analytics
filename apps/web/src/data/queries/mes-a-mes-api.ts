@@ -92,6 +92,8 @@ export interface OrigemNoMes {
   valorDosPedidos: number;
   /** Valor dos pedidos ÷ gasto (R$ de pedido por R$ gasto); só nas origens pagas. */
   retorno: number | null;
+  /** Venda do lead feita direto no ERP, sem pedido no app (decisão 0048). */
+  peloErp: { compradores: number; clientesNovos: number; valor: number };
 }
 
 export interface MesAMes {
@@ -162,6 +164,11 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
           pedidos: o.orders,
           valorDosPedidos: o.orders_total_cents,
           retorno: o.return_on_ad_spend,
+          peloErp: {
+            compradores: o.erp_buyers ?? 0,
+            clientesNovos: o.erp_new_customers ?? 0,
+            valor: o.erp_total_cents ?? 0,
+          },
         })) ?? null,
       anuncios: m.ads
         ? {

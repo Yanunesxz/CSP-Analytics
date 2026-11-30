@@ -7,7 +7,7 @@ import { cor, type ApiGa4Channel, type LeadSource } from '@csp-mkt/shared';
 import { useSearchParams } from 'react-router-dom';
 import type { MesDoResumo } from '../../data/queries/mes-a-mes-api';
 import { AsTable } from '../../components/ui';
-import { numero, VAZIO } from '../../lib/format';
+import { numero, plural, VAZIO } from '../../lib/format';
 import { reais } from './textos';
 
 export type MetricaDoCanal = 'visitas' | 'interessados' | 'clientes' | 'vendas' | 'gasto' | 'custo';
@@ -61,6 +61,8 @@ export interface LinhaDoCanal {
   /** Centavos; null em canal sem anúncio ou sem leitura do gasto. */
   gasto: number | null;
   custo: number | null;
+  /** Quem comprou direto no ERP, sem pedido no app, depois do lead (decisão 0048). */
+  compraramNoErp: number | null;
 }
 
 /** As linhas da comparação no mês; "null" é sem leitura (aparece "—"), nunca zero inventado. */
@@ -78,10 +80,12 @@ export function linhasDaComparacao(m: MesDoResumo): LinhaDoCanal[] {
       pago: c.pago,
       visitas,
       interessados: doCrm(o?.interessados),
-      clientes: doCrm(o?.clientesNovos),
-      vendas: doCrm(o?.valorDosPedidos),
+      // A venda do lead feita direto no ERP soma aqui: o cliente novo e o valor do retrato (decisão 0048).
+      clientes: doCrm(o ? o.clientesNovos + o.peloErp.clientesNovos : undefined),
+      vendas: doCrm(o ? o.valorDosPedidos + o.peloErp.valor : undefined),
       gasto: c.pago ? (o?.investimento ?? null) : null,
       custo: c.pago ? (o?.custoPorClienteNovo ?? null) : null,
+      compraramNoErp: doCrm(o?.peloErp.compradores),
     };
   }).filter((l, i) => {
     if (!CANAIS[i]?.opcional) return true;
@@ -120,6 +124,7 @@ export function CompararCanais({ m }: { m: MesDoResumo }) {
     );
   if (m.porOrigem === null && m.site === null) return null;
   const linhas = linhasDaComparacao(m);
+  const noErp = linhas.reduce((t, l) => t + (l.compraramNoErp ?? 0), 0);
   const valores = linhas.map((l) => l[metrica]).filter((v): v is number => v !== null);
   const teto = valores.length ? Math.max(...valores) : 0;
   const rotuloDaMetrica = METRICAS_DO_CANAL.find((x) => x.metrica === metrica)?.rotulo ?? '';
@@ -170,7 +175,10 @@ export function CompararCanais({ m }: { m: MesDoResumo }) {
       <p className="yn-muted text-xs">
         Visitas vêm do Google Analytics (só Corpo Sensual); interessados, clientes e vendas vêm da origem
         gravada no CRM. Por isso uma linha pode ter visita e nenhum cliente, ou o contrário. Custo por cliente
-        só existe onde há anúncio.
+        só existe onde há anúncio. &quot;Anúncio Insta&quot; soma Instagram e Facebook.
+        {noErp > 0
+          ? ` Inclui ${plural(noErp, 'cliente que comprou', 'clientes que compraram')} direto no ERP, sem pedido no app, depois de chegar pelo canal; de quem já era cliente, o valor não entra porque o ERP só mostra o total.`
+          : null}
       </p>
       <AsTable
         legenda="Comparar canais"

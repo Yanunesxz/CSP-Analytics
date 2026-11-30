@@ -12,6 +12,7 @@ function origem(o: Partial<OrigemNoMes> & Pick<OrigemNoMes, 'origem'>): OrigemNo
     pedidos: 0,
     valorDosPedidos: 0,
     retorno: null,
+    peloErp: { compradores: 0, clientesNovos: 0, valor: 0 },
     ...o,
   };
 }
@@ -41,12 +42,7 @@ const MES = {
 describe('comparar canais', () => {
   it('junta visitas do GA4 e origem do CRM; gasto e custo só nos pagos; sem leitura fica nulo', () => {
     const linhas = linhasDaComparacao(MES);
-    expect(linhas.map((l) => l.rotulo)).toEqual([
-      'Google (SEO)',
-      'IA (GEO)',
-      'Site direto',
-      'Anúncio Insta',
-    ]);
+    expect(linhas.map((l) => l.rotulo)).toEqual(['Google (SEO)', 'IA (GEO)', 'Site direto', 'Anúncio Insta']);
     expect(linhas[0]).toMatchObject({
       visitas: 60,
       interessados: 4,
@@ -60,6 +56,20 @@ describe('comparar canais', () => {
     expect(linhas[3]).toMatchObject({ visitas: 30, clientes: 2, gasto: 40000, custo: 20000 });
     const semLeitura = linhasDaComparacao({ ...MES, site: null, porOrigem: null });
     expect(semLeitura[0]).toMatchObject({ visitas: null, clientes: null });
+  });
+
+  it('a venda feita direto no ERP soma em clientes e vendas', () => {
+    const [, geo] = linhasDaComparacao({
+      ...MES,
+      porOrigem: [
+        origem({
+          origem: 'ai_assistant',
+          interessados: 9,
+          peloErp: { compradores: 2, clientesNovos: 1, valor: 80000 },
+        }),
+      ],
+    });
+    expect(geo).toMatchObject({ rotulo: 'IA (GEO)', clientes: 1, vendas: 80000, compraramNoErp: 2 });
   });
 
   it('Google Ads e TikTok só entram quando tiveram número', () => {

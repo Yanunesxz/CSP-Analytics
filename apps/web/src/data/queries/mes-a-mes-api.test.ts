@@ -132,6 +132,7 @@ describe('mesAMesDaApi', () => {
       pedidos: 1,
       valorDosPedidos: 50000,
       retorno: 1.19,
+      peloErp: { compradores: 0, clientesNovos: 0, valor: 0 },
     });
     expect(r.meses[0]?.anuncios?.retorno).toBe(1.19);
     expect(r.meses[0]?.pedidosDeQuemJaComprava).toBe(1);
