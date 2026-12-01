@@ -281,3 +281,41 @@ export interface ApiKpiInstagram {
   };
   source: ApiSourceStatus;
 }
+
+/** Um dia do card "Dia a dia" (api.kpi_days, decisão 0053): nulo = "Sem dados" (fonte ainda não lida). */
+export interface ApiKpiDay {
+  /** `AAAA-MM-DD`, no fuso de São Paulo. */
+  day: string;
+  is_today: boolean;
+  /** Leads que chegaram no dia. */
+  leads: number | null;
+  /** Desses, com quem estão hoje no CRM (responsável atual do negócio), pelo tipo da decisão 0046. */
+  leads_internal_seller: number | null;
+  leads_field_rep: number | null;
+  leads_unassigned: number | null;
+  new_customers: number | null;
+  orders: number | null;
+  orders_total_cents: number | null;
+  investment_cents: number | null;
+  by_origin: Array<{ origin: LeadSource; leads: number }> | null;
+  /** Quem tem os leads do dia: as internas primeiro, depois os representantes. */
+  by_seller: Array<{
+    code: string;
+    nickname: string | null;
+    name: string | null;
+    kind: Exclude<ApiSellerKind, 'none'>;
+    leads: number;
+  }> | null;
+}
+
+/** Os últimos 14 dias, de hoje para trás (api.kpi_days). */
+export interface ApiKpiDays {
+  days: ApiKpiDay[];
+  /** Hoje em São Paulo, `AAAA-MM-DD`. */
+  today: string;
+  coverage: { csp360: boolean; ads: boolean };
+  has_data: boolean;
+  /** A última leitura boa do CSP 360: antes de hoje, os leads de hoje ainda não chegaram. */
+  crm_read_at: string | null;
+  updated_at: string | null;
+}
