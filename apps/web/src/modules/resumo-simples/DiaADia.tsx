@@ -1,6 +1,7 @@
 /**
- * Dia a dia no Resumo (modo Supabase, decisão 0053): quantos interessados chegaram em cada um dos últimos 14 dias e com
- * quem estão no CRM (vendedora interna, representante ou ninguém), mais os clientes novos, os pedidos e o gasto do dia.
+ * Dia a dia no Resumo (modo Supabase, decisão 0053): quantos interessados chegaram em cada um dos últimos 14 dias e
+ * quantos estão com as vendedoras internas no CRM (o dono quer só as internas: representante e sem vendedor ficam fora
+ * da tela), mais os clientes novos, os pedidos e o gasto do dia.
  * O dia escolhido fica em `?dia=`. Os números vêm prontos de `api.kpi_days`: a tela só escreve (decisão 0034).
  *
  * "Com vendedora interna" é o responsável ATUAL do negócio no CRM: o CRM não manda a hora do atendimento, então o
@@ -56,20 +57,6 @@ const COLUNAS: Coluna<DiaDoResumo>[] = [
     render: (d) => contagem(d.comInterna),
   },
   {
-    chave: 'representante',
-    titulo: 'Com representante',
-    numerica: true,
-    ordenavel: false,
-    render: (d) => contagem(d.comRepresentante),
-  },
-  {
-    chave: 'sem',
-    titulo: 'Sem vendedor',
-    numerica: true,
-    ordenavel: false,
-    render: (d) => contagem(d.semVendedor),
-  },
-  {
     chave: 'novos',
     titulo: 'Clientes novos',
     numerica: true,
@@ -93,10 +80,10 @@ const COLUNAS: Coluna<DiaDoResumo>[] = [
   },
 ];
 
-const TIPO: Record<VendedorDoDia['tipo'], string> = {
-  internal_seller: 'Vendedora interna',
-  field_rep: 'Representante',
-};
+/** Só as vendedoras internas, na ordem do banco (quem tem mais interessados primeiro). */
+export function internasDoDia(d: DiaDoResumo): VendedorDoDia[] {
+  return (d.vendedores ?? []).filter((v) => v.tipo === 'internal_seller');
+}
 
 function Numero({ titulo, valor, nota }: { titulo: string; valor: string | null; nota: string }) {
   return (
@@ -114,6 +101,7 @@ function Numero({ titulo, valor, nota }: { titulo: string; valor: string | null;
 
 function DoDia({ d }: { d: DiaDoResumo }) {
   const deInterna = parteDoTotal(d.comInterna, d.interessados);
+  const internas = internasDoDia(d);
   return (
     <>
       <div className="mkt-grid-kpis">
@@ -128,15 +116,6 @@ function DoDia({ d }: { d: DiaDoResumo }) {
           nota={deInterna ? `${deInterna} estão com uma interna no CRM.` : 'Responsável atual no CRM.'}
         />
         <Numero
-          titulo="Sem vendedor"
-          valor={d.semVendedor === null ? null : numero(d.semVendedor)}
-          nota={
-            d.comRepresentante === null
-              ? 'Ninguém responsável no CRM.'
-              : `Ninguém responsável no CRM. Com representante: ${numero(d.comRepresentante)}.`
-          }
-        />
-        <Numero
           titulo="Clientes novos"
           valor={d.clientesNovos === null ? null : numero(d.clientesNovos)}
           nota={
@@ -146,18 +125,15 @@ function DoDia({ d }: { d: DiaDoResumo }) {
           }
         />
       </div>
-      {d.vendedores && d.vendedores.length > 0 ? (
+      {internas.length > 0 ? (
         <div className="grid gap-2">
-          <h3>Com quem estão</h3>
+          <h3>Por vendedora interna</h3>
           <ol className="yn-ranking">
-            {d.vendedores.map((v) => (
+            {internas.map((v) => (
               <li key={v.codigo}>
                 <span className="grid min-w-0 flex-1">
                   <span className="yn-ranking__name">{nomeDoVendedorDoDia(v)}</span>
-                  <span className="yn-muted text-xs">
-                    {TIPO[v.tipo]}
-                    {(v.apelido ?? v.nomeNoCrm) ? ` · ${v.codigo}` : ''}
-                  </span>
+                  {(v.apelido ?? v.nomeNoCrm) ? <span className="yn-muted text-xs">{v.codigo}</span> : null}
                 </span>
                 <span className="yn-ranking__value">
                   {plural(v.interessados, 'interessado', 'interessados')}
@@ -270,8 +246,7 @@ export function DiaADiaDoBanco() {
               <p className="yn-muted m-0 text-xs">
                 Interessado é o lead que chegou ao CRM no dia. "Com vendedora interna" é quem está como
                 responsável no CRM agora, não a hora do atendimento: o CRM ainda não manda quando cada lead
-                foi atendido. O lead do SDR fica com quem tem o negócio que ele virou; antes disso, sem
-                vendedor.
+                foi atendido. O lead do SDR conta para a interna que tem o negócio que ele virou.
               </p>
             </>
           );
