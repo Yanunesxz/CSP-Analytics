@@ -11,8 +11,8 @@
  * para abrir no celular. O modo demonstração continua com o resumo do período, sobre o store.
  */
 
-import { Copy } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Copy, RefreshCw } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { PageHeader } from '../../components/layout/pagina';
 import { BarraDeFiltros, Tela, useToast } from '../../components/ui';
 import { resumoSimples } from '../../data/queries/resumo-simples';
@@ -38,7 +38,12 @@ const DO_BANCO = modoDeAcesso() === 'supabase';
 
 function useMesAMes(): ConsultaDaApi<MesAMes> {
   const tipo = useTipoDePedido();
-  return useConsultaDaApi('kpi_months', mesAMesDaApi, (r: ApiKpiMonths) => r.updated_at, filtroDoPedido(tipo));
+  return useConsultaDaApi(
+    'kpi_months',
+    mesAMesDaApi,
+    (r: ApiKpiMonths) => r.updated_at,
+    filtroDoPedido(tipo),
+  );
 }
 
 export default function ResumoSimples() {
@@ -73,16 +78,41 @@ const VAZIO_DO_RESUMO = {
     'O resumo aparece quando os conectores trazem os primeiros dados. Veja o que falta ligar em Conectores.',
 };
 
+/**
+ * "Atualizar" (pedido do dono, no lugar de "Copiar link" no banco): lê de novo o dia a dia e os meses do banco. Não
+ * dispara a leitura do CRM: o que entra no banco depende do worker (o aviso do Dia a dia diz quando foi a última).
+ */
+function BotaoAtualizar({ aoAtualizar, lendo }: { aoAtualizar: () => void; lendo: boolean }) {
+  return (
+    <button
+      className="yn-btn yn-btn--secondary"
+      type="button"
+      onClick={aoAtualizar}
+      disabled={lendo}
+      aria-busy={lendo || undefined}
+    >
+      {lendo ? null : <RefreshCw strokeWidth={1.75} aria-hidden="true" />}
+      {lendo ? 'Atualizando' : 'Atualizar'}
+    </button>
+  );
+}
+
 function ResumoDoBanco() {
   const { resultado, recarregar } = useMesAMes();
-  const acao = useCopiarLink(resultado.filtros);
+  // Trocar a chave monta o Dia a dia de novo, e ele lê de novo do banco.
+  const [vez, setVez] = useState(0);
+  const atualizar = useCallback(() => {
+    setVez((v) => v + 1);
+    recarregar();
+  }, [recarregar]);
+  const acao = <BotaoAtualizar aoAtualizar={atualizar} lendo={resultado.estado === 'carregando'} />;
   return (
     <>
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
       {/* Sem barra de filtros: o período aqui é o mês, e só a marca recorta (aqui no topo, a mesma do menu). */}
       <SeletorDeMarca />
       <SeletorDePedido />
-      <DiaADiaDoBanco />
+      <DiaADiaDoBanco key={vez} />
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>
