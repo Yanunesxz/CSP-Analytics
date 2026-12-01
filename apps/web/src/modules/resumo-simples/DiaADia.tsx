@@ -9,6 +9,7 @@
  */
 
 import { CalendarDays } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Tabela, Tela, type Coluna } from '../../components/ui';
 import { useConsultaDaApi } from '../../data/api';
@@ -80,9 +81,104 @@ const COLUNAS: Coluna<DiaDoResumo>[] = [
   },
 ];
 
-/** Só as vendedoras internas, na ordem do banco (quem tem mais interessados primeiro). */
+/** Só as vendedoras internas, na ordem do banco (quem vendeu mais primeiro; todas, mesmo com zero). */
 export function internasDoDia(d: DiaDoResumo): VendedorDoDia[] {
   return (d.vendedores ?? []).filter((v) => v.tipo === 'internal_seller');
+}
+
+/** Os representantes com lead ou pedido enviado no dia, quem vendeu mais primeiro. */
+export function representantesDoDia(d: DiaDoResumo): VendedorDoDia[] {
+  return (d.vendedores ?? []).filter((v) => v.tipo === 'field_rep');
+}
+
+/** "Vendeu 2 pedidos · R$ 450" ou "Sem venda" (venda = pedido enviado). */
+export function vendaDoDia(v: VendedorDoDia): string {
+  return v.pedidos > 0
+    ? `Vendeu ${plural(v.pedidos, 'pedido', 'pedidos')} · ${reais(v.valorDosPedidos)}`
+    : 'Sem venda';
+}
+
+function CartaoDoVendedor({ v }: { v: VendedorDoDia }) {
+  return (
+    <li className="yn-card mkt-vendedor-do-dia">
+      <p className="m-0 font-semibold">{nomeDoVendedorDoDia(v)}</p>
+      <p className="yn-muted m-0 text-sm">Atendeu {plural(v.interessados, 'pessoa', 'pessoas')}</p>
+      <span className="yn-badge justify-self-start" data-tone={v.pedidos > 0 ? 'success' : undefined}>
+        {vendaDoDia(v)}
+      </span>
+    </li>
+  );
+}
+
+type Pagina = 'internas' | 'representantes';
+
+/**
+ * Quem atendeu e quem vendeu no dia: as internas numa página e, arrastando para o lado (ou pelo seletor, para quem
+ * não arrasta), os representantes. Venda é pedido enviado no dia, pelo vendedor do app no pedido.
+ */
+function QuemAtendeuEVendeu({ d }: { d: DiaDoResumo }) {
+  const trilho = useRef<HTMLDivElement>(null);
+  const [pagina, setPagina] = useState<Pagina>('internas');
+  if (d.vendedores === null) return null;
+  const paginas: Array<{ pagina: Pagina; titulo: string; lista: VendedorDoDia[]; vazio: string }> = [
+    {
+      pagina: 'internas',
+      titulo: 'Internas',
+      lista: internasDoDia(d),
+      vazio: 'Nenhuma vendedora interna ativa no CRM.',
+    },
+    {
+      pagina: 'representantes',
+      titulo: 'Representantes',
+      lista: representantesDoDia(d),
+      vazio: 'Nenhum representante atendeu ou vendeu neste dia.',
+    },
+  ];
+  const ir = (proxima: Pagina) => {
+    setPagina(proxima);
+    const el = trilho.current;
+    if (el) el.scrollTo({ left: proxima === 'internas' ? 0 : el.scrollWidth, behavior: 'smooth' });
+  };
+  const aoRolar = () => {
+    const el = trilho.current;
+    if (!el) return;
+    setPagina(el.scrollLeft > el.clientWidth / 2 ? 'representantes' : 'internas');
+  };
+  return (
+    <div className="grid gap-3">
+      <h3>Quem atendeu e quem vendeu</h3>
+      <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Vendedores">
+        {paginas.map((p) => (
+          <button
+            key={p.pagina}
+            type="button"
+            aria-pressed={pagina === p.pagina}
+            onClick={() => ir(p.pagina)}
+          >
+            {p.titulo}
+          </button>
+        ))}
+      </div>
+      <div className="mkt-arrastar" ref={trilho} onScroll={aoRolar}>
+        {paginas.map((p) => (
+          <section key={p.pagina} className="mkt-arrastar__pagina" aria-label={p.titulo}>
+            {p.lista.length === 0 ? (
+              <p className="yn-muted m-0 text-sm">{p.vazio}</p>
+            ) : (
+              <ul className="mkt-vendedores-do-dia">
+                {p.lista.map((v) => (
+                  <CartaoDoVendedor key={v.codigo} v={v} />
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+      <p className="yn-muted m-0 text-xs">
+        Arraste para o lado para ver os representantes. Venda é pedido enviado.
+      </p>
+    </div>
+  );
 }
 
 function Numero({ titulo, valor, nota }: { titulo: string; valor: string | null; nota: string }) {
@@ -101,7 +197,6 @@ function Numero({ titulo, valor, nota }: { titulo: string; valor: string | null;
 
 function DoDia({ d }: { d: DiaDoResumo }) {
   const deInterna = parteDoTotal(d.comInterna, d.interessados);
-  const internas = internasDoDia(d);
   return (
     <>
       <div className="mkt-grid-kpis">
@@ -125,24 +220,7 @@ function DoDia({ d }: { d: DiaDoResumo }) {
           }
         />
       </div>
-      {internas.length > 0 ? (
-        <div className="grid gap-2">
-          <h3>Por vendedora interna</h3>
-          <ol className="yn-ranking">
-            {internas.map((v) => (
-              <li key={v.codigo}>
-                <span className="grid min-w-0 flex-1">
-                  <span className="yn-ranking__name">{nomeDoVendedorDoDia(v)}</span>
-                  {(v.apelido ?? v.nomeNoCrm) ? <span className="yn-muted text-xs">{v.codigo}</span> : null}
-                </span>
-                <span className="yn-ranking__value">
-                  {plural(v.interessados, 'interessado', 'interessados')}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : null}
+      <QuemAtendeuEVendeu d={d} />
       {d.porOrigem && d.porOrigem.length > 0 ? (
         <div className="grid gap-2">
           <h3>De onde vieram</h3>

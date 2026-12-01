@@ -1,11 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { DiaDoResumo } from '../../data/queries/dia-a-dia-api';
-import { internasDoDia, parteDoTotal } from './DiaADia';
+import { internasDoDia, parteDoTotal, representantesDoDia, vendaDoDia } from './DiaADia';
 
 const DIA = {
   vendedores: [
-    { codigo: 'REP-0001', apelido: null, nomeNoCrm: 'Ana', tipo: 'internal_seller', interessados: 3 },
-    { codigo: 'REP-0002', apelido: null, nomeNoCrm: 'Carlos', tipo: 'field_rep', interessados: 2 },
+    {
+      codigo: 'REP-0001',
+      apelido: null,
+      nomeNoCrm: 'Ana',
+      tipo: 'internal_seller',
+      interessados: 3,
+      pedidos: 0,
+      valorDosPedidos: 0,
+    },
+    {
+      codigo: 'REP-0002',
+      apelido: null,
+      nomeNoCrm: 'Carlos',
+      tipo: 'field_rep',
+      interessados: 2,
+      pedidos: 2,
+      valorDosPedidos: 45000,
+    },
   ],
 } as unknown as DiaDoResumo;
 
@@ -13,6 +29,13 @@ describe('Dia a dia', () => {
   it('mostra só as vendedoras internas', () => {
     expect(internasDoDia(DIA).map((v) => v.codigo)).toEqual(['REP-0001']);
     expect(internasDoDia({ vendedores: null } as unknown as DiaDoResumo)).toEqual([]);
+  });
+
+  it('os representantes na outra página, e a venda é pedido enviado', () => {
+    const [carlos] = representantesDoDia(DIA);
+    expect(carlos?.codigo).toBe('REP-0002');
+    expect(vendaDoDia(carlos!)).toMatch(/^Vendeu 2 pedidos · R\$\s450$/);
+    expect(vendaDoDia(internasDoDia(DIA)[0]!)).toBe('Sem venda');
   });
 
   it('"2 de 4" só com base', () => {

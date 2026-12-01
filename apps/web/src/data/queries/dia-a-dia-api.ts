@@ -11,7 +11,11 @@ export interface VendedorDoDia {
   apelido: string | null;
   nomeNoCrm: string | null;
   tipo: Exclude<ApiSellerKind, 'none'>;
+  /** Os leads do dia que estão com ele no CRM (o "atendeu" da decisão 0053). */
   interessados: number;
+  /** Pedidos enviados por ele no dia (o vendedor do app no pedido). */
+  pedidos: number;
+  valorDosPedidos: number;
 }
 
 export interface DiaDoResumo {
@@ -84,6 +88,8 @@ export function diaADiaDaApi(r: ApiKpiDays, _filtros?: unknown, agora: Date = ne
           nomeNoCrm: v.name,
           tipo: v.kind,
           interessados: v.leads,
+          pedidos: v.orders,
+          valorDosPedidos: v.orders_total_cents,
         })) ?? null,
     })),
   };
