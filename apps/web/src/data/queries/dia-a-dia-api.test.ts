@@ -14,7 +14,17 @@ const HOJE: ApiKpiDay = {
   orders_total_cents: 50000,
   investment_cents: null,
   by_origin: [{ origin: 'meta', leads: 4 }],
-  by_seller: [{ code: 'REP-0001', nickname: null, name: 'Ana Souza', kind: 'internal_seller', leads: 2 }],
+  by_seller: [
+    {
+      code: 'REP-0001',
+      nickname: null,
+      name: 'Ana Souza',
+      kind: 'internal_seller',
+      leads: 2,
+      orders: 1,
+      orders_total_cents: 30000,
+    },
+  ],
 };
 
 function resposta(lidoEm: string | null): ApiKpiDays {
@@ -42,7 +52,16 @@ describe('diaADiaDaApi', () => {
       comRepresentante: 1,
       semVendedor: 1,
       investimento: null,
-      vendedores: [{ codigo: 'REP-0001', nomeNoCrm: 'Ana Souza', tipo: 'internal_seller', interessados: 2 }],
+      vendedores: [
+        {
+          codigo: 'REP-0001',
+          nomeNoCrm: 'Ana Souza',
+          tipo: 'internal_seller',
+          interessados: 2,
+          pedidos: 1,
+          valorDosPedidos: 30000,
+        },
+      ],
     });
     expect(r.leituraAntiga).toBe(false);
   });
