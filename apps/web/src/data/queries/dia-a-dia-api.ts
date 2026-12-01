@@ -39,8 +39,10 @@ export interface DiaDoResumo {
 
 export interface DiaADia {
   dias: DiaDoResumo[];
-  /** A última leitura do CSP 360 tem mais de uma hora: o que chegou depois dela ainda não aparece. */
+  /** Uma leitura agendada do CSP 360 não rodou: o que chegou depois da última ainda não aparece. */
   leituraAntiga: boolean;
+  /** A próxima leitura agendada, "HH:MM" em São Paulo. */
+  proximaLeitura: string;
   /** Quando o CSP 360 foi lido pela última vez (ISO). */
   lidoEm: string | null;
 }
@@ -58,16 +60,38 @@ export function nomeDoDia(dia: string, hoje: string): string {
   return `${semana}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
 }
 
-/** Mais de uma hora sem ler o CRM: a leitura de 5 em 5 minutos parou ou não existe. */
-const UMA_HORA = 60 * 60 * 1000;
+/**
+ * Quando o CRM é lido (horário de São Paulo, sem horário de verão desde 2019): a passada completa às 03:00 e a janela
+ * de 3 dias às 07:00, 12:00 e 17:30, a pedido do dono. Muda junto com o agendamento dos serviços no Railway.
+ */
+export const LEITURAS_DO_CRM = ['03:00', '07:00', '12:00', '17:30'] as const;
+const FUSO_SP = -3 * 60 * 60 * 1000;
+/** Tempo para a leitura terminar antes de a tela cobrar por ela. */
+const FOLGA = 30 * 60 * 1000;
+
+function horarios(agora: Date): { ultima: Date; proxima: string } {
+  const sp = new Date(agora.getTime() + FUSO_SP);
+  const dia = Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate());
+  const em = (d: number, hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return new Date(d + (h! * 60 + m!) * 60_000 - FUSO_SP);
+  };
+  const hoje = LEITURAS_DO_CRM.map((h) => em(dia, h));
+  const limite = agora.getTime() - FOLGA;
+  const passadas = hoje.filter((t) => t.getTime() <= limite);
+  const ultima = passadas.at(-1) ?? em(dia - 86_400_000, LEITURAS_DO_CRM.at(-1)!);
+  const proxima = LEITURAS_DO_CRM.find((_, i) => hoje[i]!.getTime() > agora.getTime()) ?? LEITURAS_DO_CRM[0];
+  return { ultima, proxima };
+}
 
 export function diaADiaDaApi(r: ApiKpiDays, _filtros?: unknown, agora: Date = new Date()): DiaADia {
+  const { ultima, proxima } = horarios(agora);
   return {
     lidoEm: r.crm_read_at,
+    proximaLeitura: proxima,
+    // Só avisa quando uma leitura agendada não rodou: entre uma e outra, o "lido às" basta.
     leituraAntiga:
-      r.coverage.csp360 &&
-      r.crm_read_at !== null &&
-      agora.getTime() - new Date(r.crm_read_at).getTime() > UMA_HORA,
+      r.coverage.csp360 && r.crm_read_at !== null && new Date(r.crm_read_at).getTime() < ultima.getTime(),
     dias: r.days.map((d) => ({
       chave: d.day,
       nome: nomeDoDia(d.day, r.today),

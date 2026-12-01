@@ -285,6 +285,10 @@ export function DiaADiaDoBanco() {
                     Foi a última vez que o CRM foi lido. Os números do dia se completam na próxima leitura.
                   </div>
                 </div>
+              ) : r.lidoEm ? (
+                <p className="yn-muted text-sm">
+                  CRM lido em {dataHora(r.lidoEm)}. Próxima leitura às {r.proximaLeitura}.
+                </p>
               ) : null}
               <div className="yn-field">
                 <label className="yn-label" htmlFor="resumo-dia-escolhido">
