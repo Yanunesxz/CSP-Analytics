@@ -7,7 +7,7 @@
  * Os números são os mesmos da Visão geral e da Chegada de clientes (tarefa T1), com outro nome.
  * A tela só lê: a única ação é copiar o link, com a marca e o período, para enviar.
  *
- * No modo Supabase, a tela é mês a mês (api.kpi_months): o mês corrente em frases e números e uma linha por mês,
+ * No modo Supabase, a tela abre com o dia a dia dos últimos 14 dias (api.kpi_days) e segue mês a mês (api.kpi_months): o mês corrente em frases e números e uma linha por mês,
  * para abrir no celular. O modo demonstração continua com o resumo do período, sobre o store.
  */
 
@@ -28,6 +28,7 @@ import { NoCelular } from './NoCelular';
 import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
 import { MesAMesDoBanco } from './MesAMes';
+import { DiaADiaDoBanco } from './DiaADia';
 import { SeletorDeMarca } from './MaisDoMes';
 import { filtroDoPedido, SeletorDePedido, useTipoDePedido } from './pedido';
 import { linkDoResumo } from './textos';
@@ -81,6 +82,7 @@ function ResumoDoBanco() {
       {/* Sem barra de filtros: o período aqui é o mês, e só a marca recorta (aqui no topo, a mesma do menu). */}
       <SeletorDeMarca />
       <SeletorDePedido />
+      <DiaADiaDoBanco />
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>

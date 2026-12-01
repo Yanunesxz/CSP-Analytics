@@ -1,0 +1,61 @@
+import type { ApiKpiDay, ApiKpiDays } from '@csp-mkt/shared';
+import { describe, expect, it } from 'vitest';
+import { diaADiaDaApi, nomeDoDia } from './dia-a-dia-api';
+
+const HOJE: ApiKpiDay = {
+  day: '2026-12-01',
+  is_today: true,
+  leads: 4,
+  leads_internal_seller: 2,
+  leads_field_rep: 1,
+  leads_unassigned: 1,
+  new_customers: 1,
+  orders: 2,
+  orders_total_cents: 50000,
+  investment_cents: null,
+  by_origin: [{ origin: 'meta', leads: 4 }],
+  by_seller: [{ code: 'REP-0001', nickname: null, name: 'Ana Souza', kind: 'internal_seller', leads: 2 }],
+};
+
+function resposta(lidoEm: string | null): ApiKpiDays {
+  return {
+    days: [
+      HOJE,
+      { ...HOJE, day: '2026-11-30', is_today: false },
+      { ...HOJE, day: '2026-11-24', is_today: false },
+    ],
+    today: '2026-12-01',
+    coverage: { csp360: true, ads: false },
+    has_data: true,
+    crm_read_at: lidoEm,
+    updated_at: lidoEm,
+  };
+}
+
+describe('diaADiaDaApi', () => {
+  it('só troca nomes e escreve o dia', () => {
+    const r = diaADiaDaApi(resposta('2026-12-01T13:55:00Z'), {}, new Date('2026-12-01T14:00:00Z'));
+    expect(r.dias.map((d) => d.nome)).toEqual(['Hoje', 'Ontem', 'ter, 24/11']);
+    expect(r.dias[0]).toMatchObject({
+      interessados: 4,
+      comInterna: 2,
+      comRepresentante: 1,
+      semVendedor: 1,
+      investimento: null,
+      vendedores: [{ codigo: 'REP-0001', nomeNoCrm: 'Ana Souza', tipo: 'internal_seller', interessados: 2 }],
+    });
+    expect(r.leituraAntiga).toBe(false);
+  });
+
+  it('avisa quando o CRM foi lido há mais de uma hora', () => {
+    const agora = new Date('2026-12-01T14:00:00Z');
+    expect(diaADiaDaApi(resposta('2026-12-01T06:00:00Z'), {}, agora).leituraAntiga).toBe(true);
+    expect(diaADiaDaApi(resposta('2026-12-01T13:10:00Z'), {}, agora).leituraAntiga).toBe(false);
+    expect(diaADiaDaApi(resposta(null), {}, agora).leituraAntiga).toBe(false);
+  });
+
+  it('nomeDoDia vira o mês e o ano sem fuso', () => {
+    expect(nomeDoDia('2026-12-31', '2027-01-01')).toBe('Ontem');
+    expect(nomeDoDia('2026-11-30', '2026-12-02')).toBe('seg, 30/11');
+  });
+});

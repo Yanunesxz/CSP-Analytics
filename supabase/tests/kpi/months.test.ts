@@ -293,6 +293,8 @@ describe('api.kpi_months', () => {
 
   it('o funil do mês, os produtos e quem mais vendeu, separando vendedora interna (login no CRM) de representante', async () => {
     await caso(db, postgres, async (s) => {
+      // Hoje fixo: sem o relógio, o mês corrente seria o de verdade, e o teste quebraria na virada do mês.
+      await s.exec(`insert into test.clock (now_at) values ('2026-11-20 10:00:00-03');`);
       await prepararCrm(s);
       await prepararGa4(s);
       // O nome vem do CRM (display_name); a segunda interna veio sem nome.
@@ -421,6 +423,8 @@ describe('api.kpi_months', () => {
 
   it('faturado: só os pedidos faturados, no mesmo dia do enviado; clientes novos não mudam', async () => {
     await caso(db, postgres, async (s) => {
+      // Hoje fixo: sem o relógio, o mês corrente seria o de verdade, e o teste quebraria na virada do mês.
+      await s.exec(`insert into test.clock (now_at) values ('2026-11-20 10:00:00-03');`);
       await prepararCrm(s);
       await s.exec(`update mkt.crm_orders set is_invoiced = true where external_id = 'p-a'`);
       await s.como(usuario(DONO));
@@ -437,6 +441,8 @@ describe('api.kpi_months', () => {
 
   it('venda do lead feita direto no ERP, sem pedido no app, entra na origem do lead (decisão 0048)', async () => {
     await caso(db, postgres, async (s) => {
+      // Hoje fixo: sem o relógio, o mês corrente seria o de verdade, e o teste quebraria na virada do mês.
+      await s.exec(`insert into test.clock (now_at) values ('2026-11-20 10:00:00-03');`);
       await prepararCrm(s);
       // E: lead do ChatGPT em 05/11, prospecto, comprou no ERP em 12/11 (primeira compra vista): novo, R$ 800,00.
       // F: lead do Google em 06/11, já comprava no ERP desde 2025; comprou de novo em 14/11: compra, sem valor.
