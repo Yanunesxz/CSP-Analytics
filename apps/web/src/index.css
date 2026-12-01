@@ -201,6 +201,42 @@
   min-width: 160px;
 }
 
+/* Páginas que se arrastam para o lado (Dia a dia: internas e representantes). Uma página por vez, com encaixe;
+   o seletor acima faz o mesmo para quem não arrasta. */
+.mkt-arrastar {
+  display: grid;
+  grid-auto-columns: 100%;
+  grid-auto-flow: column;
+  gap: var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.mkt-arrastar::-webkit-scrollbar {
+  display: none;
+}
+
+.mkt-arrastar__pagina {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.mkt-vendedores-do-dia {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mkt-vendedor-do-dia {
+  display: grid;
+  gap: var(--space-1);
+}
+
 /* Grupo de campos dentro do painel de filtros */
 .mkt-stack {
   display: grid;

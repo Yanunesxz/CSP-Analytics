@@ -236,13 +236,18 @@ export interface ApiKpiDay {
   orders_total_cents: number | null;
   investment_cents: number | null;
   by_origin: Array<{ origin: LeadSource; leads: number }> | null;
-  /** Quem tem os leads do dia: as internas primeiro, depois os representantes. */
+  /**
+   * Por vendedor no dia: os leads que estão com ele (atendeu) e os pedidos enviados por ele (vendeu). As internas
+   * primeiro (todas as ativas, com zero), depois quem mais vendeu; representante só com lead ou pedido no dia.
+   */
   by_seller: Array<{
     code: string;
     nickname: string | null;
     name: string | null;
     kind: Exclude<ApiSellerKind, 'none'>;
     leads: number;
+    orders: number;
+    orders_total_cents: number;
   }> | null;
 }
 

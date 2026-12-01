@@ -18,7 +18,16 @@ interface Dia {
   investment_cents: number | null;
   by_origin: { origin: string; leads: number }[] | null;
   by_seller:
-    { code: string; nickname: string | null; name: string | null; kind: string; leads: number }[] | null;
+    | {
+        code: string;
+        nickname: string | null;
+        name: string | null;
+        kind: string;
+        leads: number;
+        orders: number;
+        orders_total_cents: number;
+      }[]
+    | null;
 }
 interface Resposta {
   days: Dia[];
@@ -78,9 +87,9 @@ async function preparar(s: Sessao): Promise<{ ana: string; bia: string }> {
                    ('deal', 'n5', 'NEG-5', true, '${C4}', null, '${ana!.id}', '2026-11-19 10:00:00-03'))
              as v(kind, ext, code, marca, cli, origem, rep, em)
      where b.code = 'cs';
-    insert into mkt.crm_orders (external_id, brand_id, customer_id, status, total_cents, sent_at, source_created_at,
-                                last_seen_at)
-    select 'p5', b.id, '${C4}', 'sent', 30000, '2026-11-20 13:00:00-03', '2026-11-20 13:00:00-03', now()
+    insert into mkt.crm_orders (external_id, brand_id, customer_id, sales_rep_id, status, total_cents, sent_at,
+                                source_created_at, last_seen_at)
+    select 'p5', b.id, '${C4}', '${bia!.id}', 'sent', 30000, '2026-11-20 13:00:00-03', '2026-11-20 13:00:00-03', now()
       from mkt.brands b where b.code = 'cs';`);
   return { ana: ana!.code, bia: bia!.code };
 }
@@ -114,16 +123,22 @@ describe('api.kpi_days', () => {
         // Sem conta de anúncio lida: "Sem dados", nunca 0.
         investment_cents: null,
       });
-      // O lead do SDR fica com quem tem o negócio da conversão.
-      expect(hoje?.by_seller?.map((v) => [v.code, v.kind, v.leads])).toEqual([
-        [ana, 'internal_seller', 1],
-        [bia, 'internal_seller', 1],
-        [expect.any(String), 'field_rep', 1],
+      // O lead do SDR fica com quem tem o negócio da conversão. Por vendedor: quem atendeu e quem vendeu (pedido
+      // enviado); as internas primeiro, quem vendeu mais em cima.
+      expect(hoje?.by_seller?.map((v) => [v.code, v.kind, v.leads, v.orders, v.orders_total_cents])).toEqual([
+        [bia, 'internal_seller', 1, 1, 30000],
+        [ana, 'internal_seller', 1, 0, 0],
+        [expect.any(String), 'field_rep', 1, 0, 0],
       ]);
-      expect(hoje?.by_seller?.[0]?.name).toBe('Ana Souza');
+      expect(hoje?.by_seller?.[1]?.name).toBe('Ana Souza');
       expect(hoje?.by_origin?.reduce((t, o) => t + o.leads, 0)).toBe(4);
       expect(ontem).toMatchObject({ is_today: false, leads: 1, leads_internal_seller: 1, new_customers: 0 });
-      expect(r.days[5]).toMatchObject({ leads: 0, by_seller: [], by_origin: [] });
+      // Dia parado: as internas aparecem com zero; o representante, não.
+      expect(r.days[5]).toMatchObject({ leads: 0, by_origin: [] });
+      expect(r.days[5]?.by_seller?.map((v) => [v.code, v.leads, v.orders])).toEqual([
+        [ana, 0, 0],
+        [bia, 0, 0],
+      ]);
     });
   });
 
@@ -133,7 +148,8 @@ describe('api.kpi_days', () => {
       await s.como(usuario(DONO));
       const plumene = await dias(s, { brand: 'plumene' });
       // Tudo é da Corpo Sensual (o lead do SDR ganha a marca do negócio da conversão).
-      expect(plumene.days[0]).toMatchObject({ leads: 0, new_customers: 0, orders: 0, by_seller: [] });
+      expect(plumene.days[0]).toMatchObject({ leads: 0, new_customers: 0, orders: 0 });
+      expect(plumene.days[0]?.by_seller?.every((v) => v.leads === 0 && v.orders === 0)).toBe(true);
       expect((await dias(s, { brand: 'cs' })).days[0]).toMatchObject({ leads: 4, orders: 1 });
     });
     await caso(db, postgres, async (s) => {
