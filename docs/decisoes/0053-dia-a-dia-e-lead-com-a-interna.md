@@ -1,8 +1,8 @@
 # 0053 — Dia a dia no Resumo e "lead com a vendedora interna"
 
 - **Data:** 2026-12-01
-- **Status:** proposta (o dono pediu "quantos clientes chegaram hoje e quantos foram atendidos pelos vendedores
-  internos"; a definição de "atendido" está com ele)
+- **Status:** aceita em 2026-12-01 (o dono escolheu "Responsável é interna": conta o lead cujo responsável atual no
+  CRM é vendedora interna)
 
 ## Contexto
 
