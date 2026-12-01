@@ -104,7 +104,13 @@ describe('mesesComDado', () => {
     valorDosPedidos: null,
   });
   it('tira a ponta antiga zerada ou sem dados, e mantém o zero no meio da série', () => {
-    const meses = [BASE, zerado('2026-10'), { ...BASE, chave: '2026-09' }, zerado('2026-08'), zerado('2026-07')];
+    const meses = [
+      BASE,
+      zerado('2026-10'),
+      { ...BASE, chave: '2026-09' },
+      zerado('2026-08'),
+      zerado('2026-07'),
+    ];
     expect(mesesComDado(meses).map((m) => m.chave)).toEqual(['2026-11', '2026-10', '2026-09']);
   });
   it('o mês corrente fica mesmo zerado', () => {

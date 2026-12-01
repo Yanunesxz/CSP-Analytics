@@ -17,7 +17,10 @@ import {
   useTipoDePedido,
   type TipoDePedido,
 } from './pedido';
+import { FAIXAS_DE_MERCADO, tomDeMercado, tomDoStatus, type TomDeMercado } from '../../lib/mercado';
 import { reais } from './textos';
+
+const PALAVRA_DO_TOM = { bom: 'bom', atencao: 'atenção', ruim: 'ruim' } as const;
 
 /* ---------- Marca ---------- */
 
@@ -126,6 +129,8 @@ export function deCada100(taxa: number | null): string {
 export interface EtapaDoFunil {
   titulo: string;
   meta: string | null;
+  /** A cor da taxa pela régua de mercado (lib/mercado.ts). */
+  tom?: TomDeMercado;
 }
 
 /** As etapas do funil, só com o que existe; sem base nenhuma, vazio. */
@@ -140,6 +145,7 @@ export function etapasDoFunil(m: MesDoResumo, tipo: TipoDePedido = 'enviado'): E
         m.funil.interessadosPorVisita !== null
           ? `${deCada100(m.funil.interessadosPorVisita)} visitas (aproximado)`
           : null,
+      tom: tomDeMercado('interessadosPorVisita', m.funil.interessadosPorVisita),
     });
   if (m.clientesNovos !== null)
     etapas.push({
@@ -148,6 +154,7 @@ export function etapasDoFunil(m: MesDoResumo, tipo: TipoDePedido = 'enviado'): E
         m.funil.clientesPorInteressado !== null
           ? `${deCada100(m.funil.clientesPorInteressado)} interessados (aproximado)`
           : null,
+      tom: tomDeMercado('clientesPorInteressado', m.funil.clientesPorInteressado),
     });
   if (m.pedidos !== null)
     etapas.push({
@@ -172,14 +179,22 @@ export function FunilDoMes({ m }: { m: MesDoResumo }) {
             <span className="yn-step__dot" />
             <div>
               <p className="yn-step__title">{e.titulo}</p>
-              {e.meta ? <p className="yn-step__meta">{e.meta}</p> : null}
+              {e.meta ? (
+                <p className="yn-step__meta mkt-tom" data-tone={tomDoStatus(e.tom ?? null)}>
+                  {e.meta}
+                  {e.tom ? ` · ${PALAVRA_DO_TOM[e.tom]}` : ''}
+                </p>
+              ) : null}
             </div>
           </li>
         ))}
       </ol>
       <p className="yn-muted m-0 text-xs">
         Aproximado: conta o que aconteceu no mês, não a mesma pessoa passo a passo. Interessado também chega
-        pelo WhatsApp e por indicação, sem passar pelo site.
+        pelo WhatsApp e por indicação, sem passar pelo site. Cor pela régua do mercado: visita que vira
+        interessado,
+        {` ${FAIXAS_DE_MERCADO.interessadosPorVisita.regua}`}; interessado que vira cliente,
+        {` ${FAIXAS_DE_MERCADO.clientesPorInteressado.regua}`}.
       </p>
     </section>
   );
@@ -284,7 +299,9 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
         ))}
       </div>
       {lista.length === 0 ? (
-        <p className="yn-muted m-0 text-sm">Nenhum {PALAVRAS_DO_PEDIDO[tipo].um} deste tipo de vendedor no mês.</p>
+        <p className="yn-muted m-0 text-sm">
+          Nenhum {PALAVRAS_DO_PEDIDO[tipo].um} deste tipo de vendedor no mês.
+        </p>
       ) : (
         <ol className="yn-ranking mkt-vendedores">
           {lista.map((v) => (
@@ -293,7 +310,8 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
                 <span className="yn-ranking__name">{nomeDoVendedor(v)}</span>
                 <span className="yn-muted text-xs">
                   {TIPO_DO_VENDEDOR[v.tipo]}
-                  {(v.apelido ?? v.nomeNoCrm) && v.codigo ? ` · ${v.codigo}` : ''} · {plural(v.pedidos, 'pedido', 'pedidos')}
+                  {(v.apelido ?? v.nomeNoCrm) && v.codigo ? ` · ${v.codigo}` : ''} ·{' '}
+                  {plural(v.pedidos, 'pedido', 'pedidos')}
                   {v.pedidosDeClientesNovos > 0
                     ? `, ${plural(v.pedidosDeClientesNovos, 'de cliente novo', 'de clientes novos')}`
                     : ''}
@@ -321,9 +339,9 @@ export function QuemMaisVendeu({ m }: { m: MesDoResumo }) {
         </p>
       ) : null}
       <p className="yn-muted m-0 text-xs">
-        {PALAVRAS_DO_PEDIDO[tipo].aviso} Vendedora interna é quem tem esse papel no CRM (aparece
-        mesmo sem venda no mês); o resto é representante. O nome vem do CRM, ou o que você deu em Configurações; sem nenhum,
-        aparece o código.
+        {PALAVRAS_DO_PEDIDO[tipo].aviso} Vendedora interna é quem tem esse papel no CRM (aparece mesmo sem
+        venda no mês); o resto é representante. O nome vem do CRM, ou o que você deu em Configurações; sem
+        nenhum, aparece o código.
       </p>
     </section>
   );
@@ -370,8 +388,8 @@ export function ProdutosMaisVendidos({ m }: { m: MesDoResumo }) {
       )}
       <p className="yn-muted m-0 text-xs">
         Valor dos itens nos {PALAVRAS_DO_PEDIDO[tipo].varios} do mês
-        {tipo === 'faturado' ? ' (em ajuste no app)' : ', não faturado'}. Item digitado à mão, fora do cadastro
-        de produtos, não entra.
+        {tipo === 'faturado' ? ' (em ajuste no app)' : ', não faturado'}. Item digitado à mão, fora do
+        cadastro de produtos, não entra.
       </p>
     </section>
   );

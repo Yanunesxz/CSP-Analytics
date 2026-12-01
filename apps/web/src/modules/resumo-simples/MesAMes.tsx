@@ -22,6 +22,7 @@ import {
 } from './MaisDoMes';
 import { PALAVRAS_DO_PEDIDO, useTipoDaVenda, useTipoDePedido, type TipoDePedido } from './pedido';
 import { CompararCanais } from './Canais';
+import { classeDoValor, ReguaDeMercado, tomDoNumeroDoMes, ValorDeMercado } from './mercado';
 import { marcaDoResumo, porReal, reais } from './textos';
 
 const SEM_DADOS = 'Sem dados';
@@ -157,6 +158,7 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
         <div className="mkt-grid-kpis">
           {NUMEROS_DO_MES.map((n) => {
             const valor = m[n.chave];
+            const regua = tomDoNumeroDoMes(m, n.chave);
             return (
               <div key={n.chave} className="yn-card yn-kpi">
                 <p className="yn-eyebrow">
@@ -165,8 +167,11 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
                 {valor === null ? (
                   <p className="yn-kpi__value yn-kpi__value--empty">{SEM_DADOS}</p>
                 ) : (
-                  <p className="yn-kpi__value">{n.dinheiro ? reais(valor) : numero(valor)}</p>
+                  <p className={classeDoValor(regua)} data-tone={regua?.status}>
+                    {n.dinheiro ? reais(valor) : numero(valor)}
+                  </p>
                 )}
+                {regua && valor !== null ? <ReguaDeMercado regua={regua} /> : null}
                 {n.contagem && valor !== null && m[n.contagem] !== null ? (
                   <span className="yn-kpi__delta">{plural(m[n.contagem]!, 'pedido', 'pedidos')}</span>
                 ) : null}
@@ -289,7 +294,12 @@ const COLUNAS_DA_ORIGEM: Coluna<OrigemNoMes>[] = [
     render: (o) => reais(o.custoPorClienteNovo),
   },
   { chave: 'vendas', titulo: 'Vendas (estimado)', numerica: true, render: (o) => reais(o.valorDosPedidos) },
-  { chave: 'retorno', titulo: 'Retorno por R$ 1', numerica: true, render: (o) => porReal(o.retorno) },
+  {
+    chave: 'retorno',
+    titulo: 'Retorno por R$ 1',
+    numerica: true,
+    render: (o) => <ValorDeMercado indicador="retorno" valor={o.retorno} texto={porReal(o.retorno)} />,
+  },
 ];
 
 function DeOndeVieram({ m }: { m: MesDoResumo }) {
@@ -343,7 +353,9 @@ function OsAnuncios({ m }: { m: MesDoResumo }) {
         </div>
         <div>
           <dt>Retorno para cada R$ 1 gasto</dt>
-          <dd>{porReal(a.retorno)}</dd>
+          <dd>
+            <ValorDeMercado indicador="retorno" valor={a.retorno} texto={porReal(a.retorno)} />
+          </dd>
         </div>
       </dl>
       {semRastro ? (
