@@ -52,7 +52,11 @@ function vendedor(
     pedidos: valor > 0 ? 1 : 0,
     valorDosPedidos: valor,
     pedidosDeClientesNovos: 0,
-    faturado: { pedidos: valorFaturado > 0 ? 1 : 0, valorDosPedidos: valorFaturado, pedidosDeClientesNovos: 0 },
+    faturado: {
+      pedidos: valorFaturado > 0 ? 1 : 0,
+      valorDosPedidos: valorFaturado,
+      pedidosDeClientesNovos: 0,
+    },
   };
 }
 
@@ -78,8 +82,8 @@ describe('funil do mês', () => {
   it('as etapas só com o que existe', () => {
     expect(etapasDoFunil(MES)).toEqual([
       { titulo: '30 visitas no site', meta: null },
-      { titulo: '3 interessados', meta: '10 de cada 100 visitas (aproximado)' },
-      { titulo: '2 clientes novos', meta: '67 de cada 100 interessados (aproximado)' },
+      { titulo: '3 interessados', meta: '10 de cada 100 visitas (aproximado)', tom: 'bom' },
+      { titulo: '2 clientes novos', meta: '67 de cada 100 interessados (aproximado)', tom: 'bom' },
       { titulo: '3 pedidos enviados', meta: expect.stringMatching(/^R\$\s800$/) },
     ]);
     expect(
@@ -105,10 +109,17 @@ describe('quem mais vendeu', () => {
   });
 
   it('filtra por tipo e deixa os pedidos sem vendedor fora do ranking', () => {
-    expect(vendedoresDoFiltro(lista, 'todos').map(nomeDoVendedor)).toEqual(['REP-0002', 'Ana', 'Carlos Lima']);
+    expect(vendedoresDoFiltro(lista, 'todos').map(nomeDoVendedor)).toEqual([
+      'REP-0002',
+      'Ana',
+      'Carlos Lima',
+    ]);
     // A interna que não vendeu aparece em Internas, com zero, mas não em Todos.
     expect(vendedoresDoFiltro(lista, 'internas').map(nomeDoVendedor)).toEqual(['Ana', 'Bia']);
-    expect(vendedoresDoFiltro(lista, 'representantes').map(nomeDoVendedor)).toEqual(['REP-0002', 'Carlos Lima']);
+    expect(vendedoresDoFiltro(lista, 'representantes').map(nomeDoVendedor)).toEqual([
+      'REP-0002',
+      'Carlos Lima',
+    ]);
   });
 
   it('"Ver todos" abre todo vendedor do filtro, inclusive com zero', () => {
@@ -118,7 +129,9 @@ describe('quem mais vendeu', () => {
       'Carlos Lima',
       'Bia',
     ]);
-    const muitos = Array.from({ length: 8 }, (_, i) => vendedor(`REP-000${i}`, 'field_rep', i < 6 ? 1000 - i : 0));
+    const muitos = Array.from({ length: 8 }, (_, i) =>
+      vendedor(`REP-000${i}`, 'field_rep', i < 6 ? 1000 - i : 0),
+    );
     expect(vendedoresDoFiltro(muitos, 'representantes', true)).toHaveLength(8);
     expect(vendedoresDoFiltro(muitos, 'representantes')).toHaveLength(5);
   });
