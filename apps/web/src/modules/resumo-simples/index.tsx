@@ -7,12 +7,12 @@
  * Os números são os mesmos da Visão geral e da Chegada de clientes (tarefa T1), com outro nome.
  * A tela só lê: a única ação é copiar o link, com a marca e o período, para enviar.
  *
- * No modo Supabase, a tela é mês a mês (api.kpi_months): o mês corrente em frases e números e uma linha por mês,
+ * No modo Supabase, a tela abre com o dia a dia dos últimos 14 dias (api.kpi_days) e segue mês a mês (api.kpi_months): o mês corrente em frases e números e uma linha por mês,
  * para abrir no celular. O modo demonstração continua com o resumo do período, sobre o store.
  */
 
-import { Copy } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Copy, RefreshCw } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { PageHeader } from '../../components/layout/pagina';
 import { BarraDeFiltros, Tela, useToast } from '../../components/ui';
 import { resumoSimples } from '../../data/queries/resumo-simples';
@@ -28,6 +28,7 @@ import { NoCelular } from './NoCelular';
 import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
 import { MesAMesDoBanco } from './MesAMes';
+import { DiaADiaDoBanco } from './DiaADia';
 import { SeletorDeMarca } from './MaisDoMes';
 import { filtroDoPedido, SeletorDePedido, useTipoDePedido } from './pedido';
 import { linkDoResumo } from './textos';
@@ -77,15 +78,41 @@ const VAZIO_DO_RESUMO = {
     'O resumo aparece quando os conectores trazem os primeiros dados. Veja o que falta ligar em Conectores.',
 };
 
+/**
+ * "Atualizar" (pedido do dono, no lugar de "Copiar link" no banco): lê de novo o dia a dia e os meses do banco. Não
+ * dispara a leitura do CRM: o que entra no banco depende do worker (o aviso do Dia a dia diz quando foi a última).
+ */
+function BotaoAtualizar({ aoAtualizar, lendo }: { aoAtualizar: () => void; lendo: boolean }) {
+  return (
+    <button
+      className="yn-btn yn-btn--secondary"
+      type="button"
+      onClick={aoAtualizar}
+      disabled={lendo}
+      aria-busy={lendo || undefined}
+    >
+      {lendo ? null : <RefreshCw strokeWidth={1.75} aria-hidden="true" />}
+      {lendo ? 'Atualizando' : 'Atualizar'}
+    </button>
+  );
+}
+
 function ResumoDoBanco() {
   const { resultado, recarregar } = useMesAMes();
-  const acao = useCopiarLink(resultado.filtros);
+  // Trocar a chave monta o Dia a dia de novo, e ele lê de novo do banco.
+  const [vez, setVez] = useState(0);
+  const atualizar = useCallback(() => {
+    setVez((v) => v + 1);
+    recarregar();
+  }, [recarregar]);
+  const acao = <BotaoAtualizar aoAtualizar={atualizar} lendo={resultado.estado === 'carregando'} />;
   return (
     <>
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
       {/* Sem barra de filtros: o período aqui é o mês, e só a marca recorta (aqui no topo, a mesma do menu). */}
       <SeletorDeMarca />
       <SeletorDePedido />
+      <DiaADiaDoBanco key={vez} />
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>
