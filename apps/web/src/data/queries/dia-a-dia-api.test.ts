@@ -66,10 +66,23 @@ describe('diaADiaDaApi', () => {
     expect(r.leituraAntiga).toBe(false);
   });
 
-  it('avisa quando o CRM foi lido há mais de uma hora', () => {
-    const agora = new Date('2026-12-01T14:00:00Z');
-    expect(diaADiaDaApi(resposta('2026-12-01T06:00:00Z'), {}, agora).leituraAntiga).toBe(true);
-    expect(diaADiaDaApi(resposta('2026-12-01T13:10:00Z'), {}, agora).leituraAntiga).toBe(false);
+  it('avisa só quando uma leitura agendada (03:00, 07:00, 12:00, 17:30) não rodou', () => {
+    // 14:00 em São Paulo: a última leitura esperada foi a das 12:00 (15:00 UTC).
+    const agora = new Date('2026-12-01T17:00:00Z');
+    expect(diaADiaDaApi(resposta('2026-12-01T15:02:00Z'), {}, agora)).toMatchObject({
+      leituraAntiga: false,
+      proximaLeitura: '17:30',
+    });
+    expect(diaADiaDaApi(resposta('2026-12-01T10:05:00Z'), {}, agora).leituraAntiga).toBe(true);
+    // 12:10: a das 12:00 ainda pode estar rodando; vale a das 07:00.
+    expect(diaADiaDaApi(resposta('2026-12-01T10:05:00Z'), {}, new Date('2026-12-01T15:10:00Z')).leituraAntiga).toBe(
+      false,
+    );
+    // 01:00: vale a das 17:30 de ontem, e a próxima é a das 03:00.
+    expect(diaADiaDaApi(resposta('2026-11-30T20:35:00Z'), {}, new Date('2026-12-01T04:00:00Z'))).toMatchObject({
+      leituraAntiga: false,
+      proximaLeitura: '03:00',
+    });
     expect(diaADiaDaApi(resposta(null), {}, agora).leituraAntiga).toBe(false);
   });
 

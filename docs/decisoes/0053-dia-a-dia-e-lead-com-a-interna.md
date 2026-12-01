@@ -9,7 +9,7 @@
 O Resumo é mês a mês. O dono quer o dia: quantos leads chegaram hoje e quantos as vendedoras internas atenderam.
 O CSP 360 entrega, por negócio, a data de criação e o responsável ATUAL (`negocios_responsavel`, casado pelo nome com
 `usuarios`). Não entrega a hora do primeiro atendimento, a etapa do negócio nem o histórico de responsável. O lead do
-SDR não tem responsável. A leitura do CRM roda uma vez por dia (03h); a de 5 em 5 minutos ainda não tem serviço.
+SDR não tem responsável. A leitura do CRM roda uma vez por dia (03h); a de 5 em 5 minutos ainda não tem serviço. Em 01/12/2026 o dono escolheu ler a janela de 3 dias às 07:00, 12:00 e 17:30 (São Paulo) no lugar dos 5 minutos; a tela diz quando o CRM foi lido e qual é a próxima leitura, e só avisa quando uma leitura agendada não rodou.
 
 ## Decisão
 
