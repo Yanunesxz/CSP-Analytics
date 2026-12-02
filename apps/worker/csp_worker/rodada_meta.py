@@ -1,8 +1,9 @@
-"""Os trabalhos da Meta Ads (integracoes.md, seções 2.1 e 4): `ads_hourly` (hoje e ontem) e `ads_backfill`
+"""Os trabalhos da Meta Ads (integracoes.md, seções 2.1 e 4; decisão 0049): `ads_hourly` (hoje e ontem) e `ads_backfill`
 (os últimos 28 dias, ou desde uma data na primeira carga), uma rodada para todas as contas cadastradas.
 
 Por conta: grava a conta, as campanhas (inclusive apagadas e arquivadas, para a troca do dia não apagar o gasto delas)
-e troca cada dia da janela. Uma conta que falha não para as outras: a rodada termina `partial` com o código da
+e troca cada dia da janela, no gasto por campanha e no gasto por plataforma de veiculação.
+Uma conta que falha não para as outras: a rodada termina `partial` com o código da
 primeira falha. Sem nenhuma conta gravada, termina `failed`. Conta em outra moeda que não o real é recusada pelo banco
 (CURRENCY) e o gasto dela não é lido.
 """
@@ -14,7 +15,16 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from .banco import ContaDeAnuncio
-from .meta import Chamada, ErroDaMeta, Janela, campanhas_que_faltam, ler_campanhas, ler_conta, ler_gasto
+from .meta import (
+    Chamada,
+    ErroDaMeta,
+    Janela,
+    campanhas_que_faltam,
+    ler_campanhas,
+    ler_conta,
+    ler_gasto,
+    ler_posicionamento,
+)
 
 LIMITE_DO_LOTE = 1000  # o mesmo de private.ingest_batch
 log = logging.getLogger("csp_worker.meta")
@@ -25,6 +35,7 @@ class BancoDaRodada(Protocol):
     def abrir_rodada(self, conector: str, trabalho: str, gatilho: str) -> str: ...
     def gravar(self, rodada: str, funcao: str, linhas: list[dict]) -> list[str]: ...
     def trocar_dia_de_anuncio(self, rodada: str, conta: str, dia: str, linhas: list[dict]) -> list[str]: ...
+    def trocar_dia_de_posicionamento(self, rodada: str, conta: str, dia: str, linhas: list[dict]) -> list[str]: ...
     def fechar_rodada(
         self, rodada: str, status: str, codigo: str | None = None, mensagem: str | None = None
     ) -> None: ...
@@ -95,6 +106,16 @@ def rodar(banco: BancoDaRodada, chamar: Chamada, janela: Janela, trabalho: str =
                     continue
                 contar(banco.trocar_dia_de_anuncio(rodada, conta.external_id, dia, linhas), len(linhas))
             gravou_alguma = True
+            # O gasto por plataforma de veiculação (decisão 0049) vem depois e à parte: se falhar, o gasto por campanha
+            # já está gravado e a rodada termina partial com o código.
+            try:
+                por_plataforma = ler_posicionamento(chamar, conta.external_id, conta.marca, janela)
+            except ErroDaMeta as erro:
+                log.warning("Meta %s, plataformas (%s): %s", conta.marca, erro.codigo, erro)
+                falhou(conta, erro.codigo, f"plataformas: {erro}")
+                continue
+            for dia, linhas in por_plataforma.items():
+                contar(banco.trocar_dia_de_posicionamento(rodada, conta.external_id, dia, linhas), len(linhas))
     except BaseException as erro:  # falha do banco, inesperada ou parada de fora: fecha a rodada antes de sair
         banco.fechar_rodada(rodada, "failed", "WORKER", type(erro).__name__)
         raise

@@ -187,6 +187,7 @@ describe('as funções de tela', () => {
       );
       expect(linhas.map((l) => l.funcao)).toEqual([
         'api.kpi_days(jsonb)',
+        'api.kpi_instagram(jsonb)',
         'api.kpi_months(jsonb)',
         'api.kpi_overview(jsonb)',
         'api.kpi_seo_geo(jsonb)',

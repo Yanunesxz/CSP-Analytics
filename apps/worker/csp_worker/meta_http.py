@@ -62,7 +62,9 @@ def chamada_da_meta(token: str | None, segredo: str | None, sessao=None, dormir=
             if codigo in (10, 200, 294) or resposta.status_code == 403:
                 raise ErroDaMeta(
                     "PERMISSION",
-                    "sem permissão na conta: confira se o usuário do sistema tem a conta de anúncio e ads_read",
+                    "sem permissão: confira se o usuário do sistema tem o ativo (conta de anúncio, página ou "
+                    "Instagram) e se o token tem a permissão (ads_read; no Instagram, instagram_basic e "
+                    "instagram_manage_insights)",
                 )
             if codigo == 100:
                 # 100 é "parâmetro inválido"; só o subcódigo 33 quer dizer que o objeto não existe ou não está visível.

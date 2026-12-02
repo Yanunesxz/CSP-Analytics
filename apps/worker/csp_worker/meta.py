@@ -257,3 +257,51 @@ def campanhas_que_faltam(external_id: str, marca: str, conhecidas: set[str], nom
         for cid, nome in sorted(nomes.items())
         if cid not in conhecidas
     ]
+
+
+# As plataformas de veiculação que a Meta devolve no recorte `publisher_platform` (decisão 0049). Outra que surgir
+# entra como "other", somada, para o total da conta continuar batendo.
+PLATAFORMAS_DE_VEICULACAO = {"instagram", "facebook", "audience_network", "messenger", "threads", "whatsapp"}
+
+
+def ler_posicionamento(chamar: Chamada, external_id: str, marca: str, janela: Janela) -> dict[str, list[dict]]:
+    """O gasto da conta por dia e por plataforma de veiculação (Instagram, Facebook...): `/insights` no nível da conta
+    com `breakdowns=publisher_platform`. Agrupado por dia; todo dia da janela aparece (vazio = sem gasto no dia)."""
+    conta = id_da_conta(external_id)
+    somas: dict[tuple[str, str], list[int]] = {}
+    for linha in _paginas(
+        chamar,
+        f"/{conta}/insights",
+        {
+            "level": "account",
+            "breakdowns": "publisher_platform",
+            "time_increment": 1,
+            "time_range": f'{{"since":"{janela.inicio.isoformat()}","until":"{janela.fim.isoformat()}"}}',
+            "fields": "date_start,spend,impressions,inline_link_clicks",
+            "limit": TAMANHO_DA_PAGINA,
+        },
+    ):
+        bruto = str(linha.get("publisher_platform") or "").strip().lower()
+        if not bruto:
+            continue
+        plataforma = bruto if bruto in PLATAFORMAS_DE_VEICULACAO else "other"
+        soma = somas.setdefault((str(linha.get("date_start")), plataforma), [0, 0, 0])
+        soma[0] += centavos(linha.get("spend"))
+        soma[1] += int(linha.get("impressions") or 0)
+        soma[2] += int(linha.get("inline_link_clicks") or 0)
+    por_dia: dict[str, list[dict]] = {d.isoformat(): [] for d in janela.dias()}
+    agora = _agora()
+    for (dia, plataforma), (gasto, impressoes, cliques) in sorted(somas.items()):
+        if dia not in por_dia:
+            continue
+        por_dia[dia].append(
+            {
+                "kind": "ad_placement_daily",
+                "source": "meta_ads",
+                "brand": marca,
+                "key": {"account_external_id": external_id, "metric_on": dia, "publisher_platform": plataforma},
+                "values": {"spend_cents": gasto, "impressions": impressoes, "clicks": cliques},
+                "fetched_at": agora,
+            }
+        )
+    return por_dia

@@ -57,6 +57,8 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
   [TELA, Object.values(FUNCOES_DE_API).map((f) => f.assinatura)],
   // api: as funções de tela (security invoker, metricas.md, seção 5), só a tela.
   [TELA, Object.values(FUNCOES_DE_TELA).map((f) => f.assinatura)],
+  // mkt: a Visão geral de antes da migração 18, que a api.kpi_overview chama (security invoker), só a tela.
+  [TELA, ['mkt.kpi_overview_base(jsonb)']],
   // authz: as que as políticas chamam.
   [
     TELA,
@@ -79,6 +81,8 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'mkt.classify_lead_origin(text,text,text,text[])',
       'mkt.complete_through(mkt.connector_code)',
       'mkt.ga4_channel_of(text,text)',
+      'mkt.ig_covered(uuid)',
+      'mkt.ig_numbers(uuid,mkt.period_window,boolean)',
       'mkt.list_rank(text,text)',
       'mkt.sales_rep_kind(text)',
       'mkt.sales_rep_kind(text,mkt.rep_crm_role)',
@@ -125,6 +129,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'ingest.finish_run(uuid,mkt.sync_status,text,text,timestamp with time zone)',
       'ingest.record_claude_run(uuid,mkt.brand_code,mkt.run_status,text,text,text,jsonb,timestamp with time zone,jsonb,integer,integer,integer,text,timestamp with time zone)',
       'ingest.replace_day(uuid,text,text,date,jsonb)',
+      'ingest.replace_placement_day(uuid,text,date,jsonb)',
       'ingest.set_credential_status(uuid,mkt.credential_status)',
       'ingest.start_run(mkt.connector_code,mkt.sync_job,mkt.sync_trigger,mkt.brand_code,timestamp with time zone,timestamp with time zone)',
       'ingest.take_requested_run(mkt.connector_code)',
@@ -163,6 +168,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'private.ingest_ad_account(jsonb,text,text,uuid)',
       'private.ingest_ad_activity(jsonb,text,text,uuid)',
       'private.ingest_ad_campaign_daily(jsonb,text,text,uuid)',
+      'private.ingest_ad_placement_daily(jsonb,text,text,uuid)',
       'private.ingest_batch(uuid,jsonb,text[],text)',
       'private.ingest_brand(jsonb,text,text,uuid)',
       'private.ingest_campaign(jsonb,text,text,uuid)',

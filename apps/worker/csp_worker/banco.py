@@ -22,6 +22,13 @@ class ContaDeAnuncio:
     marca: str
 
 
+@dataclass(frozen=True)
+class PerfilDoInstagram:
+    external_id: str
+    marca: str
+    ja_lido: bool = True
+
+
 FUNCOES_DE_GRAVACAO = (
     "upsert_ad_accounts",
     "upsert_campaigns",
@@ -37,6 +44,10 @@ FUNCOES_DE_GRAVACAO = (
     "upsert_crm_products",
     "replace_crm_order_items",
     "upsert_crm_upstream_runs",
+    "upsert_ig_accounts",
+    "upsert_ig_account_daily",
+    "upsert_ig_media",
+    "upsert_ig_media_daily",
 )
 
 
@@ -65,6 +76,16 @@ class Banco:
             )
             return [ContaDeAnuncio(external_id=e, marca=m) for e, m in cur.fetchall()]
 
+    def perfis_instagram(self) -> list[PerfilDoInstagram]:
+        with self.conexao.cursor() as cur:
+            cur.execute(
+                """select g.external_id, b.code::text, g.first_read_at is not null
+                     from mkt.ig_accounts g join mkt.brands b on b.id = g.brand_id
+                    where g.source = 'instagram' and g.is_active
+                    order by b.code, g.external_id"""
+            )
+            return [PerfilDoInstagram(external_id=e, marca=m, ja_lido=lido) for e, m, lido in cur.fetchall()]
+
     def abrir_rodada(self, conector: str = "ga4", trabalho: str = "ga4_daily", gatilho: str = "schedule") -> str:
         with self.conexao.cursor() as cur:
             cur.execute("select ingest.start_run(%s, %s, %s)", (conector, trabalho, gatilho))
@@ -87,6 +108,17 @@ class Banco:
         with self.conexao.transaction(), self.conexao.cursor() as cur:
             cur.execute(
                 "select code from ingest.replace_day(%s, 'ad_campaign_daily', %s, %s, %s::jsonb) where is_refused",
+                (rodada, conta, dia, json.dumps(linhas)),
+            )
+            return [codigo for (codigo,) in cur.fetchall()]
+
+    def trocar_dia_de_posicionamento(
+        self, rodada: str, conta: str, dia: str, linhas: list[dict[str, Any]]
+    ) -> list[str]:
+        """O gasto da conta por plataforma de veiculação no dia (decisão 0049): grava o lido e apaga o que não veio."""
+        with self.conexao.transaction(), self.conexao.cursor() as cur:
+            cur.execute(
+                "select code from ingest.replace_placement_day(%s, %s, %s, %s::jsonb) where is_refused",
                 (rodada, conta, dia, json.dumps(linhas)),
             )
             return [codigo for (codigo,) in cur.fetchall()]

@@ -13,6 +13,7 @@ from csp_worker.meta import (
     ler_campanhas,
     ler_conta,
     ler_gasto,
+    ler_posicionamento,
 )
 from csp_worker.meta_http import chamada_da_meta
 from csp_worker.rodada_meta import rodar
@@ -159,6 +160,10 @@ class BancoFalso:
         self.dias.append((conta, dia, len(linhas)))
         return []
 
+    def trocar_dia_de_posicionamento(self, rodada, conta, dia, linhas):
+        self.plataformas = getattr(self, "plataformas", []) + [(conta, dia, len(linhas))]
+        return []
+
     def fechar_rodada(self, rodada, status, codigo=None, mensagem=None):
         self.fechada = (status, codigo)
 
@@ -288,3 +293,55 @@ def test_gasto_de_campanha_fora_da_lista_cria_a_campanha_encerrada():
     assert r.status == "succeeded"
     estados = {(c["key"]["external_id"], c["values"]["status"]) for c in campanhas}
     assert estados == {("111", "active"), ("222", "ended")}
+
+
+POR_PLATAFORMA = {
+    "data": [
+        {"date_start": "2026-11-24", "publisher_platform": "instagram", "spend": "70.00", "impressions": "900"},
+        {"date_start": "2026-11-24", "publisher_platform": "facebook", "spend": "30.005", "inline_link_clicks": "4"},
+        {"date_start": "2026-11-24", "publisher_platform": "nova_rede", "spend": "1"},
+        {"date_start": "2026-11-24", "publisher_platform": "outra_nova", "spend": "2"},
+    ]
+}
+
+
+def _com_plataformas(chamar_base):
+    def chamar(caminho, parametros):
+        if parametros.get("breakdowns") == "publisher_platform":
+            chamar.feitas.append((caminho, parametros))
+            return POR_PLATAFORMA
+        return chamar_base(caminho, parametros)
+
+    chamar.feitas = []
+    return chamar
+
+
+def test_gasto_por_plataforma_de_veiculacao_agrupa_por_dia_e_soma_as_desconhecidas():
+    chamar = _com_plataformas(chamada_falsa({}))
+    por_dia = ler_posicionamento(chamar, "9", "cs", JANELA)
+    assert list(por_dia) == ["2026-11-24", "2026-11-25"]
+    assert por_dia["2026-11-25"] == []
+    linhas = {(e["key"]["publisher_platform"], e["values"]["spend_cents"]) for e in por_dia["2026-11-24"]}
+    assert linhas == {("instagram", 7000), ("facebook", 3001), ("other", 300)}
+    assert all(e["kind"] == "ad_placement_daily" for e in por_dia["2026-11-24"])
+    caminho, parametros = chamar.feitas[0]
+    assert caminho == "/act_9/insights" and parametros["level"] == "account"
+
+
+def test_rodada_troca_o_dia_por_plataforma_depois_do_gasto_por_campanha():
+    banco = BancoFalso([("9", "cs")])
+    r = rodar(banco, _com_plataformas(chamada_falsa(RESPOSTAS)), JANELA)
+    assert banco.plataformas == [("9", "2026-11-24", 3), ("9", "2026-11-25", 0)]
+    assert r.status == "succeeded" and r.linhas == 8
+
+
+def test_falha_no_gasto_por_plataforma_deixa_a_rodada_partial():
+    def chamar(caminho, parametros):
+        if parametros.get("breakdowns"):
+            raise ErroDaMeta("BAD_REQUEST", "recusado")
+        return chamada_falsa(RESPOSTAS)(caminho, parametros)
+
+    banco = BancoFalso([("9", "cs")])
+    r = rodar(banco, chamar, JANELA)
+    assert len(banco.dias) == 2
+    assert r.status == "partial" and r.codigo == "BAD_REQUEST"

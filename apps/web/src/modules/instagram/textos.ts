@@ -3,7 +3,8 @@
  * Só formatação: nenhuma conta aqui (a conta vive em data/queries/instagram.ts).
  */
 
-import { numero, plural } from '../../lib/format';
+import type { ApiPublisherPlatform } from '@csp-mkt/shared';
+import { numero, percentual, plural } from '../../lib/format';
 
 /** Linha de baixo do KPI "Seguidores": "+312 no período", "-25 no período" ou "Sem variação no período". */
 export function notaSeguidores(saldo: number | null | undefined): string | undefined {
@@ -22,4 +23,21 @@ export function textoPosts(quantidade: number | null | undefined): string | null
 /** Detalhe do engajamento de um post, para a dica da célula. */
 export function detalheEngajamento(curtidas: number, comentarios: number, salvos: number): string {
   return `${plural(curtidas, 'curtida', 'curtidas')}, ${plural(comentarios, 'comentário', 'comentários')} e ${plural(salvos, 'salvo', 'salvos')}`;
+}
+
+/** O nome de cada plataforma de veiculação da Meta (decisão 0049), como o gerenciador de anúncios mostra. */
+export const NOME_DA_PLATAFORMA: Readonly<Record<ApiPublisherPlatform, string>> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  audience_network: 'Audience Network',
+  messenger: 'Messenger',
+  threads: 'Threads',
+  whatsapp: 'WhatsApp',
+  other: 'Outras',
+};
+
+/** Linha de baixo do KPI "Investimento no Instagram": "70,0% do investimento da Meta". */
+export function notaParteInstagram(parte: number | null | undefined): string | undefined {
+  if (parte === null || parte === undefined || !Number.isFinite(parte)) return undefined;
+  return `${percentual(parte)} do investimento da Meta`;
 }
