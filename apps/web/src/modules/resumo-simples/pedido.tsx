@@ -1,7 +1,7 @@
 /**
  * Pedido enviado ou faturado no Resumo (`?pedido=faturado`). O banco filtra (`order_kind` em `api.kpi_months`); aqui só
- * o seletor e as palavras. O CRM não guarda a data do faturamento: o faturado conta no dia do envio. Enquanto o app
- * dos representantes acerta o faturado, a opção diz "em ajuste".
+ * o seletor e as palavras. O CRM não guarda a data do faturamento: o faturado conta no dia do envio. O dono lança os
+ * faturados todo mês; desde 02/12/2026 a opção não diz mais "em ajuste".
  */
 
 import { useSearchParams } from 'react-router-dom';
@@ -32,13 +32,13 @@ export const PALAVRAS_DO_PEDIDO: Record<
     titulo: 'Pedidos faturados',
     um: 'pedido faturado',
     varios: 'pedidos faturados',
-    aviso: 'Valor dos pedidos faturados (em ajuste no app), contados no dia do envio.',
+    aviso: 'Valor dos pedidos faturados, contados no dia do envio.',
   },
 };
 
 const OPCOES: Array<{ tipo: TipoDePedido; rotulo: string }> = [
   { tipo: 'enviado', rotulo: 'Enviado' },
-  { tipo: 'faturado', rotulo: 'Faturado (em ajuste)' },
+  { tipo: 'faturado', rotulo: 'Faturado' },
 ];
 
 export function SeletorDePedido() {
