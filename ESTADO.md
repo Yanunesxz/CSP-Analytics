@@ -1,6 +1,6 @@
 # Estado do projeto — CSP-MKT
 
-> **Atualizado em:** 2026-12-01 · **por:** sessão de IA (Claude Code), branch `claude/project-thread-xsg9ap`
+> **Atualizado em:** 2026-12-02 · **por:** sessão de IA (Claude Code), branch `claude/project-thread-i78qkd`
 > Atualize este arquivo em **todo PR**. Ele é o que a próxima pessoa ou IA lê primeiro.
 > Nada de senha, token ou dado pessoal aqui.
 
@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-02, faturado sem "em ajuste": o dono lançou os faturados e vai lançá-los todo mês, então o Resumo e o "Quem mais vendeu" dizem só "Enviado · Faturado" e os avisos não falam mais em ajuste. O faturado continua vindo do status "faturado" do CRM (`crm_orders.is_invoiced`), contado no dia do envio; entra na leitura seguinte do CRM (07:00, 12:00, 17:30 ou a completa das 03:00). Só texto, sem migração.
 - 2026-12-01, verde, amarelo e vermelho pela régua do mercado: `apps/web/src/lib/mercado.ts` guarda as faixas (retorno dos anúncios, custo do cliente novo sobre o valor do 1º pedido, visita → interessado, interessado → cliente) e o Resumo pinta o custo por cliente novo, as taxas do funil, o retorno dos anúncios e o custo por cliente do "Comparar canais", sempre com a palavra (bom, atenção, ruim) e a régua escrita. Contagem e valor puro ficam sem cor (dependem do tamanho do negócio). Para ajustar, mude só os números do arquivo.
 - 2026-12-01, leitura do CRM às 07:00, 12:00 e 17:30 (São Paulo), pedido do dono, no lugar da de 5 min: no Railway, `csp-mkt-crm` com cron `0 10,15 * * *` e `csp-mkt-crm-tarde` com `30 20 * * *` (UTC; o nome com "crm" já escolhe o trabalho, sem código novo). O Dia a dia mostra "CRM lido em ... Próxima leitura às ..." e só avisa quando uma leitura agendada (ou a completa das 03:00) não rodou, com 30 min de folga.
 - 2026-12-01, quem atendeu e quem vendeu no Dia a dia: a migração `20261201160000_kpi_days_vendas_do_vendedor.sql` faz cada vendedor do `by_seller` da `api.kpi_days` trazer também os pedidos enviados do dia (`orders`, `orders_total_cents`, pelo vendedor do pedido), e as internas ativas aparecem com zero em dia parado. No card, um cartão por interna ("Atendeu N pessoas" e "Vendeu N pedidos · R$" ou "Sem venda"); arrastando para o lado (ou em "Internas · Representantes"), os representantes que atenderam ou venderam no dia. Venda = pedido enviado.
