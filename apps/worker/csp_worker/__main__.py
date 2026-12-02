@@ -7,7 +7,9 @@ um serviço duplicado no Railway não depende do comando de início (30/11/2026:
 - `ga4`: o `ga4_daily` (às 14:00), últimos 14 dias completos.
 - `meta`: o `ads_backfill` da Meta (às 04:00), últimos 28 dias; `--desde AAAA-MM-DD` faz a primeira carga.
 - `meta-hora`: o `ads_hourly` da Meta (de hora em hora), hoje e ontem.
-- `crm`: o `crm_incremental` do CSP 360 (a cada 5 min), a janela de 3 dias.
+- `crm`: o `crm_incremental` do CSP 360 (às 07:00, 12:00 e 17:30 de São Paulo, pedido do dono em 01/12/2026), a janela
+  de 3 dias. O cron do Railway é em UTC e tem um minuto só: `csp-mkt-crm` (0 10,15 * * *) e `csp-mkt-crm-tarde`
+  (30 20 * * *).
 - `crm-completa`: o `crm_full_pass` do CSP 360 (às 03:00), tudo, apagando o que sumiu do CRM.
 - `instagram`: o `ig_daily` do Instagram, os 3 últimos dias completos, os seguidores de hoje e os posts de 30 dias;
   `--dias 30` faz a primeira carga.
