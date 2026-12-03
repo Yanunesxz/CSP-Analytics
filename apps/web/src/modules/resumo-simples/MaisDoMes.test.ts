@@ -33,6 +33,7 @@ const MES: MesDoResumo = {
   site: { visitas: 30, porCanal: [] },
   vendedores: null,
   produtos: null,
+  faturadoDoControl: [],
   funil: { interessadosPorVisita: 0.1, clientesPorInteressado: 0.6667 },
 };
 

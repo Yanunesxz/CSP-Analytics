@@ -99,6 +99,7 @@ responde negado. Detalhe na decisão 0013 e em [`papeis-e-rls.md`](papeis-e-rls.
 | Leads | CRM (`negocios` de todos os funis, gravados só os de funil de leads; `leads_sdr`) | 5 min | `crm_leads` (e o de-para `crm_origin_map`, por migração) | `mkt.v_leads` | Leads, Chegada, Visão geral, SEO e GEO |
 | Clientes | CRM (`clientes` e views do CRM) | 5 min (citados) + passada diária | `crm_customers`, `crm_customer_brands`, `crm_customer_reps` | `mkt.v_customer_orders`, `mkt.v_customer_brand_status` | Base, Chegada |
 | Pedidos | CRM (`pedidos`, `pedido_itens`) | 5 min + passada diária | `crm_orders` | `mkt.v_first_orders` | Visão geral, Base, Chegada, Leads |
+| Faturados do mês | Relatório "Por Faturamento" do Control, lançado pelo dono (decisão 0054) | quando o dono lança | `erp_invoice_months`, `erp_invoiced_orders` | `api.kpi_months` (faturado) | Resumo |
 | Representantes | CRM (`usuarios`, chaves dos apps como resumo) | 1×/dia | `sales_reps`, `sales_rep_app_logins` | — | filtros, Chegada, Base |
 | Rodada apps → CRM | CRM (`sincronizacoes`) | 5 min | `crm_upstream_runs` | `mkt.v_connector_health` | Conectores (cartão CSP 360) |
 | Perfil do Instagram | Instagram API (perfis cadastrados por script) | 1×/hora + releitura de 3 dias | `ig_accounts`, `ig_account_daily` | `api.kpi_instagram` | Instagram, Visão geral |
