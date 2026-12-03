@@ -388,8 +388,8 @@ export function ProdutosMaisVendidos({ m }: { m: MesDoResumo }) {
       )}
       <p className="yn-muted m-0 text-xs">
         Valor dos itens nos {PALAVRAS_DO_PEDIDO[tipo].varios} do mês
-        {tipo === 'faturado' ? '' : ', não faturado'}. Item digitado à mão, fora do cadastro de produtos, não
-        entra.
+        {tipo === 'faturado' ? '' : ', não faturado'}. Item digitado à mão, fora do
+        cadastro de produtos, não entra.
       </p>
     </section>
   );
