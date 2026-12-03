@@ -27,7 +27,8 @@ import { OndeFoiGasto } from './OndeFoiGasto';
 import { NoCelular } from './NoCelular';
 import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
-import { MesAMesDoBanco } from './MesAMes';
+import { MesAMesDoBanco, mesesComDado } from './MesAMes';
+import { EnviadoEFaturado } from './EnviadoEFaturado';
 import { DiaADiaDoBanco } from './DiaADia';
 import { SeletorDeMarca } from './MaisDoMes';
 import { filtroDoPedido, SeletorDePedido, useTipoDePedido } from './pedido';
@@ -36,14 +37,20 @@ import { linkDoResumo } from './textos';
 // O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
 const DO_BANCO = modoDeAcesso() === 'supabase';
 
-function useMesAMes(): ConsultaDaApi<MesAMes> {
+/**
+ * Lê o mês a mês dos dois tipos (enviado e faturado): o do seletor desenha a tela e os dois juntos fazem o
+ * "Enviado e faturado, lado a lado".
+ */
+function useMesAMes(): {
+  principal: ConsultaDaApi<MesAMes>;
+  enviado: ConsultaDaApi<MesAMes>;
+  faturado: ConsultaDaApi<MesAMes>;
+} {
   const tipo = useTipoDePedido();
-  return useConsultaDaApi(
-    'kpi_months',
-    mesAMesDaApi,
-    (r: ApiKpiMonths) => r.updated_at,
-    filtroDoPedido(tipo),
-  );
+  const atualizado = (r: ApiKpiMonths) => r.updated_at;
+  const enviado = useConsultaDaApi('kpi_months', mesAMesDaApi, atualizado, filtroDoPedido('enviado'));
+  const faturado = useConsultaDaApi('kpi_months', mesAMesDaApi, atualizado, filtroDoPedido('faturado'));
+  return { principal: tipo === 'faturado' ? faturado : enviado, enviado, faturado };
 }
 
 export default function ResumoSimples() {
@@ -98,13 +105,17 @@ function BotaoAtualizar({ aoAtualizar, lendo }: { aoAtualizar: () => void; lendo
 }
 
 function ResumoDoBanco() {
-  const { resultado, recarregar } = useMesAMes();
+  const { principal, enviado, faturado } = useMesAMes();
+  const { resultado, recarregar } = principal;
   // Trocar a chave monta o Dia a dia de novo, e ele lê de novo do banco.
   const [vez, setVez] = useState(0);
+  const recarregarEnviado = enviado.recarregar;
+  const recarregarFaturado = faturado.recarregar;
   const atualizar = useCallback(() => {
     setVez((v) => v + 1);
-    recarregar();
-  }, [recarregar]);
+    recarregarEnviado();
+    recarregarFaturado();
+  }, [recarregarEnviado, recarregarFaturado]);
   const acao = <BotaoAtualizar aoAtualizar={atualizar} lendo={resultado.estado === 'carregando'} />;
   return (
     <>
@@ -116,7 +127,19 @@ function ResumoDoBanco() {
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>
-            <MesAMesDoBanco r={r} filtros={resultado.filtros} />
+            <MesAMesDoBanco
+              r={r}
+              filtros={resultado.filtros}
+              ladoALado={(meses) => (
+                <EnviadoEFaturado
+                  enviado={mesesComDado(enviado.resultado.dados?.meses ?? meses)}
+                  faturado={faturado.resultado.dados?.meses ?? null}
+                  carregandoFaturado={
+                    faturado.resultado.estado === 'carregando' || enviado.resultado.estado === 'carregando'
+                  }
+                />
+              )}
+            />
             <Palavras />
             <NoCelular />
           </>
