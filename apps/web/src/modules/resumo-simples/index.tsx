@@ -17,10 +17,15 @@ import { PageHeader } from '../../components/layout/pagina';
 import { BarraDeFiltros, Tela, useToast } from '../../components/ui';
 import { resumoSimples } from '../../data/queries/resumo-simples';
 import { useConsultaDaApi, type ConsultaDaApi } from '../../data/api';
-import { mesAMesDaApi, type MesAMes } from '../../data/queries/mes-a-mes-api';
+import {
+  diferencasDaApi,
+  mesAMesDaApi,
+  type DiferencasDosMeses,
+  type MesAMes,
+} from '../../data/queries/mes-a-mes-api';
 import { useConsulta } from '../../data/store';
 import { modoDeAcesso } from '../../lib/auth';
-import type { ApiKpiMonths } from '@csp-mkt/shared';
+import type { ApiKpiMonths, ApiKpiMonthsCompare } from '@csp-mkt/shared';
 import { EmPoucasPalavras } from './EmPoucasPalavras';
 import { Numeros } from './Numeros';
 import { OndeFoiGasto } from './OndeFoiGasto';
@@ -51,6 +56,11 @@ function useMesAMes(): {
   const enviado = useConsultaDaApi('kpi_months', mesAMesDaApi, atualizado, filtroDoPedido('enviado'));
   const faturado = useConsultaDaApi('kpi_months', mesAMesDaApi, atualizado, filtroDoPedido('faturado'));
   return { principal: tipo === 'faturado' ? faturado : enviado, enviado, faturado };
+}
+
+/** A diferença faturado − enviado de cada mês, feita no banco. */
+function useDiferencas(): ConsultaDaApi<DiferencasDosMeses> {
+  return useConsultaDaApi('kpi_months_compare', diferencasDaApi, (r: ApiKpiMonthsCompare) => r.updated_at);
 }
 
 export default function ResumoSimples() {
@@ -109,13 +119,16 @@ function ResumoDoBanco() {
   const { resultado, recarregar } = principal;
   // Trocar a chave monta o Dia a dia de novo, e ele lê de novo do banco.
   const [vez, setVez] = useState(0);
+  const diferencas = useDiferencas();
   const recarregarEnviado = enviado.recarregar;
   const recarregarFaturado = faturado.recarregar;
+  const recarregarDiferencas = diferencas.recarregar;
   const atualizar = useCallback(() => {
     setVez((v) => v + 1);
     recarregarEnviado();
     recarregarFaturado();
-  }, [recarregarEnviado, recarregarFaturado]);
+    recarregarDiferencas();
+  }, [recarregarEnviado, recarregarFaturado, recarregarDiferencas]);
   const acao = <BotaoAtualizar aoAtualizar={atualizar} lendo={resultado.estado === 'carregando'} />;
   return (
     <>
@@ -134,6 +147,7 @@ function ResumoDoBanco() {
                 <EnviadoEFaturado
                   enviado={mesesComDado(enviado.resultado.dados?.meses ?? meses)}
                   faturado={faturado.resultado.dados?.meses ?? null}
+                  diferencas={diferencas.resultado.dados?.porMes ?? null}
                   carregandoFaturado={
                     faturado.resultado.estado === 'carregando' || enviado.resultado.estado === 'carregando'
                   }

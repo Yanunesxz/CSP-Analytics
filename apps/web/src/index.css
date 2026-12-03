@@ -393,6 +393,13 @@
   }
 }
 
+.mkt-diferenca {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
 /* Resumo simples: um cartão por mês que abre o detalhe (de onde vieram, site, marcas) */
 .mkt-meses {
   display: grid;

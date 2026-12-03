@@ -34,6 +34,8 @@ export interface MesLadoALado {
   faturado: LadoDoMes | null;
   /** As marcas cujo faturado do mês veio da lista do Control. */
   faturadoDoControl: Brand[];
+  /** Faturado − enviado, feita no banco; ausente enquanto carrega. */
+  diferenca?: Diferenca;
 }
 
 function lado(m: MesDoResumo): LadoDoMes {
@@ -63,6 +65,26 @@ export function mesesLadoALado(enviado: MesDoResumo[], faturado: MesDoResumo[]):
       faturadoDoControl: f?.faturadoDoControl ?? [],
     };
   });
+}
+
+export type Diferenca = { pedidos: number | null; valor: number | null };
+
+/** A diferença que o banco fez (faturado − enviado), em palavras. Nulo = "Sem dados". */
+export function fraseDaDiferenca(d: Diferenca | undefined): string | null {
+  if (!d || d.valor === null) return null;
+  const pedidos =
+    d.pedidos === null || d.pedidos === 0
+      ? ''
+      : ` (${d.pedidos > 0 ? '+' : '−'}${plural(Math.abs(d.pedidos), 'pedido', 'pedidos')})`;
+  if (d.valor === 0) return `Faturado igual ao enviado${pedidos}.`;
+  return `Faturou ${reais(Math.abs(d.valor))} ${d.valor > 0 ? 'a mais' : 'a menos'} que o enviado${pedidos}.`;
+}
+
+/** A diferença na tabela: "+R$ 90.843" ou "−R$ 12.000". */
+export function diferencaCurta(d: Diferenca | undefined): string {
+  if (!d || d.valor === null) return VAZIO;
+  if (d.valor === 0) return reais(0);
+  return `${d.valor > 0 ? '+' : '−'}${reais(Math.abs(d.valor))}`;
 }
 
 /** De onde vem o faturado do mês, numa linha. */
@@ -141,6 +163,12 @@ const COLUNAS: Coluna<MesLadoALado>[] = [
     render: (m) => (m.faturado ? pedidosEValor(m.faturado.pedidos, m.faturado.valor) : VAZIO),
   },
   {
+    chave: 'diferenca',
+    titulo: 'Diferença',
+    numerica: true,
+    render: (m) => diferencaCurta(m.diferenca),
+  },
+  {
     chave: 'fonte',
     titulo: 'Faturado por',
     render: (m) => (m.faturadoDoControl.length > 0 ? 'Lista do Control' : 'App'),
@@ -168,15 +196,21 @@ function useMesEscolhido(meses: MesLadoALado[]): [MesLadoALado | undefined, (cha
 export function EnviadoEFaturado({
   enviado,
   faturado,
+  diferencas,
   carregandoFaturado,
 }: {
+  /** A diferença de cada mês, pela chave `AAAA-MM`; `null` enquanto carrega ou se falhou. */
+  diferencas: Record<string, Diferenca> | null;
   /** Os meses do enviado, já sem a ponta antiga vazia. */
   enviado: MesDoResumo[];
   /** Os meses do faturado; `null` enquanto carrega ou se a leitura falhou. */
   faturado: MesDoResumo[] | null;
   carregandoFaturado: boolean;
 }) {
-  const meses = mesesLadoALado(enviado, faturado ?? []);
+  const meses = mesesLadoALado(enviado, faturado ?? []).map((x) => ({
+    ...x,
+    diferenca: diferencas?.[x.chave],
+  }));
   const [m, escolher] = useMesEscolhido(meses);
   if (!m) return null;
   return (
@@ -221,6 +255,11 @@ export function EnviadoEFaturado({
           />
         </div>
       )}
+      {!carregandoFaturado && fraseDaDiferenca(m.diferenca) ? (
+        <p className="mkt-diferenca m-0">
+          <strong className="font-semibold">Diferença:</strong> {fraseDaDiferenca(m.diferenca)}
+        </p>
+      ) : null}
       {!carregandoFaturado && meses.length > 1 ? (
         <details className="yn-as-table">
           <summary>Ver todos os meses</summary>

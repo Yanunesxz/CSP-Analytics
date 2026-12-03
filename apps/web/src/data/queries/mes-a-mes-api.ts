@@ -7,6 +7,7 @@ import type {
   ApiGa4Channel,
   ApiKpiMonthNumbers,
   ApiKpiMonths,
+  ApiKpiMonthsCompare,
   ApiSellerKind,
   Brand,
   LeadSource,
@@ -216,5 +217,18 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
         clientesPorInteressado: m.funnel?.new_customer_rate ?? null,
       },
     })),
+  };
+}
+
+/** A diferença faturado − enviado de cada mês, feita no banco (`api.kpi_months_compare`), pela chave `AAAA-MM`. */
+export interface DiferencasDosMeses {
+  porMes: Record<string, { pedidos: number | null; valor: number | null }>;
+}
+
+export function diferencasDaApi(r: ApiKpiMonthsCompare): DiferencasDosMeses {
+  return {
+    porMes: Object.fromEntries(
+      r.months.map((m) => [m.month, { pedidos: m.difference_orders, valor: m.difference_cents }]),
+    ),
   };
 }
