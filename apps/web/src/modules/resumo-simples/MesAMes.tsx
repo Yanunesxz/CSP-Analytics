@@ -6,6 +6,7 @@
 
 import { cor, rotulo, rotuloMarca, type LeadSource } from '@csp-mkt/shared';
 import { ChevronDown } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { MesAMes, MesDoResumo, NumerosDoMes, OrigemNoMes } from '../../data/queries/mes-a-mes-api';
 import { ROTULO_CANAL_GA4 } from '../../data/queries/seo-geo';
@@ -573,12 +574,22 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
   );
 }
 
-export function MesAMesDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros }) {
+export function MesAMesDoBanco({
+  r,
+  filtros,
+  ladoALado,
+}: {
+  r: MesAMes;
+  filtros: Filtros;
+  /** "Enviado e faturado, lado a lado", logo depois dos números do mês. */
+  ladoALado?: (meses: MesDoResumo[]) => ReactNode;
+}) {
   const meses = mesesComDado(r.meses);
   const [corrente] = meses;
   return (
     <>
       {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
+      {ladoALado ? ladoALado(meses) : null}
       <GraficoDosMeses meses={meses} />
       {corrente ? <FunilDoMes m={corrente} /> : null}
       {corrente ? <CompararCanais m={corrente} /> : null}

@@ -350,6 +350,49 @@
   min-width: 0;
 }
 
+/* Resumo simples: enviado e faturado meio a meio, uma metade de cada lado, também no celular */
+.mkt-meio-a-meio {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.mkt-metade {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mkt-metade + .mkt-metade {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+
+@container (max-width: 640px) {
+  .mkt-meio-a-meio {
+    gap: var(--space-3);
+  }
+
+  .mkt-metade + .mkt-metade {
+    padding-left: var(--space-3);
+  }
+
+  .mkt-metade .yn-kpi__value {
+    font-size: var(--text-xl);
+    overflow-wrap: anywhere;
+  }
+
+  .mkt-metade .yn-dl--rows > div {
+    display: grid;
+    gap: 2px;
+  }
+
+  .mkt-metade .yn-dl--rows dd {
+    text-align: left;
+  }
+}
+
 /* Resumo simples: um cartão por mês que abre o detalhe (de onde vieram, site, marcas) */
 .mkt-meses {
   display: grid;
