@@ -18,8 +18,8 @@ python3 -m csp_worker ga4     # uma rodada do ga4_daily (precisa das variáveis 
 | `WORKER_DATABASE_URL` | conexão do papel `mkt_worker` (Session pooler, porta 5432) | Railway |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | a chave JSON inteira da conta de serviço (Leitor no GA4) | Railway |
 
-No Railway: serviço com raiz `apps/worker`, comando `python -m csp_worker ga4` e Cron Schedule `0 17 * * *`
-(14:00 de São Paulo, em UTC).
+No Railway: serviço com raiz `apps/worker`, comando `python -m csp_worker ga4` e Cron Schedule `30 10,15,20 * * *`
+(07:30, 12:30 e 17:30 de São Paulo, em UTC).
 
 ## O que precisa existir antes da primeira rodada
 

@@ -50,11 +50,11 @@ seção 14) e o **n8n** (só avisos, seção 16). Nenhum webhook entra na v1 (de
 | `crm_incremental` | `csp360` | a cada 5 min | leads, pedidos, clientes citados, rodadas apps → CRM |
 | `crm_full_pass` | `csp360` | 03:00 | as tabelas com passada diária (quadro 3.2), inteiras; apaga o que sumiu do CRM |
 | `ads_hourly` | `meta`, `tiktok`, `google_ads` | de hora em hora, aos 10 min | contas, campanhas, gasto de hoje e de ontem |
-| `ads_backfill` | idem | 04:00 | releitura de 28 dias (Meta, TikTok) ou 30 (Google), trocando o dia inteiro; na Meta, também o teto da conta e o gasto contado nele |
+| `ads_backfill` | idem | 07:30, 12:30 e 17:30 | releitura de 28 dias (Meta, TikTok) ou 30 (Google), trocando o dia inteiro; na Meta, também o teto da conta e o gasto contado nele |
 | `ads_activity` | `meta`, `google_ads` | 04:30 | alterações feitas nas contas |
 | `ig_hourly` | `instagram` | de hora em hora, aos 20 min | seguidores, números de hoje e de ontem, posts das últimas 72 h |
 | `ig_daily` | `instagram` | 05:00 | 3 dias da conta, posts dos últimos 30 dias |
-| `ga4_daily` | `ga4` | 14:00 | últimos 14 dias (o dia anterior fica pronto em cerca de 12 h) |
+| `ga4_daily` | `ga4` | 07:30, 12:30 e 17:30 | últimos 14 dias (o dia anterior fica pronto em cerca de 12 h) |
 | `gsc_daily` | `search_console` | 06:30 | últimos 10 dias |
 | `csv_import` | a plataforma do arquivo | quando chega um arquivo | importa o CSV (seção 12) |
 | (sem `sync_runs`) checagem | — | 07:00 | `robots.txt`, `llms.txt`, JSON-LD (seção 11) |
@@ -456,7 +456,7 @@ do negócio; a UTM e o `referrer` por lead; a primeira compra por marca; a régu
 | Propriedades | `web_properties` (`kind = 'ga4_property'`), cadastradas por script (`scripts/configurar-sites.mjs --executar`, por `setup.register_web_property`) |
 | Leitura | `runReport` com `date, sessionSource, sessionMedium, sessionDefaultChannelGroup` e `sessions`; um segundo relatório com `eventCount` de `eventName = generate_lead` → `lead_events`; páginas de 10.000 |
 | Fuso | a propriedade em `America/Sao_Paulo` (conferir na configuração de cada uma) |
-| Frequência | 1×/dia, às 14:00 (o dia anterior fica pronto em cerca de 12 h) |
+| Frequência | 3×/dia, às 07:30, 12:30 e 17:30 (o dia anterior fica pronto em cerca de 12 h) |
 | Releitura | 14 dias (o GA4 muda o dado por até 12 dias), trocando o dia inteiro da propriedade |
 | Chave | `(web_property_id, metric_on, session_source, session_medium, channel_group_raw)` |
 | Limites | cota em tokens por propriedade, por hora e por dia; `returnPropertyQuota` acompanha o consumo |

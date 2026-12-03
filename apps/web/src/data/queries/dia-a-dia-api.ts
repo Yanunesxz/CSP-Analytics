@@ -62,9 +62,9 @@ export function nomeDoDia(dia: string, hoje: string): string {
 
 /**
  * Quando o CRM é lido (horário de São Paulo, sem horário de verão desde 2019): a passada completa às 03:00 e a janela
- * de 3 dias às 07:00, 12:00 e 17:30, a pedido do dono. Muda junto com o agendamento dos serviços no Railway.
+ * de 3 dias às 07:00, 12:30 e 17:30, a pedido do dono (12:30 desde 03/12/2026). Muda junto com o agendamento dos serviços no Railway.
  */
-export const LEITURAS_DO_CRM = ['03:00', '07:00', '12:00', '17:30'] as const;
+export const LEITURAS_DO_CRM = ['03:00', '07:00', '12:30', '17:30'] as const;
 const FUSO_SP = -3 * 60 * 60 * 1000;
 /** Tempo para a leitura terminar antes de a tela cobrar por ela. */
 const FOLGA = 30 * 60 * 1000;

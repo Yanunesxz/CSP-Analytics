@@ -137,7 +137,7 @@ quando o nome gravado no CRM não é de uma pessoa só (o lead fica "Sem represe
 | TikTok Ads | de hora em hora: hoje e ontem | 1×/dia: últimos 28 dias, em blocos de 30 | janela de atribuição |
 | Google Ads | de hora em hora: hoje e ontem | 1×/dia: últimos 30 dias (até 90, se a janela de conversão da conta for maior) | janela de conversão |
 | Instagram | de hora em hora | 1×/dia: últimos 3 dias da conta e 30 dias de posts | atraso de até 48 h; a API guarda só 90 dias da conta |
-| GA4 | 1×/dia, às 14:00 | últimos 14 dias | o dia fica pronto em cerca de 12 h; o GA4 muda o dado por até 12 dias |
+| GA4 | 3×/dia, às 07:30, 12:30 e 17:30 | últimos 14 dias | o dia fica pronto em cerca de 12 h; o GA4 muda o dado por até 12 dias |
 | Search Console | 1×/dia, um dia por consulta | últimos 10 dias | o dado final sai em 2 a 3 dias |
 | Checagem dos sites | 1×/dia | — | — |
 
