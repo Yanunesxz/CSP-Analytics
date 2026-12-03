@@ -54,6 +54,8 @@ export interface MesDoResumo extends NumerosDoMes {
   vendedores: VendedorNoMes[] | null;
   /** O que mais saiu; `null` = "Sem dados" (antes do CSP 360). */
   produtos: ProdutoNoMes[] | null;
+  /** No faturado, as marcas cujo mês veio da lista do Control, pelo dia da nota (decisão 0054); vazio = pelo app. */
+  faturadoDoControl: Brand[];
   /** Taxas aproximadas: interessados por visita e clientes novos por interessado (0 a 1). */
   funil: { interessadosPorVisita: number | null; clientesPorInteressado: number | null };
 }
@@ -208,6 +210,7 @@ export function mesAMesDaApi(r: ApiKpiMonths): MesAMes {
           pedidos: p.orders,
           valor: p.total_cents,
         })) ?? null,
+      faturadoDoControl: m.invoiced_control_brands ?? [],
       funil: {
         interessadosPorVisita: m.funnel?.lead_rate ?? null,
         clientesPorInteressado: m.funnel?.new_customer_rate ?? null,

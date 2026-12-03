@@ -206,6 +206,8 @@ export interface ApiKpiMonths {
         orders: number;
         total_cents: number;
       }> | null;
+      /** No faturado: as marcas cujo mês veio da lista do Control, pelo dia da nota (decisão 0054); nulo no enviado. */
+      invoiced_control_brands?: Brand[] | null;
       /** Taxas aproximadas do mês (o que aconteceu no mês, não a mesma pessoa passo a passo). */
       funnel: { lead_rate: number | null; new_customer_rate: number | null };
     }

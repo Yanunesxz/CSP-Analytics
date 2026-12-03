@@ -308,7 +308,9 @@ describe('api.kpi_months', () => {
         returning id, code`);
       // O representante também é usuário do CRM: o papel decide. Sem usuário no CRM (só o login do app), representante.
       expect(
-        await s.linhas(`select mkt.sales_rep_kind(null, null) as sem, mkt.sales_rep_kind('u-3', null) as fora`),
+        await s.linhas(
+          `select mkt.sales_rep_kind(null, null) as sem, mkt.sales_rep_kind('u-3', null) as fora`,
+        ),
       ).toEqual([{ sem: 'field_rep', fora: 'internal_seller' }]);
       await s.exec(`
         update mkt.crm_orders set sales_rep_id = '${interna!.id}', is_invoiced = true where external_id = 'p-a';
@@ -399,9 +401,30 @@ describe('api.kpi_months', () => {
           orders_90d: 1,
           orders_90d_cents: 50000,
         },
-        { code: rep!.code, kind: 'field_rep', nickname: null, name: 'Carlos Lima', orders_90d: 2, orders_90d_cents: 30000 },
-        { code: semVenda!.code, kind: 'internal_seller', nickname: null, name: null, orders_90d: 0, orders_90d_cents: 0 },
-        { code: repSemVenda!.code, kind: 'field_rep', nickname: null, name: 'Davi Reis', orders_90d: 0, orders_90d_cents: 0 },
+        {
+          code: rep!.code,
+          kind: 'field_rep',
+          nickname: null,
+          name: 'Carlos Lima',
+          orders_90d: 2,
+          orders_90d_cents: 30000,
+        },
+        {
+          code: semVenda!.code,
+          kind: 'internal_seller',
+          nickname: null,
+          name: null,
+          orders_90d: 0,
+          orders_90d_cents: 0,
+        },
+        {
+          code: repSemVenda!.code,
+          kind: 'field_rep',
+          nickname: null,
+          name: 'Davi Reis',
+          orders_90d: 0,
+          orders_90d_cents: 0,
+        },
       ]);
       // Vazio apaga; e-mail ou telefone no apelido é recusado; código que não existe, REP-404.
       expect(await s.valor(`select api.set_sales_rep_nickname($1, '')`, [interna!.code])).toBeNull();
@@ -436,6 +459,58 @@ describe('api.kpi_months', () => {
       expect(nov?.new_customers).toBe(2);
       const e400 = await s.erro('PT400', `select api.kpi_months('{"order_kind": "billed"}')`);
       expect(e400.message).toBe('KPI-400');
+    });
+  });
+
+  it('faturado pela lista do Control: o mês com lista conta as notas, no dia da nota; sem lista, o app (decisão 0054)', async () => {
+    await caso(db, postgres, async (s) => {
+      await s.exec(`insert into test.clock (now_at) values ('2026-11-20 10:00:00-03');`);
+      await prepararCrm(s);
+      // No app, p-a (novembro) está faturado; a lista do Control de novembro tem duas notas, uma de pedido de outubro.
+      await s.exec(`
+        update mkt.crm_orders set is_invoiced = true where external_id = 'p-a';
+        insert into mkt.erp_invoice_months (brand_id, month, orders, total_cents)
+        select b.id, '2026-11-01', 2, 95000 from mkt.brands b where b.code = 'cs';
+        insert into mkt.erp_invoiced_orders (invoice_month_id, brand_id, month, order_number, invoiced_on, total_cents, pieces)
+        select m.id, m.brand_id, m.month, v.num, v.dia::date, v.valor, v.pecas
+          from mkt.erp_invoice_months m,
+               (values ('CS90001', '2026-11-04', 70000, 20), ('CS90002', '2026-11-06', 25000, 9)) as v(num, dia, valor, pecas);`);
+      await s.como(usuario(DONO));
+      const nov = (await meses(s, { order_kind: 'invoiced' })).months[0] as
+        Record<string, unknown> | undefined;
+      expect([nov?.orders, nov?.orders_total_cents]).toEqual([2, 95000]);
+      expect(nov?.invoiced_control_brands).toEqual(['cs']);
+      // A nota não diz o cliente: novo e recompra ficam "Sem dados"; os clientes novos do mês não mudam.
+      expect([nov?.new_customer_orders, nov?.returning_orders, nov?.returning_orders_cents]).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      expect(nov?.new_customers).toBe(2);
+      expect((nov?.by_brand as Record<string, unknown>[]).find((b) => b.brand === 'cs')).toMatchObject({
+        orders: 2,
+        orders_total_cents: 95000,
+      });
+      // O enviado não muda, e não diz de onde veio o faturado.
+      const enviado = (await meses(s, { order_kind: 'sent' })).months[0] as
+        Record<string, unknown> | undefined;
+      expect([enviado?.orders, enviado?.orders_total_cents, enviado?.invoiced_control_brands]).toEqual([
+        3,
+        80000,
+        null,
+      ]);
+      // Nota fora do mês da lista é recusada.
+      await s.como(postgres);
+      const e = await s.erro(
+        '23514',
+        `insert into mkt.erp_invoiced_orders (invoice_month_id, brand_id, month, order_number, invoiced_on, total_cents)
+         select m.id, m.brand_id, m.month, 'CS99999', '2026-12-01', 1 from mkt.erp_invoice_months m`,
+      );
+      expect(e.code).toBe('23514');
+    });
+    // Ninguém grava a lista pela API, nem o dono.
+    await caso(db, usuario(DONO), async (s) => {
+      await s.erro('42501', `delete from mkt.erp_invoice_months`);
     });
   });
 

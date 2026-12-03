@@ -4,7 +4,7 @@
  * Os números vêm prontos de `api.kpi_months`: a tela só escreve (decisão 0034). Nulo é "Sem dados", nunca 0.
  */
 
-import { cor, rotulo, type LeadSource } from '@csp-mkt/shared';
+import { cor, rotulo, rotuloMarca, type LeadSource } from '@csp-mkt/shared';
 import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import type { MesAMes, MesDoResumo, NumerosDoMes, OrigemNoMes } from '../../data/queries/mes-a-mes-api';
@@ -132,6 +132,24 @@ const NUMEROS_DO_MES: Array<{
   },
 ];
 
+/**
+ * De onde vem o faturado do mês (decisão 0054): com a lista do Control, as notas do mês, no dia da nota. A lista não
+ * diz o cliente, então o resto do mês segue o que o app sabe.
+ */
+export function notaDoControl(m: MesDoResumo, tipo: TipoDePedido): string | null {
+  if (tipo !== 'faturado' || m.faturadoDoControl.length === 0) return null;
+  const marcas = m.faturadoDoControl.map((b) => rotuloMarca(b)).join(' e ');
+  return (
+    `Faturado de ${marcas} pela lista do Control: as notas do mês, no dia da nota, com o valor da nota. ` +
+    'A lista não diz o cliente: clientes novos, origem, vendedor e produto mostram só o que o app sabe.'
+  );
+}
+
+function NotaDoControl({ m }: { m: MesDoResumo }) {
+  const nota = notaDoControl(m, useTipoDePedido());
+  return nota ? <p className="yn-muted m-0 text-sm">{nota}</p> : null;
+}
+
 function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
   const tipo = useTipoDePedido();
   return (
@@ -150,6 +168,7 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
             </p>
           ))}
         </div>
+        <NotaDoControl m={m} />
       </section>
       <section aria-labelledby="resumo-numeros-mes">
         <h2 id="resumo-numeros-mes" className="yn-sr-only">
@@ -177,7 +196,9 @@ function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
                 ) : null}
                 <p className="yn-muted m-0 text-sm">
                   {tipo === 'faturado' && n.chave === 'valorDosPedidos'
-                    ? 'O valor dos pedidos faturados, no dia em que saíram.'
+                    ? m.faturadoDoControl.length > 0
+                      ? 'O valor das notas do mês, pela lista do Control.'
+                      : 'O valor dos pedidos faturados, no dia em que saíram.'
                     : tipo === 'faturado' && n.chave === 'valorDosPedidosDeClientesNovos'
                       ? 'Dos pedidos faturados, os de quem comprou pela primeira vez.'
                       : n.explicacao}
@@ -537,6 +558,7 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
             </summary>
             <div className="yn-container mkt-mes__corpo">
               <NumerosDoMesEmLista m={m} />
+              <NotaDoControl m={m} />
               <OsAnuncios m={m} />
               <DeOndeVieram m={m} />
               <OSite m={m} />

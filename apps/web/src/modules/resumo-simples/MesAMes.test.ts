@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { MesDoResumo } from '../../data/queries/mes-a-mes-api';
-import { frasesDoMes, linhaDoMes, mesesComDado, nomeDaOrigem, temAlgumNumero } from './MesAMes';
+import {
+  frasesDoMes,
+  linhaDoMes,
+  mesesComDado,
+  nomeDaOrigem,
+  notaDoControl,
+  temAlgumNumero,
+} from './MesAMes';
 
 const BASE: MesDoResumo = {
   chave: '2026-11',
@@ -25,6 +32,7 @@ const BASE: MesDoResumo = {
   site: null,
   vendedores: null,
   produtos: null,
+  faturadoDoControl: [],
   funil: { interessadosPorVisita: null, clientesPorInteressado: null },
 };
 
@@ -125,5 +133,14 @@ describe('pedido faturado', () => {
     expect(faturado.some((f) => f.startsWith('Faturaram **'))).toBe(true);
     expect(enviado.some((f) => f.startsWith('Saíram **'))).toBe(true);
     expect(faturado).toHaveLength(enviado.length);
+  });
+});
+
+describe('notaDoControl', () => {
+  it('só no faturado e só no mês que veio da lista do Control', () => {
+    const doControl: MesDoResumo = { ...BASE, faturadoDoControl: ['cs'] };
+    expect(notaDoControl(BASE, 'faturado')).toBeNull();
+    expect(notaDoControl(doControl, 'enviado')).toBeNull();
+    expect(notaDoControl(doControl, 'faturado')).toMatch(/^Faturado de Corpo Sensual pela lista do Control/);
   });
 });
