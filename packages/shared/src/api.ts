@@ -172,6 +172,26 @@ export interface ApiSalesRep {
   orders_90d_cents: number;
 }
 
+/** Enviado × faturado de cada mês, com a diferença faturado − enviado já feita no banco (api.kpi_months_compare). */
+export interface ApiKpiMonthsCompare {
+  months: Array<{
+    /** `AAAA-MM` */
+    month: string;
+    is_partial: boolean;
+    to: string;
+    sent_orders: number | null;
+    sent_total_cents: number | null;
+    invoiced_orders: number | null;
+    invoiced_total_cents: number | null;
+    invoiced_control_brands: Brand[];
+    /** Faturado − enviado; nulo quando um dos dois é "Sem dados". */
+    difference_orders: number | null;
+    difference_cents: number | null;
+  }>;
+  has_data: boolean;
+  updated_at: string | null;
+}
+
 /** Resumo simples no banco: um item por mês, do mais novo para o mais antigo (api.kpi_months). */
 export interface ApiKpiMonths {
   months: Array<

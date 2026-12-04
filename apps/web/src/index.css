@@ -393,6 +393,13 @@
   }
 }
 
+.mkt-diferenca {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
 /* Resumo simples: um cartão por mês que abre o detalhe (de onde vieram, site, marcas) */
 .mkt-meses {
   display: grid;
@@ -473,4 +480,25 @@
 }
 .mkt-tom[data-tone='danger'] {
   color: var(--color-danger);
+}
+
+/* Resumo simples: os filtros juntos no topo, cada um com o nome em cima */
+.mkt-filtros-do-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-4) var(--space-5);
+}
+
+.mkt-filtro {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+@container (max-width: 640px) {
+  .mkt-filtros-do-resumo {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

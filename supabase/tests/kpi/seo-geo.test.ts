@@ -189,6 +189,7 @@ describe('as funções de tela', () => {
         'api.kpi_days(jsonb)',
         'api.kpi_instagram(jsonb)',
         'api.kpi_months(jsonb)',
+        'api.kpi_months_compare(jsonb)',
         'api.kpi_overview(jsonb)',
         'api.kpi_seo_geo(jsonb)',
       ]);

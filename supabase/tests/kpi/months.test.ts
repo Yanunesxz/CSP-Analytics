@@ -514,6 +514,39 @@ describe('api.kpi_months', () => {
     });
   });
 
+  it('enviado × faturado: o banco dá a diferença do mês, com o faturado da lista do Control', async () => {
+    await caso(db, postgres, async (s) => {
+      await s.exec(`insert into test.clock (now_at) values ('2026-11-20 10:00:00-03');`);
+      await prepararCrm(s);
+      await s.exec(`
+        insert into mkt.erp_invoice_months (brand_id, month, orders, total_cents)
+        select b.id, '2026-11-01', 2, 95000 from mkt.brands b where b.code = 'cs';
+        insert into mkt.erp_invoiced_orders (invoice_month_id, brand_id, month, order_number, invoiced_on, total_cents, pieces)
+        select m.id, m.brand_id, m.month, v.num, v.dia::date, v.valor, v.pecas
+          from mkt.erp_invoice_months m,
+               (values ('CS90001', '2026-11-04', 70000, 20), ('CS90002', '2026-11-06', 25000, 9)) as v(num, dia, valor, pecas);`);
+      await s.como(usuario(DONO));
+      const r = await s.valor<{ has_data: boolean; months: Record<string, unknown>[] }>(
+        `select api.kpi_months_compare('{"order_kind": "sent"}')`,
+      );
+      expect(r.has_data).toBe(true);
+      expect(r.months[0]).toMatchObject({
+        month: '2026-11',
+        sent_orders: 3,
+        sent_total_cents: 80000,
+        invoiced_orders: 2,
+        invoiced_total_cents: 95000,
+        invoiced_control_brands: ['cs'],
+        difference_orders: -1,
+        difference_cents: 15000,
+      });
+    });
+    // Quem não vê os números recebe o mesmo KPI-403 da api.kpi_months.
+    await caso(db, usuario(SEM_PERFIL), async (s) => {
+      expect((await s.erro('PT403', `select api.kpi_months_compare('{}')`)).message).toBe('KPI-403');
+    });
+  });
+
   it('venda do lead feita direto no ERP, sem pedido no app, entra na origem do lead (decisão 0048)', async () => {
     await caso(db, postgres, async (s) => {
       // Hoje fixo: sem o relógio, o mês corrente seria o de verdade, e o teste quebraria na virada do mês.

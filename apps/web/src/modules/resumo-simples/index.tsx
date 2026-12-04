@@ -7,8 +7,9 @@
  * Os números são os mesmos da Visão geral e da Chegada de clientes (tarefa T1), com outro nome.
  * A tela só lê: a única ação é copiar o link, com a marca e o período, para enviar.
  *
- * No modo Supabase, a tela abre com o dia a dia dos últimos 14 dias (api.kpi_days) e segue mês a mês (api.kpi_months): o mês corrente em frases e números e uma linha por mês,
- * para abrir no celular. O modo demonstração continua com o resumo do período, sobre o store.
+ * No modo Supabase: filtros no topo (marca, ver dia a dia ou mês, enviado ou faturado), depois o mês corrente em
+ * poucas palavras, o enviado e o faturado lado a lado, e embaixo o dia a dia dos últimos 14 dias (api.kpi_days) ou
+ * o mês (api.kpi_months: números, gráfico, funil, canais, vendedores e uma linha por mês). O modo demonstração continua com o resumo do período, sobre o store.
  */
 
 import { Copy, RefreshCw } from 'lucide-react';
@@ -17,21 +18,26 @@ import { PageHeader } from '../../components/layout/pagina';
 import { BarraDeFiltros, Tela, useToast } from '../../components/ui';
 import { resumoSimples } from '../../data/queries/resumo-simples';
 import { useConsultaDaApi, type ConsultaDaApi } from '../../data/api';
-import { mesAMesDaApi, type MesAMes } from '../../data/queries/mes-a-mes-api';
+import {
+  diferencasDaApi,
+  mesAMesDaApi,
+  type DiferencasDosMeses,
+  type MesAMes,
+} from '../../data/queries/mes-a-mes-api';
 import { useConsulta } from '../../data/store';
 import { modoDeAcesso } from '../../lib/auth';
-import type { ApiKpiMonths } from '@csp-mkt/shared';
+import type { ApiKpiMonths, ApiKpiMonthsCompare } from '@csp-mkt/shared';
 import { EmPoucasPalavras } from './EmPoucasPalavras';
 import { Numeros } from './Numeros';
 import { OndeFoiGasto } from './OndeFoiGasto';
 import { NoCelular } from './NoCelular';
 import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
-import { MesAMesDoBanco, mesesComDado } from './MesAMes';
+import { EmPoucasPalavrasDoBanco, MesAMesDoBanco, mesesComDado } from './MesAMes';
+import { FiltrosDoResumo, useVerNoResumo } from './Filtros';
 import { EnviadoEFaturado } from './EnviadoEFaturado';
 import { DiaADiaDoBanco } from './DiaADia';
-import { SeletorDeMarca } from './MaisDoMes';
-import { filtroDoPedido, SeletorDePedido, useTipoDePedido } from './pedido';
+import { filtroDoPedido, useTipoDePedido } from './pedido';
 import { linkDoResumo } from './textos';
 
 // O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
@@ -51,6 +57,11 @@ function useMesAMes(): {
   const enviado = useConsultaDaApi('kpi_months', mesAMesDaApi, atualizado, filtroDoPedido('enviado'));
   const faturado = useConsultaDaApi('kpi_months', mesAMesDaApi, atualizado, filtroDoPedido('faturado'));
   return { principal: tipo === 'faturado' ? faturado : enviado, enviado, faturado };
+}
+
+/** A diferença faturado − enviado de cada mês, feita no banco. */
+function useDiferencas(): ConsultaDaApi<DiferencasDosMeses> {
+  return useConsultaDaApi('kpi_months_compare', diferencasDaApi, (r: ApiKpiMonthsCompare) => r.updated_at);
 }
 
 export default function ResumoSimples() {
@@ -107,44 +118,52 @@ function BotaoAtualizar({ aoAtualizar, lendo }: { aoAtualizar: () => void; lendo
 function ResumoDoBanco() {
   const { principal, enviado, faturado } = useMesAMes();
   const { resultado, recarregar } = principal;
+  const ver = useVerNoResumo();
   // Trocar a chave monta o Dia a dia de novo, e ele lê de novo do banco.
   const [vez, setVez] = useState(0);
+  const diferencas = useDiferencas();
   const recarregarEnviado = enviado.recarregar;
   const recarregarFaturado = faturado.recarregar;
+  const recarregarDiferencas = diferencas.recarregar;
   const atualizar = useCallback(() => {
     setVez((v) => v + 1);
     recarregarEnviado();
     recarregarFaturado();
-  }, [recarregarEnviado, recarregarFaturado]);
+    recarregarDiferencas();
+  }, [recarregarEnviado, recarregarFaturado, recarregarDiferencas]);
   const acao = <BotaoAtualizar aoAtualizar={atualizar} lendo={resultado.estado === 'carregando'} />;
+  const lendoLadoALado =
+    faturado.resultado.estado === 'carregando' || enviado.resultado.estado === 'carregando';
   return (
     <>
       <PageHeader grupo="Início" titulo="Resumo simples" acao={acao} atualizadoEm={resultado.atualizadoEm} />
-      {/* Sem barra de filtros: o período aqui é o mês, e só a marca recorta (aqui no topo, a mesma do menu). */}
-      <SeletorDeMarca />
-      <SeletorDePedido />
-      <DiaADiaDoBanco key={vez} />
+      {/* Pedido do dono (04/12/2026): os filtros juntos, bem em cima; depois as frases, o enviado e o faturado, e só
+          então o dia a dia ou o mês, como escolhido em "Ver". */}
+      <FiltrosDoResumo />
       <Tela resultado={resultado} aoTentarDeNovo={recarregar} vazio={VAZIO_DO_RESUMO}>
         {(r) => (
           <>
-            <MesAMesDoBanco
-              r={r}
-              filtros={resultado.filtros}
-              ladoALado={(meses) => (
-                <EnviadoEFaturado
-                  enviado={mesesComDado(enviado.resultado.dados?.meses ?? meses)}
-                  faturado={faturado.resultado.dados?.meses ?? null}
-                  carregandoFaturado={
-                    faturado.resultado.estado === 'carregando' || enviado.resultado.estado === 'carregando'
-                  }
-                />
-              )}
+            <EmPoucasPalavrasDoBanco r={r} filtros={resultado.filtros} />
+            <EnviadoEFaturado
+              enviado={mesesComDado(enviado.resultado.dados?.meses ?? r.meses)}
+              faturado={faturado.resultado.dados?.meses ?? null}
+              diferencas={diferencas.resultado.dados?.porMes ?? null}
+              carregandoFaturado={lendoLadoALado}
             />
-            <Palavras />
-            <NoCelular />
           </>
         )}
       </Tela>
+      {ver === 'dia' ? (
+        <DiaADiaDoBanco key={vez} />
+      ) : resultado.dados && resultado.estado !== 'carregando' && resultado.estado !== 'erro' ? (
+        <MesAMesDoBanco r={resultado.dados} />
+      ) : null}
+      {resultado.dados ? (
+        <>
+          <Palavras />
+          <NoCelular />
+        </>
+      ) : null}
     </>
   );
 }

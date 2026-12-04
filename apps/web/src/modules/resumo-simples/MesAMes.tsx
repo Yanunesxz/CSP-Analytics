@@ -6,7 +6,6 @@
 
 import { cor, rotulo, rotuloMarca, type LeadSource } from '@csp-mkt/shared';
 import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { MesAMes, MesDoResumo, NumerosDoMes, OrigemNoMes } from '../../data/queries/mes-a-mes-api';
 import { ROTULO_CANAL_GA4 } from '../../data/queries/seo-geo';
@@ -151,65 +150,72 @@ function NotaDoControl({ m }: { m: MesDoResumo }) {
   return nota ? <p className="yn-muted m-0 text-sm">{nota}</p> : null;
 }
 
-function MesCorrente({ m, filtros }: { m: MesDoResumo; filtros: Filtros }) {
+/** "Em poucas palavras": o mês corrente em frases. É o primeiro bloco do Resumo, antes do dia a dia e do mês. */
+export function EmPoucasPalavrasDoBanco({ r, filtros }: { r: MesAMes; filtros: Filtros }) {
+  const tipo = useTipoDePedido();
+  const [m] = mesesComDado(r.meses);
+  if (!m) return null;
+  return (
+    <section className="yn-card mkt-stack" aria-labelledby="resumo-mes">
+      <div className="grid gap-1">
+        <p className="yn-eyebrow">
+          {m.parcial ? `${m.nome}, até ${m.ateODia}` : m.nome} · {marcaDoResumo(filtros.marca)}
+        </p>
+        <h2 id="resumo-mes">Em poucas palavras</h2>
+      </div>
+      <div className="grid gap-2 text-lg">
+        {frasesDoMes(m, tipo).map((frase) => (
+          <p key={frase} className="m-0">
+            <Destaque texto={frase} />
+          </p>
+        ))}
+      </div>
+      <NotaDoControl m={m} />
+    </section>
+  );
+}
+
+function NumerosDoMesCorrente({ m }: { m: MesDoResumo }) {
   const tipo = useTipoDePedido();
   return (
-    <>
-      <section className="yn-card mkt-stack" aria-labelledby="resumo-mes">
-        <div className="grid gap-1">
-          <p className="yn-eyebrow">
-            {m.parcial ? `${m.nome}, até ${m.ateODia}` : m.nome} · {marcaDoResumo(filtros.marca)}
-          </p>
-          <h2 id="resumo-mes">Em poucas palavras</h2>
-        </div>
-        <div className="grid gap-2 text-lg">
-          {frasesDoMes(m, tipo).map((frase) => (
-            <p key={frase} className="m-0">
-              <Destaque texto={frase} />
-            </p>
-          ))}
-        </div>
-        <NotaDoControl m={m} />
-      </section>
-      <section aria-labelledby="resumo-numeros-mes">
-        <h2 id="resumo-numeros-mes" className="yn-sr-only">
-          Os números de {m.nome}
-        </h2>
-        <div className="mkt-grid-kpis">
-          {NUMEROS_DO_MES.map((n) => {
-            const valor = m[n.chave];
-            const regua = tomDoNumeroDoMes(m, n.chave);
-            return (
-              <div key={n.chave} className="yn-card yn-kpi">
-                <p className="yn-eyebrow">
-                  {n.chave === 'valorDosPedidos' ? PALAVRAS_DO_PEDIDO[tipo].titulo : n.titulo}
+    <section aria-labelledby="resumo-numeros-mes">
+      <h2 id="resumo-numeros-mes" className="yn-sr-only">
+        Os números de {m.nome}
+      </h2>
+      <div className="mkt-grid-kpis">
+        {NUMEROS_DO_MES.map((n) => {
+          const valor = m[n.chave];
+          const regua = tomDoNumeroDoMes(m, n.chave);
+          return (
+            <div key={n.chave} className="yn-card yn-kpi">
+              <p className="yn-eyebrow">
+                {n.chave === 'valorDosPedidos' ? PALAVRAS_DO_PEDIDO[tipo].titulo : n.titulo}
+              </p>
+              {valor === null ? (
+                <p className="yn-kpi__value yn-kpi__value--empty">{SEM_DADOS}</p>
+              ) : (
+                <p className={classeDoValor(regua)} data-tone={regua?.status}>
+                  {n.dinheiro ? reais(valor) : numero(valor)}
                 </p>
-                {valor === null ? (
-                  <p className="yn-kpi__value yn-kpi__value--empty">{SEM_DADOS}</p>
-                ) : (
-                  <p className={classeDoValor(regua)} data-tone={regua?.status}>
-                    {n.dinheiro ? reais(valor) : numero(valor)}
-                  </p>
-                )}
-                {regua && valor !== null ? <ReguaDeMercado regua={regua} /> : null}
-                {n.contagem && valor !== null && m[n.contagem] !== null ? (
-                  <span className="yn-kpi__delta">{plural(m[n.contagem]!, 'pedido', 'pedidos')}</span>
-                ) : null}
-                <p className="yn-muted m-0 text-sm">
-                  {tipo === 'faturado' && n.chave === 'valorDosPedidos'
-                    ? m.faturadoDoControl.length > 0
-                      ? 'O valor das notas do mês, pela lista do Control.'
-                      : 'O valor dos pedidos faturados, no dia em que saíram.'
-                    : tipo === 'faturado' && n.chave === 'valorDosPedidosDeClientesNovos'
-                      ? 'Dos pedidos faturados, os de quem comprou pela primeira vez.'
-                      : n.explicacao}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-    </>
+              )}
+              {regua && valor !== null ? <ReguaDeMercado regua={regua} /> : null}
+              {n.contagem && valor !== null && m[n.contagem] !== null ? (
+                <span className="yn-kpi__delta">{plural(m[n.contagem]!, 'pedido', 'pedidos')}</span>
+              ) : null}
+              <p className="yn-muted m-0 text-sm">
+                {tipo === 'faturado' && n.chave === 'valorDosPedidos'
+                  ? m.faturadoDoControl.length > 0
+                    ? 'O valor das notas do mês, pela lista do Control.'
+                    : 'O valor dos pedidos faturados, no dia em que saíram.'
+                  : tipo === 'faturado' && n.chave === 'valorDosPedidosDeClientesNovos'
+                    ? 'Dos pedidos faturados, os de quem comprou pela primeira vez.'
+                    : n.explicacao}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -574,22 +580,13 @@ function OsMeses({ meses }: { meses: MesDoResumo[] }) {
   );
 }
 
-export function MesAMesDoBanco({
-  r,
-  filtros,
-  ladoALado,
-}: {
-  r: MesAMes;
-  filtros: Filtros;
-  /** "Enviado e faturado, lado a lado", logo depois dos números do mês. */
-  ladoALado?: (meses: MesDoResumo[]) => ReactNode;
-}) {
+/** O que aparece em "Ver: Mês": os números do mês corrente, o gráfico, o funil, os canais, quem vendeu e mês a mês. */
+export function MesAMesDoBanco({ r }: { r: MesAMes }) {
   const meses = mesesComDado(r.meses);
   const [corrente] = meses;
   return (
     <>
-      {corrente ? <MesCorrente m={corrente} filtros={filtros} /> : null}
-      {ladoALado ? ladoALado(meses) : null}
+      {corrente ? <NumerosDoMesCorrente m={corrente} /> : null}
       <GraficoDosMeses meses={meses} />
       {corrente ? <FunilDoMes m={corrente} /> : null}
       {corrente ? <CompararCanais m={corrente} /> : null}
