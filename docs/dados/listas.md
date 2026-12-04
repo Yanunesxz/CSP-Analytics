@@ -142,6 +142,10 @@ As ações do `rules.ts` estavam em português (`ver_numeros`…). Viram código
 | `editar_configuracoes` | `edit_settings` | Mudar tema, marca padrão, avisos e meus filtros | sim | sim |
 | `dar_apelido_ao_vendedor` | `name_sales_reps` | Dar nome aos códigos de vendedor (decisão 0046) | sim | não |
 
+O papel `viewer` (Visualizador, decisões 0045 e 0055) tem `view_numbers`, `view_leads`, `view_traffic`,
+`view_connectors` e `edit_settings` no banco; na tela ele só abre o Resumo simples e as Configurações (a ação de tela
+`ver_painel`, de `owner` e `traffic_manager`, protege as outras telas de números).
+
 `configure_traffic` existe porque "Mudar limite" usava `aprovar_acao` sem ação própria (`trafego-ia.md`) e a troca
 de operador (decisão 0008) não tinha dono.
 

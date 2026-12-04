@@ -56,26 +56,26 @@ export const GRUPOS_DO_MENU: Grupo[] = [
   {
     rotulo: null,
     itens: [
-      { para: '/', rotulo: 'Visão geral', icone: LayoutGrid, fim: true },
+      { para: '/', rotulo: 'Visão geral', icone: LayoutGrid, fim: true, acao: 'ver_painel' },
       { para: '/resumo', rotulo: 'Resumo simples', icone: FileText },
     ],
   },
   {
     rotulo: 'Clientes',
     itens: [
-      { para: '/chegada', rotulo: 'Chegada de clientes', icone: Users },
-      { para: '/base', rotulo: 'Base de clientes', icone: UserCheck },
+      { para: '/chegada', rotulo: 'Chegada de clientes', icone: Users, acao: 'ver_painel' },
+      { para: '/base', rotulo: 'Base de clientes', icone: UserCheck, acao: 'ver_painel' },
       { para: '/leads', rotulo: 'Leads', icone: Inbox, acao: 'ver_leads' },
     ],
   },
   {
     rotulo: 'Canais',
     itens: [
-      { para: '/canais/meta', rotulo: 'Meta Ads', icone: Megaphone },
-      { para: '/canais/tiktok', rotulo: 'TikTok Ads', icone: Megaphone },
-      { para: '/canais/google', rotulo: 'Google Ads', icone: Megaphone },
-      { para: '/instagram', rotulo: 'Instagram', icone: Camera },
-      { para: '/seo-geo', rotulo: 'SEO e GEO', icone: Search },
+      { para: '/canais/meta', rotulo: 'Meta Ads', icone: Megaphone, acao: 'ver_painel' },
+      { para: '/canais/tiktok', rotulo: 'TikTok Ads', icone: Megaphone, acao: 'ver_painel' },
+      { para: '/canais/google', rotulo: 'Google Ads', icone: Megaphone, acao: 'ver_painel' },
+      { para: '/instagram', rotulo: 'Instagram', icone: Camera, acao: 'ver_painel' },
+      { para: '/seo-geo', rotulo: 'SEO e GEO', icone: Search, acao: 'ver_painel' },
     ],
   },
   {

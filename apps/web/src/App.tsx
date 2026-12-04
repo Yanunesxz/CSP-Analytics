@@ -29,7 +29,14 @@ const NaoEncontrada = lazy(() => import('./modules/nao-encontrada'));
 function Pagina({ caminho, children }: { caminho: string; children: ReactNode }) {
   const location = useLocation();
   const acao = ROTAS_PROTEGIDAS[caminho];
-  const conteudo = acao ? <RotaProtegida acao={acao}>{children}</RotaProtegida> : children;
+  const desvio = caminho === '/' ? '/resumo' : undefined;
+  const conteudo = acao ? (
+    <RotaProtegida acao={acao} desvio={desvio}>
+      {children}
+    </RotaProtegida>
+  ) : (
+    children
+  );
   return (
     <LimiteDeErro chave={location.pathname}>
       <Suspense fallback={<Esqueleto variante="tela" />}>{conteudo}</Suspense>

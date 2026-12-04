@@ -73,6 +73,16 @@ describe('permissoes', () => {
     expect(pode('traffic_manager', 'ver_lead_dado_pessoal')).toBe(false);
   });
 
+  it('viewer só abre o Resumo simples e as Configurações (decisão 0055)', () => {
+    expect(permissoes('viewer')).toEqual(['ver_numeros', 'editar_configuracoes']);
+    const abertas = ['/', '/chegada', '/base', '/canais', '/instagram', '/seo-geo', '/leads', '/trafego', '/conectores']
+      .filter((rota) => pode('viewer', ROTAS_PROTEGIDAS[rota]!));
+    expect(abertas).toEqual([]);
+    expect(ROTAS_PROTEGIDAS['/resumo']).toBeUndefined();
+    expect(ROTAS_PROTEGIDAS['/configuracoes']).toBeUndefined();
+    expect(pode('traffic_manager', 'ver_painel')).toBe(true);
+  });
+
   it('ninguém vê lead com dado pessoal; sem papel não pode nada', () => {
     expect(pode('owner', 'ver_lead_dado_pessoal')).toBe(false);
     expect(permissoes(null)).toEqual([]);
