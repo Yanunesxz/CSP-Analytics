@@ -1,7 +1,7 @@
 # 0055 — Visualizador vê só o Resumo simples
 
 - **Data:** 2026-12-04
-- **Status:** proposta em 2026-12-04 (pedido do dono para o login do Fabian: "ele tem que ver leads", "a tela de
+- **Status:** aceita em 2026-12-04 (o dono escolheu "Visualizador = só Resumo", valendo para o João; pedido para o login do Fabian: "ele tem que ver leads", "a tela de
   resumo apenas que aparece pra ele")
 
 ## Contexto
