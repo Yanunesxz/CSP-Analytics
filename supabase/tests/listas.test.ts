@@ -260,7 +260,7 @@ describe('quem lê as listas de apoio', () => {
     const leem: Quem[] = [servico('mkt_worker'), usuario(DONO), usuario(GESTOR), usuario(DONO, 'aal2')];
     for (const quem of leem) {
       await caso(db, quem, async (s) => {
-        expect(await s.linhas(contar)).toEqual([{ permissoes: 23, feriados: 20 }]);
+        expect(await s.linhas(contar)).toEqual([{ permissoes: 24, feriados: 20 }]);
       });
     }
     for (const quem of [usuario(EX_GESTOR, 'aal2'), usuario(SEM_PERFIL, 'aal2')]) {

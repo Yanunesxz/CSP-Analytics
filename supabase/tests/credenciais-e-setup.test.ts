@@ -441,7 +441,7 @@ describe('o convite de outro dono pelo CI (decisão 0044)', () => {
 });
 
 describe('o convite de qualquer papel pelo SQL do dono (decisão 0045)', () => {
-  it('o visualizador aceito vê os números, não vê a lista de leads nem opera', async () => {
+  it('o visualizador aceito vê os números e os leads do Resumo (decisão 0055), mas não opera', async () => {
     await caso(db, servico('mkt_setup'), async (s) => {
       const convite = await s.valor<string>(
         `select setup.create_invitation('joao@exemplo.com', 'João', 'viewer')::text`,
@@ -464,7 +464,7 @@ describe('o convite de qualquer papel pelo SQL do dono (decisão 0045)', () => {
           `select a.action::text as acao from unnest(array['view_numbers','view_leads','operate_traffic','manage_users']::mkt.app_action[]) a(action)
             where authz.can(a.action) order by 1`,
         ),
-      ).toEqual([{ acao: 'view_numbers' }]);
+      ).toEqual([{ acao: 'view_leads' }, { acao: 'view_numbers' }]);
     });
   });
 });

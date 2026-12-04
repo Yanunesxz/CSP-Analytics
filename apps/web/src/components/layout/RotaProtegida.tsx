@@ -5,15 +5,22 @@
 
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { pode, type Acao } from '@csp-mkt/shared';
 import { useSessao } from '../../lib/auth';
 import { Esqueleto } from '../ui/Esqueleto';
 import { Vazio } from '../ui/Vazio';
 
-export function RotaProtegida({ acao, children }: { acao: Acao; children: ReactNode }) {
+/**
+ * `desvio`: para onde vai quem não pode e ainda vê números. O Visualizador entra pelo Resumo simples quando abre o
+ * início (decisão 0055), em vez de dar de cara com "sem acesso".
+ */
+export function RotaProtegida({ acao, desvio, children }: { acao: Acao; desvio?: string; children: ReactNode }) {
   const { perfil, carregando } = useSessao();
+  const { search } = useLocation();
   if (carregando) return <Esqueleto variante="tela" />;
   if (!pode(perfil?.role, acao)) {
+    if (desvio && pode(perfil?.role, 'ver_numeros')) return <Navigate to={{ pathname: desvio, search }} replace />;
     return (
       <Vazio
         icone={Lock}

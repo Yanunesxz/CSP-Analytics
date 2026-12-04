@@ -41,7 +41,7 @@ export const PODE: Readonly<Record<Papel, readonly string[]>> = {
     'view_connectors',
     'edit_settings',
   ],
-  viewer: ['view_numbers', 'view_traffic', 'view_connectors', 'edit_settings'],
+  viewer: ['view_numbers', 'view_leads', 'view_traffic', 'view_connectors', 'edit_settings'],
 };
 
 /** As ações que pedem o segundo fator (decisão 0023). Parar tudo nunca pede. */

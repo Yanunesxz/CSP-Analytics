@@ -116,6 +116,7 @@ export function ehAssistenteDeIa(referrerHost: string | null | undefined): boole
  */
 export type Acao =
   | 'ver_numeros'
+  | 'ver_painel'
   | 'ver_leads'
   | 'ver_lead_dado_pessoal'
   | 'ver_trafego_ia'
@@ -132,6 +133,7 @@ export type Acao =
 const PERMISSOES: Record<Role, readonly Acao[]> = {
   owner: [
     'ver_numeros',
+    'ver_painel',
     'ver_leads',
     'ver_trafego_ia',
     'operar_trafego_ia',
@@ -146,13 +148,16 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
   ],
   traffic_manager: [
     'ver_numeros',
+    'ver_painel',
     'ver_leads',
     'ver_trafego_ia',
     'operar_trafego_ia',
     'ver_conectores',
     'editar_configuracoes',
   ],
-  viewer: ['ver_numeros', 'ver_trafego_ia', 'ver_conectores', 'editar_configuracoes'],
+  // Só o Resumo simples (decisão 0055). No banco ele tem também view_leads, view_traffic e view_connectors, que a
+  // api.kpi_months pede; aqui a tela só abre o Resumo e as Configurações.
+  viewer: ['ver_numeros', 'editar_configuracoes'],
 };
 
 /** Lista de ações permitidas ao papel. Papel desconhecido não pode nada. */
@@ -170,6 +175,12 @@ export function pode(role: Role | null | undefined, acao: Acao): boolean {
  * É a mesma ação que esconde o item do menu (decisão 0011): o menu e a rota nunca divergem.
  */
 export const ROTAS_PROTEGIDAS: Readonly<Record<string, Acao>> = {
+  '/': 'ver_painel',
+  '/chegada': 'ver_painel',
+  '/base': 'ver_painel',
+  '/canais': 'ver_painel',
+  '/instagram': 'ver_painel',
+  '/seo-geo': 'ver_painel',
   '/leads': 'ver_leads',
   '/trafego': 'ver_trafego_ia',
   '/conectores': 'ver_conectores',
