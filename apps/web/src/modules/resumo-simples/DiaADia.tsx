@@ -102,7 +102,7 @@ function CartaoDoVendedor({ v }: { v: VendedorDoDia }) {
   return (
     <li className="yn-card mkt-vendedor-do-dia">
       <p className="m-0 font-semibold">{nomeDoVendedorDoDia(v)}</p>
-      <p className="yn-muted m-0 text-sm">Atendeu {plural(v.interessados, 'pessoa', 'pessoas')}</p>
+      <p className="yn-muted m-0 text-sm">Recebeu {plural(v.interessados, 'lead', 'leads')} (sem saber se atendeu)</p>
       <span className="yn-badge justify-self-start" data-tone={v.pedidos > 0 ? 'success' : undefined}>
         {vendaDoDia(v)}
       </span>
@@ -131,7 +131,7 @@ function QuemAtendeuEVendeu({ d }: { d: DiaDoResumo }) {
       pagina: 'representantes',
       titulo: 'Representantes',
       lista: representantesDoDia(d),
-      vazio: 'Nenhum representante atendeu ou vendeu neste dia.',
+      vazio: 'Nenhum representante recebeu lead ou vendeu neste dia.',
     },
   ];
   const ir = (proxima: Pagina) => {
@@ -146,7 +146,7 @@ function QuemAtendeuEVendeu({ d }: { d: DiaDoResumo }) {
   };
   return (
     <div className="grid gap-3">
-      <h3>Quem atendeu e quem vendeu</h3>
+      <h3>Quem recebeu lead e quem vendeu</h3>
       <div className="yn-segmented mkt-segmentado-cheio" role="group" aria-label="Vendedores">
         {paginas.map((p) => (
           <button
