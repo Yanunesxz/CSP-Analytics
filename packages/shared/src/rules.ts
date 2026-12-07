@@ -176,6 +176,7 @@ export function pode(role: Role | null | undefined, acao: Acao): boolean {
  */
 export const ROTAS_PROTEGIDAS: Readonly<Record<string, Acao>> = {
   '/': 'ver_painel',
+  '/vendas': 'ver_painel',
   '/chegada': 'ver_painel',
   '/base': 'ver_painel',
   '/canais': 'ver_painel',

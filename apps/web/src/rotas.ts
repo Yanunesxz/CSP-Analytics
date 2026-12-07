@@ -2,6 +2,7 @@
 export const ROTAS = [
   '/',
   '/resumo',
+  '/vendas',
   '/chegada',
   '/base',
   '/leads',

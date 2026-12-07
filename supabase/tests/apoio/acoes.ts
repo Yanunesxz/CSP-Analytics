@@ -143,6 +143,7 @@ export const FUNCOES_DE_TELA: Readonly<Record<string, FuncaoDeApi>> = {
   kpi_acquisition: { assinatura: 'api.kpi_acquisition(jsonb)', chamada: `select api.kpi_acquisition('{}')` },
   kpi_instagram: { assinatura: 'api.kpi_instagram(jsonb)', chamada: `select api.kpi_instagram('{}')` },
   kpi_days: { assinatura: 'api.kpi_days(jsonb)', chamada: `select api.kpi_days('{}')` },
+  kpi_month_sales: { assinatura: 'api.kpi_month_sales(jsonb)', chamada: `select api.kpi_month_sales('{}')` },
   kpi_months: { assinatura: 'api.kpi_months(jsonb)', chamada: `select api.kpi_months('{}')` },
   kpi_months_compare: {
     assinatura: 'api.kpi_months_compare(jsonb)',
