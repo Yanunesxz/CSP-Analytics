@@ -10,7 +10,10 @@ import { Vazio } from '../ui/Vazio';
 import { GRUPOS_DO_MENU, grupoDaRota } from './Sidebar';
 import { PageHeader } from './pagina';
 
-const ROTULO_DO_DESTINO: Record<string, string> = { '/': 'Ver a Visão geral', '/resumo': 'Ver o Resumo simples' };
+const ROTULO_DO_DESTINO: Record<string, string> = {
+  '/': 'Ver a Visão geral',
+  '/resumo': 'Ver o Resumo simples',
+};
 
 export function AindaSemBanco() {
   const { pathname } = useLocation();

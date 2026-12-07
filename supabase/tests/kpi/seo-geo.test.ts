@@ -186,6 +186,7 @@ describe('as funções de tela', () => {
            from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname ~ '^kpi_' order by 1`,
       );
       expect(linhas.map((l) => l.funcao)).toEqual([
+        'api.kpi_acquisition(jsonb)',
         'api.kpi_days(jsonb)',
         'api.kpi_instagram(jsonb)',
         'api.kpi_months(jsonb)',
