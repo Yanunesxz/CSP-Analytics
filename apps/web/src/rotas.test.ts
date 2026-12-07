@@ -40,3 +40,14 @@ describe('rotas do sistema', () => {
     expect(Object.keys(ROTAS_PROTEGIDAS).filter((rota) => !doMenu.has(rota))).toEqual([]);
   });
 });
+
+describe('telas que ainda não leem o banco', () => {
+  it('só listam rotas do menu, e o Resumo e a Visão geral leem o banco', async () => {
+    const { TELAS_SEM_BANCO, telaSemBanco } = await import('./rotas');
+    for (const rota of Object.keys(TELAS_SEM_BANCO)) expect(ROTAS as readonly string[]).toContain(rota);
+    expect(telaSemBanco('/')).toBeNull();
+    expect(telaSemBanco('/resumo')).toBeNull();
+    expect(telaSemBanco('/instagram')).toBeNull();
+    expect(telaSemBanco('/canais/meta/')).not.toBeNull();
+  });
+});

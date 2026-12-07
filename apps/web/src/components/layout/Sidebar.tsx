@@ -36,6 +36,7 @@ import { pode, rotulo, rotuloMarca, type Acao } from '@csp-mkt/shared';
 import { iniciais, useSessao } from '../../lib/auth';
 import { alternarTema } from '../../lib/tema';
 import { useFiltros, type Marca } from '../../lib/url-state';
+import { telaSemBanco } from '../../rotas';
 import { useToast } from '../ui/ToastRegion';
 
 interface Item {
@@ -194,7 +195,12 @@ export function Sidebar({ recolhido, aoRecolher, aoNavegar, aoEscolherMarca }: S
 
       <nav className="yn-nav" aria-label="Menu principal">
         {GRUPOS_DO_MENU.map((grupo) => {
-          const itens = grupo.itens.filter((item) => !item.acao || pode(perfil?.role, item.acao));
+          const itens = grupo.itens.filter(
+            (item) =>
+              (!item.acao || pode(perfil?.role, item.acao)) &&
+              // Tela que ainda não lê o banco sai do menu no modo Supabase (rotas.ts, TELAS_SEM_BANCO).
+              !(modo === 'supabase' && telaSemBanco(item.para)),
+          );
           if (itens.length === 0) return null;
           return (
             <div key={grupo.rotulo ?? 'inicio'} className="contents">
