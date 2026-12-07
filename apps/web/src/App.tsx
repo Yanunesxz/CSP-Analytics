@@ -16,6 +16,7 @@ import { telaSemBanco } from './rotas';
 
 const VisaoGeral = lazy(() => import('./modules/visao-geral'));
 const ResumoSimples = lazy(() => import('./modules/resumo-simples'));
+const VendasDoMes = lazy(() => import('./modules/vendas-do-mes'));
 const ChegadaDeClientes = lazy(() => import('./modules/chegada-de-clientes'));
 const BaseDeClientes = lazy(() => import('./modules/base-de-clientes'));
 const Leads = lazy(() => import('./modules/leads'));
@@ -68,6 +69,14 @@ export function App() {
             element={
               <Pagina caminho="/resumo">
                 <ResumoSimples />
+              </Pagina>
+            }
+          />
+          <Route
+            path="/vendas"
+            element={
+              <Pagina caminho="/vendas">
+                <VendasDoMes />
               </Pagina>
             }
           />

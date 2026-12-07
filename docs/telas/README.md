@@ -22,6 +22,7 @@ Para ver qualquer tela num estado específico, acrescente `?estado=carregando|va
 |---|---|---|---|---|
 | Início | Visão geral | `/` | `src/modules/visao-geral` | todos |
 | Início | Resumo simples | `/resumo` | `src/modules/resumo-simples` | todos (proposta de 12/11/2026, esperando aprovação) |
+| Início | Vendas do mês | `/vendas` | `src/modules/vendas-do-mes` | dono e gestor de tráfego (pedido do dono em 07/12/2026) |
 | Clientes | Chegada de clientes | `/chegada` | `src/modules/chegada-de-clientes` | todos |
 | Clientes | Base de clientes | `/base` | `src/modules/base-de-clientes` | todos |
 | Clientes | Leads | `/leads` | `src/modules/leads` | todos (sem dado pessoal) |

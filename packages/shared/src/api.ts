@@ -355,6 +355,59 @@ export interface ApiKpiDays {
   updated_at: string | null;
 }
 
+/** Um pedido da tela "Vendas do mês" (api.kpi_month_sales). Nada de nome, documento ou telefone do cliente (decisão 0006). */
+export interface ApiMonthSale {
+  /** `AAAA-MM-DD` em São Paulo: o dia do envio (app) ou o dia da nota (lista do Control). */
+  day: string;
+  /** `app` = pedido do CSP 360; `control` = nota da lista "Por Faturamento" do Control (decisão 0054). */
+  source: 'app' | 'control';
+  /** Número do pedido no ERP; só na nota do Control. */
+  order_number: string | null;
+  brand: Brand;
+  /** Código do cliente no CSP 360; nulo na nota do Control. */
+  customer_code: string | null;
+  /** 1º pedido de quem virou cliente novo no mês; nulo na nota do Control (ela não diz o cliente). */
+  is_new_customer: boolean | null;
+  /** De onde veio o cliente (primeiro contato, decisão 0031); nulo sem lead. */
+  origin: LeadSource | null;
+  seller: {
+    code: string;
+    nickname: string | null;
+    name: string | null;
+    kind: Exclude<ApiSellerKind, 'none'>;
+  } | null;
+  total_cents: number;
+  pieces: number | null;
+  is_invoiced: boolean;
+}
+
+/** `api.kpi_month_sales`: todos os pedidos de um mês, do mais novo ao mais antigo, e os totais feitos no banco. */
+export interface ApiMonthSales {
+  /** `AAAA-MM` */
+  month: string;
+  /** Os meses que dá para escolher, do mais novo ao mais antigo. */
+  months: string[];
+  today: string;
+  is_partial: boolean;
+  order_kind: 'sent' | 'invoiced';
+  has_data: boolean;
+  coverage: { csp360: boolean };
+  /** As marcas cujo faturado do mês veio da lista do Control. */
+  control_brands: Brand[];
+  totals: {
+    orders: number;
+    total_cents: number;
+    /** Nulo quando o mês tem nota do Control ("Sem dados"). */
+    new_customer_orders: number | null;
+    new_customer_total_cents: number | null;
+    invoiced_orders: number;
+    invoiced_total_cents: number;
+  } | null;
+  orders: ApiMonthSale[] | null;
+  crm_read_at: string | null;
+  updated_at: string | null;
+}
+
 /** Uma célula da matriz marca × canal da Chegada de clientes (CH5); `platform` nulo = "Todos os canais". */
 export interface ApiKpiAcquisitionCell {
   platform: Platform | null;

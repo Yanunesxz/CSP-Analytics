@@ -21,6 +21,7 @@ import {
   Plug,
   Search,
   Settings,
+  ShoppingCart,
   Sparkles,
   Stethoscope,
   Sun,
@@ -59,6 +60,7 @@ export const GRUPOS_DO_MENU: Grupo[] = [
     itens: [
       { para: '/', rotulo: 'Visão geral', icone: LayoutGrid, fim: true, acao: 'ver_painel' },
       { para: '/resumo', rotulo: 'Resumo simples', icone: FileText },
+      { para: '/vendas', rotulo: 'Vendas do mês', icone: ShoppingCart, acao: 'ver_painel' },
     ],
   },
   {
