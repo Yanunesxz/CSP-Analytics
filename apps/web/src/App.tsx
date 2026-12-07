@@ -34,7 +34,8 @@ function Pagina({ caminho, children }: { caminho: string; children: ReactNode })
   const acao = ROTAS_PROTEGIDAS[caminho];
   const desvio = caminho === '/' ? '/resumo' : undefined;
   // No modo Supabase, a tela que ainda lê só os dados de exemplo diz isso, em vez de "ligue o conector".
-  const tela = modoDeAcesso() === 'supabase' && telaSemBanco(location.pathname) ? <AindaSemBanco /> : children;
+  const tela =
+    modoDeAcesso() === 'supabase' && telaSemBanco(location.pathname) ? <AindaSemBanco /> : children;
   const conteudo = acao ? (
     <RotaProtegida acao={acao} desvio={desvio}>
       {tela}

@@ -33,10 +33,6 @@ export const ANCORA_DA_LISTA_DA_BASE = 'lista-de-clientes';
  * (que confunde: o CSP 360 e a Meta já estão ligados). Quando a tela passar a ler uma função `api.*`, sai daqui.
  */
 export const TELAS_SEM_BANCO: Readonly<Partial<Record<Rota, { onde: string; para: Rota | null }>>> = {
-  '/chegada': {
-    onde: 'Os interessados e os clientes novos do CSP 360, com a origem de cada um, já aparecem no Resumo simples.',
-    para: '/resumo',
-  },
   '/base': {
     onde: 'Os clientes novos e os pedidos de quem já comprava já aparecem no Resumo simples.',
     para: '/resumo',

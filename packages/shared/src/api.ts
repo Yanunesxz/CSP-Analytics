@@ -3,7 +3,15 @@
  * como o banco devolve; a tela traduz pelo `labels.ts`. Número sem base vem `null` ("Sem dados"), nunca 0.
  */
 
-import type { Brand, ConnectorStatus, GeoSource, IgMediaType, LeadSource, Platform } from './types';
+import type {
+  Brand,
+  ConnectorStatus,
+  GeoSource,
+  IgMediaType,
+  LeadSource,
+  LeadStage,
+  Platform,
+} from './types';
 
 /** Número com comparação: o valor de até agora e a variação só com os dias completos da fonte. */
 export interface ApiMetric {
@@ -345,4 +353,61 @@ export interface ApiKpiDays {
   /** A última leitura boa do CSP 360: antes de hoje, os leads de hoje ainda não chegaram. */
   crm_read_at: string | null;
   updated_at: string | null;
+}
+
+/** Uma célula da matriz marca × canal da Chegada de clientes (CH5); `platform` nulo = "Todos os canais". */
+export interface ApiKpiAcquisitionCell {
+  platform: Platform | null;
+  investment: ApiMetric;
+  leads: ApiMetric;
+  cost_per_lead: ApiMetric;
+  new_customers: ApiMetric;
+  cost_per_new_customer: ApiMetric;
+}
+
+/** Leads de um grupo no período e quantos já viraram cliente (CH11 a CH14). */
+export interface ApiKpiAcquisitionGroup {
+  leads: number;
+  converted: number;
+  rate: number | null;
+  days?: number | null;
+}
+
+/** `api.kpi_acquisition` (Chegada de clientes, metricas.md seção 6.2). Nulo = "Sem dados". */
+export interface ApiKpiAcquisition {
+  period: ApiPeriod;
+  coverage: { ads: boolean; csp360: boolean; instagram?: boolean };
+  has_data: boolean;
+  updated_at: string | null;
+  leads: ApiMetric;
+  new_customers: ApiMetric;
+  cost_per_new_customer: ApiMetric;
+  /** Por que o custo não se aplica (decisão 0032); nulo quando se aplica. */
+  cost_not_applicable: 'origin' | 'sales_rep' | null;
+  lead_to_customer_rate: ApiMetric;
+  converted_leads: number | null;
+  /** Nula quando o custo não se aplica. Linhas: as marcas e, em "As duas", `brand` nulo por último. */
+  matrix: {
+    platforms: Array<Platform | null>;
+    rows: Array<{ brand: Brand | null; cells: ApiKpiAcquisitionCell[] }>;
+  } | null;
+  funnel: Array<{
+    stage: LeadStage;
+    total: ApiMetric;
+    from_previous: number | null;
+    from_total: number | null;
+  }>;
+  days_to_first_order: number | null;
+  leads_without_brand: number | null;
+  by_origin: Array<ApiKpiAcquisitionGroup & { origin: LeadSource }>;
+  /** Só em "As duas"; cada marca inclui os leads sem marca (decisão 0003). */
+  by_brand: Array<ApiKpiAcquisitionGroup & { brand: Brand }>;
+  cohort: Array<ApiKpiAcquisitionGroup & { month: string }>;
+  /** `name` = apelido do dono, senão o nome do CRM, senão o código (decisões 0046 e 0047). */
+  by_sales_rep: Array<ApiKpiAcquisitionGroup & { sales_rep: string; name: string }>;
+  leads_without_sales_rep: number | null;
+  options: {
+    campaigns: Array<{ value: string; label: string }>;
+    sales_reps: Array<{ value: string; label: string }>;
+  };
 }

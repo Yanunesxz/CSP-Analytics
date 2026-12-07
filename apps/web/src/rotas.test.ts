@@ -48,6 +48,7 @@ describe('telas que ainda não leem o banco', () => {
     expect(telaSemBanco('/')).toBeNull();
     expect(telaSemBanco('/resumo')).toBeNull();
     expect(telaSemBanco('/instagram')).toBeNull();
+    expect(telaSemBanco('/chegada')).toBeNull();
     expect(telaSemBanco('/canais/meta/')).not.toBeNull();
   });
 });

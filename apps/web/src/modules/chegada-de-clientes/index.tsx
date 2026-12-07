@@ -13,7 +13,7 @@
 import { Inbox } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { cor, rotulo, type LeadSource } from '@csp-mkt/shared';
+import { cor, rotulo, type ApiKpiAcquisition, type LeadSource } from '@csp-mkt/shared';
 import { PageHeader } from '../../components/layout/pagina';
 import {
   BarraDeFiltros,
@@ -28,7 +28,10 @@ import {
   type ChegadaDeClientes as Chegada,
   type MotivoSemCusto,
 } from '../../data/queries/chegada-de-clientes';
+import { useConsultaDaApi, type ConsultaDaApi } from '../../data/api';
+import { chegadaDaApi } from '../../data/queries/chegada-de-clientes-api';
 import { useConsulta } from '../../data/store';
+import { modoDeAcesso } from '../../lib/auth';
 import { numero, percentual, plural } from '../../lib/format';
 import { useFiltros } from '../../lib/url-state';
 import { Coorte } from './Coorte';
@@ -55,8 +58,22 @@ const NOTA_SEM_CUSTO: Record<MotivoSemCusto, string> = {
   origem: 'Só canal pago tem investimento.',
 };
 
+/** Modo Supabase: a tela vem de api.kpi_acquisition (o banco faz toda a conta). */
+function useDoBanco(): ConsultaDaApi<Chegada> {
+  return useConsultaDaApi('kpi_acquisition', chegadaDaApi, (r: ApiKpiAcquisition) => r.updated_at);
+}
+
+/** Modo demonstração: a consulta pura sobre o store. */
+function useDaDemonstracao(): ConsultaDaApi<Chegada> {
+  return { resultado: useConsulta(chegadaDeClientes), recarregar: () => undefined };
+}
+
+// O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
+const DO_BANCO = modoDeAcesso() === 'supabase';
+const useChegada = DO_BANCO ? useDoBanco : useDaDemonstracao;
+
 export default function ChegadaDeClientes() {
-  const r = useConsulta(chegadaDeClientes);
+  const { resultado: r, recarregar } = useChegada();
   const { filtros, ativos, limpar, linkCom } = useFiltros();
   const { hash } = useLocation();
 
@@ -94,10 +111,20 @@ export default function ChegadaDeClientes() {
       </div>
       <Tela
         resultado={r}
-        vazio={{
-          titulo: 'Nenhum lead ainda',
-          texto: 'Os leads chegam do CSP 360 pelo conector. Veja se ele está ligado em Conectores.',
-        }}
+        aoTentarDeNovo={DO_BANCO && !filtros.estado ? recarregar : undefined}
+        vazio={
+          DO_BANCO
+            ? {
+                titulo: 'Nenhum lead ainda',
+                texto:
+                  'Os leads chegam do CSP 360 três vezes por dia. Assim que a primeira leitura terminar, eles aparecem aqui.',
+                acao: null,
+              }
+            : {
+                titulo: 'Nenhum lead ainda',
+                texto: 'Os leads chegam do CSP 360 pelo conector. Veja se ele está ligado em Conectores.',
+              }
+        }
       >
         {(c, estado) => (
           <Conteudo
