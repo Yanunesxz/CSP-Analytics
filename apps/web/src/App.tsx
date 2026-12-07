@@ -6,10 +6,13 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROTAS_PROTEGIDAS } from '@csp-mkt/shared';
+import { AindaSemBanco } from './components/layout/AindaSemBanco';
 import { LimiteDeErro } from './components/layout/LimiteDeErro';
 import { RotaProtegida } from './components/layout/RotaProtegida';
 import { Shell } from './components/layout/Shell';
 import { Esqueleto } from './components/ui/Esqueleto';
+import { modoDeAcesso } from './lib/auth';
+import { telaSemBanco } from './rotas';
 
 const VisaoGeral = lazy(() => import('./modules/visao-geral'));
 const ResumoSimples = lazy(() => import('./modules/resumo-simples'));
@@ -30,12 +33,14 @@ function Pagina({ caminho, children }: { caminho: string; children: ReactNode })
   const location = useLocation();
   const acao = ROTAS_PROTEGIDAS[caminho];
   const desvio = caminho === '/' ? '/resumo' : undefined;
+  // No modo Supabase, a tela que ainda lê só os dados de exemplo diz isso, em vez de "ligue o conector".
+  const tela = modoDeAcesso() === 'supabase' && telaSemBanco(location.pathname) ? <AindaSemBanco /> : children;
   const conteudo = acao ? (
     <RotaProtegida acao={acao} desvio={desvio}>
-      {children}
+      {tela}
     </RotaProtegida>
   ) : (
-    children
+    tela
   );
   return (
     <LimiteDeErro chave={location.pathname}>
