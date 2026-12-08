@@ -272,6 +272,71 @@
   max-width: var(--content-narrow);
 }
 
+/* Conferir: o boleto ao lado dos campos; abaixo de 720px de área, o boleto em cima */
+.mkt-enviar-boleto:has(.mkt-conferir) {
+  max-width: none;
+}
+
+.mkt-conferir {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.mkt-ver-arquivo {
+  position: sticky;
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.mkt-ver-arquivo img {
+  display: block;
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: zoom-in;
+}
+
+.mkt-ver-arquivo__vazio {
+  display: grid;
+  place-items: center;
+  gap: var(--space-2);
+  min-height: 240px;
+  padding: var(--space-4);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.mkt-ver-arquivo__nome {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (max-width: 720px) {
+  .mkt-conferir {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mkt-ver-arquivo {
+    position: static;
+  }
+
+  .mkt-ver-arquivo img {
+    max-height: 50dvh;
+  }
+}
+
 /* "Tirar foto": abre a câmera direto no celular (no computador, a escolha de imagem) */
 .mkt-tirar-foto {
   justify-self: start;
