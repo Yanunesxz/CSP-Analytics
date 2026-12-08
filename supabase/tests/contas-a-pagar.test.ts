@@ -585,3 +585,25 @@ describe('boletos com pendência (pedido do dono em 08/12)', () => {
     });
   });
 });
+
+describe('excluir boleto (pedido do dono em 08/12)', () => {
+  it('apaga o em aberto guardando a cópia; o pago não se apaga', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const a = await boleto(s, { file_path: ARQ('boletos', 1), amount_cents: 1000 });
+      const quando = await s.valor<string>(`select updated_at::text from mkt.ap_bills where id = $1`, [a.id]);
+      expect(
+        (await s.erro('PT409', `select api.ap_delete_bill($1, now() - interval '1 day')`, [a.id])).message,
+      ).toBe('CAP-409');
+      expect(await s.valor(`select api.ap_delete_bill($1, $2)`, [a.id, quando])).toEqual({ code: a.code });
+      expect((await s.erro('PT404', `select api.ap_delete_bill($1, $2)`, [a.id, quando])).message).toBe(
+        'CAP-404',
+      );
+      await s.como(postgres);
+      expect(
+        await s.valor(`select snapshot->>'code' from mkt.ap_deleted_bills where bill_id = $1`, [a.id]),
+      ).toBe(a.code);
+    });
+  });
+});

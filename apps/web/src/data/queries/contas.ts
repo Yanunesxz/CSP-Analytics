@@ -382,6 +382,8 @@ export function mensagemDoErro(codigo: string, detalhe?: string | null): string 
   if (codigo === 'CAP-409' && detalhe === 'stale')
     return 'Outra pessoa alterou este boleto. Feche e abra de novo.';
   if (codigo === 'CAP-409' && detalhe === 'already_paid') return 'Este boleto já está pago.';
+  if (codigo === 'CAP-409' && detalhe === 'cannot_delete')
+    return 'Boleto pago ou com comprovante não se exclui: ele já é histórico do caixa.';
   if (codigo === 'CAP-409' && detalhe) return `Este arquivo já foi enviado: ${detalhe}.`;
   if (codigo === 'CAP-409') return 'Este arquivo já foi enviado.';
   if (codigo === 'CAP-403') return 'Seu papel não pode fazer isso. Peça ao dono.';

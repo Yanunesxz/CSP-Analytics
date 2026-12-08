@@ -380,6 +380,11 @@ export default function ContasAPagar() {
             avisar(`Boleto ${codigo} atualizado.`);
             recarregarTudo();
           }}
+          aoExcluir={(codigo) => {
+            setJanela(null);
+            avisar(`Boleto ${codigo} excluído.`);
+            recarregarTudo();
+          }}
         />
       ) : null}
       {janela !== null && janela !== 'comprovantes' && 'anexar' in janela ? (

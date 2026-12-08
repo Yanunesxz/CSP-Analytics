@@ -8,9 +8,15 @@
 --     o mesmo beneficiário, pela mesma regra de api.ap_check_duplicate).
 --   - api.ap_list ganha a aba 'issues' (em aberto com alguma pendência), o campo issues em cada boleto e a contagem
 --     counts.issues. A tela passa a deixar salvar mesmo com pendência, e o boleto aparece destacado em Pendentes.
+--   - Excluir boleto (pedido do dono: "deixe opçao de exluir boleto tbm"): api.ap_delete_bill(id, updated_at), para quem
+--     envia ou confere (edit_payables), só em boleto não pago e sem comprovante ligado, com a trava otimista. Antes de
+--     apagar, guarda a linha inteira em mkt.ap_deleted_bills (quem, quando e o boleto em jsonb); o arquivo fica no
+--     bucket.
 -- Risco: baixo. Uma função nova de leitura e a lista ganha uma aba e um campo; nada muda nas tabelas.
 -- Como reverter (só no projeto de teste, antes de produção, e depois de reverter as migrações seguintes):
 --   reaplicar api.ap_list de 20261208120000_contas_a_pagar.sql;
+--   drop function api.ap_delete_bill(uuid, timestamptz);
+--   drop table mkt.ap_deleted_bills;
 --   drop function mkt.ap_bill_issues(mkt.ap_bills);
 -- Conferir (como o dono, no SQL Editor):
 --   select api.ap_list('{"tab": "issues"}');
@@ -112,3 +118,44 @@ begin
                             'month', to_char(v_month, 'YYYY-MM'), 'bills', v_bills, 'receipts', v_receipts,
                             'counts', v_counts);
 end $$;
+
+create table if not exists mkt.ap_deleted_bills (
+  id uuid primary key default gen_random_uuid(),
+  bill_id uuid not null,
+  code text not null,
+  snapshot jsonb not null,
+  deleted_by uuid references mkt.profiles(id) on delete set null,
+  deleted_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default date_trunc('milliseconds', now())
+);
+alter table mkt.ap_deleted_bills enable row level security;
+revoke all on mkt.ap_deleted_bills from public, anon, authenticated;
+
+create or replace function api.ap_delete_bill(p_id uuid, p_updated_at timestamptz) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  atual mkt.ap_bills;
+begin
+  if not authz.can('edit_payables') then
+    raise sqlstate 'PT403' using message = 'CAP-403';
+  end if;
+  select * into atual from mkt.ap_bills where id = p_id for update;
+  if not found then
+    raise sqlstate 'PT404' using message = 'CAP-404';
+  end if;
+  if p_updated_at is null or atual.updated_at <> p_updated_at then
+    raise sqlstate 'PT409' using message = 'CAP-409', detail = 'stale';
+  end if;
+  -- Pago ou com comprovante ligado não se apaga: é histórico de caixa.
+  if atual.payment_status = 'paid' or exists (select 1 from mkt.ap_receipts r where r.bill_id = p_id) then
+    raise sqlstate 'PT409' using message = 'CAP-409', detail = 'cannot_delete';
+  end if;
+  insert into mkt.ap_deleted_bills (bill_id, code, snapshot, deleted_by)
+  values (atual.id, atual.code, to_jsonb(atual), auth.uid());
+  delete from mkt.ap_bills where id = p_id;
+  return jsonb_build_object('code', atual.code);
+end $$;
+
+revoke all on function api.ap_delete_bill(uuid, timestamptz) from public, anon;
+grant execute on function api.ap_delete_bill(uuid, timestamptz) to authenticated;

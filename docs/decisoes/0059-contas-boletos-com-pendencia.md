@@ -22,6 +22,10 @@
   boleto"): o envio de comprovantes sai da janela e ganha aba própria, com a área grande, foto, vários e `.zip`.
   "Comprovantes a conferir" mostra só os que não ligaram sozinhos a um boleto, para ligar à mão.
 
+- **Excluir boleto** (pedido do dono: "deixe opçao de exluir boleto tbm"): em Editar, com confirmação, para quem
+  envia ou confere; só boleto em aberto e sem comprovante (pago é histórico do caixa). Antes de apagar, a linha
+  inteira vai para `mkt.ap_deleted_bills`; o arquivo fica no bucket.
+
 ## Por quê
 
 A Paola não pode travar na foto ruim: manda e alguém completa depois, com a lista do que falta à vista.
