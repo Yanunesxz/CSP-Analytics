@@ -31,3 +31,27 @@ export async function textoDoPdf(arquivo: Blob, paginas = 3): Promise<string> {
   await doc.loadingTask.destroy();
   return partes.join('\n');
 }
+
+/** A primeira página do PDF como imagem PNG, para ler por OCR o PDF escaneado (sem texto). */
+export async function imagemDaPrimeiraPagina(arquivo: Blob, escala = 2): Promise<Blob> {
+  const [pdfjs, { default: worker }] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  const tarefa = pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) });
+  try {
+    const doc = await tarefa.promise;
+    const pagina = await doc.getPage(1);
+    const vista = pagina.getViewport({ scale: escala });
+    const tela = document.createElement('canvas');
+    tela.width = Math.ceil(vista.width);
+    tela.height = Math.ceil(vista.height);
+    await pagina.render({ canvas: tela, viewport: vista }).promise;
+    return await new Promise<Blob>((ok, erro) =>
+      tela.toBlob((b) => (b ? ok(b) : erro(new Error('canvas'))), 'image/png'),
+    );
+  } finally {
+    await tarefa.destroy();
+  }
+}

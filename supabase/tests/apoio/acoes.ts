@@ -129,6 +129,16 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.ap_link_receipt(uuid,uuid)',
     chamada: `select api.ap_link_receipt('${ZERO}', null)`,
   },
+  ap_attach_receipt: {
+    assinatura: 'api.ap_attach_receipt(uuid,jsonb)',
+    chamada: `select api.ap_attach_receipt('${ZERO}', '{}')`,
+  },
+  ap_update_receipt: {
+    assinatura: 'api.ap_update_receipt(uuid,jsonb)',
+    chamada: `select api.ap_update_receipt('${ZERO}', '{}')`,
+  },
+  ap_suggest: { assinatura: 'api.ap_suggest(jsonb)', chamada: `select api.ap_suggest('{}')` },
+  ap_ai_ticket: { assinatura: 'api.ap_ai_ticket(text)', chamada: `select api.ap_ai_ticket('x')` },
   ap_mark_informed: {
     assinatura: 'api.ap_mark_informed(uuid,boolean)',
     chamada: `select api.ap_mark_informed('${ZERO}', false)`,

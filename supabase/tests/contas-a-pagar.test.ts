@@ -233,6 +233,123 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
+  it('foto e print sobem; o comprovante anexado no boleto liga na hora, e o agendamento não grava nada', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 1);
+      const foto = 'comprovantes/2026/12/00000000-0000-4000-8000-0000000000f1.jpg';
+      // Como quem sobe: foto e print entram; outro tipo de arquivo não.
+      await s.como(usuario(FINANCEIRO));
+      await s.exec(`insert into storage.objects (bucket_id, name) values ('contas-a-pagar', '${foto}')`);
+      await s.erro(
+        '42501',
+        `insert into storage.objects (bucket_id, name)
+         values ('contas-a-pagar', 'comprovantes/2026/12/00000000-0000-4000-8000-0000000000f2.exe')`,
+      );
+      const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
+      const print = { file_path: foto, paid_on: '2026-12-10', amount_cents: 48900, payee: 'Wesley' };
+      // Só quem confere anexa no boleto.
+      expect(
+        (await s.erro('PT403', `select api.ap_attach_receipt($1, $2)`, [b.id, JSON.stringify(print)]))
+          .message,
+      ).toBe('CAP-403');
+
+      await s.como(usuario(DONO));
+      const agendado = await s.erro('PT422', `select api.ap_attach_receipt($1, $2)`, [
+        b.id,
+        JSON.stringify({ ...print, is_scheduled: true }),
+      ]);
+      expect(agendado.detail).toBe('not_a_payment');
+      expect(await s.valor(`select count(*)::int from mkt.ap_receipts`)).toBe(0);
+
+      // Valor diferente do boleto (juros) e nome diferente: liga porque a pessoa escolheu o boleto.
+      const r = await s.valor<{ code: string; link_status: string; bill_code: string }>(
+        `select api.ap_attach_receipt($1, $2)`,
+        [b.id, JSON.stringify(print)],
+      );
+      expect(r.link_status).toBe('confirmed');
+      expect(r.bill_code).toBe(b.code);
+      expect(await s.valor(`select paid_cents::int from mkt.ap_bills where id = $1`, [b.id])).toBe(48900);
+      // O mesmo boleto não recebe um segundo comprovante.
+      const outro = 'comprovantes/2026/12/00000000-0000-4000-8000-0000000000f3.png';
+      await s.exec(`insert into storage.objects (bucket_id, name) values ('contas-a-pagar', '${outro}')`);
+      const pago = await s.erro('PT409', `select api.ap_attach_receipt($1, $2)`, [
+        b.id,
+        JSON.stringify({ ...print, file_path: outro }),
+      ]);
+      expect(pago.detail).toBe('already_paid');
+    });
+  });
+
+  it('a foto lida pela metade fica "A conferir"; completar o valor e a data liga sozinho', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 1);
+      await s.como(usuario(FINANCEIRO));
+      const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
+      const metade = await comprovante(s, { file_path: ARQ('comprovantes', 1), payee: 'Enel' });
+      expect(metade.link_status).not.toBe('auto_linked');
+      const r = await s.valor<{ link_status: string; bill_code: string }>(
+        `select api.ap_update_receipt($1, $2)`,
+        [metade.id, JSON.stringify({ paid_on: '2026-12-10', amount_cents: 48731 })],
+      );
+      expect(r.link_status).toBe('auto_linked');
+      expect(r.bill_code).toBe(b.code);
+      // Ligado não muda mais por aqui.
+      const ligado = await s.erro('PT409', `select api.ap_update_receipt($1, $2)`, [
+        metade.id,
+        '{"amount_cents": 1}',
+      ]);
+      expect(ligado.detail).toBe('linked');
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_update_receipt($1, '{}')`, [metade.id]);
+    });
+  });
+
+  it('aprende: a categoria pelo beneficiário e a empresa pelo CNPJ do pagador', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const vazio = await s.valor<{ category: string | null; company: string | null }>(
+        `select api.ap_suggest($1)`,
+        [JSON.stringify({ beneficiary_doc: '61.695.227/0001-93', payer_doc: '11222333000181' })],
+      );
+      expect(vazio).toEqual({ category: null, company: null });
+      await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        company: 'plumene',
+        category: 'electricity',
+        beneficiary: 'Enel',
+        beneficiary_doc: '61695227000193',
+        payer_doc: '11.222.333/0001-81',
+      });
+      const sabe = await s.valor<{ category: string; company: string }>(`select api.ap_suggest($1)`, [
+        JSON.stringify({ beneficiary_doc: '61.695.227/0001-93', payer_doc: '11222333000181' }),
+      ]);
+      expect(sabe).toEqual({ category: 'electricity', company: 'plumene' });
+      // Sem CNPJ, pelo nome.
+      expect(
+        await s.valor(`select api.ap_suggest($1) ->> 'category'`, [JSON.stringify({ beneficiary: 'ENEL' })]),
+      ).toBe('electricity');
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_suggest('{}')`);
+    });
+  });
+
+  it('leitura pela IA: quem envia pode, com teto de 300 por dia', async () => {
+    await caso(db, postgres, async (s) => {
+      await s.como(usuario(FINANCEIRO));
+      expect(await s.valor(`select api.ap_ai_ticket('boleto') ->> 'today'`)).toBe('1');
+      await s.erro('PT422', `select api.ap_ai_ticket('foto')`);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_ai_ticket('boleto')`);
+      await s.como(postgres);
+      await s.exec(
+        `insert into mkt.ap_ai_reads (kind, created_by) select 'comprovante', created_by from mkt.ap_ai_reads, generate_series(1, 299)`,
+      );
+      await s.como(usuario(DONO));
+      await s.erro('PT429', `select api.ap_ai_ticket('comprovante')`);
+    });
+  });
+
   it('mesma linha digitável liga mesmo com o nome diferente', async () => {
     await caso(db, postgres, async (s) => {
       await arquivos(s, 1);

@@ -34,3 +34,6 @@ Thumbs.db
 
 # Claude Code: preferências locais de cada máquina
 .claude/settings.local.json
+
+# Leitura de foto do Contas a Pagar: copiada de node_modules antes do dev e do build
+apps/web/public/ocr/

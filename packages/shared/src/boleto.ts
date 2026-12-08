@@ -232,6 +232,72 @@ export type SituacaoDoVinculo = (typeof SITUACOES_DO_VINCULO)[number];
 const LINHA_NO_TEXTO =
   /\b8\d{3}[\d .-]{40,70}\d\b|\b\d{5}[.\s]?\d{5}\s+\d{5}[.\s]?\d{6}\s+\d{5}[.\s]?\d{6}\s+\d\s+\d{14}\b/g;
 const DATA = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
+
+/**
+ * A linha digitável no texto: primeiro no formato impresso; depois, para foto e papel lidos por OCR (pontos e espaços
+ * trocados, linha quebrada), só os números de cada linha e de duas linhas juntas; o código de barras de 44 números
+ * também vale. Só conta o que fecha os dígitos verificadores. `invalida`: achou o tamanho certo, mas não fecha.
+ */
+export function procurarLinha(
+  texto: string,
+  hoje: Date = new Date(),
+): { linha: LinhaLida | null; invalida: boolean } {
+  let invalida = false;
+  for (const m of texto.matchAll(LINHA_NO_TEXTO)) {
+    const lida = lerLinhaDigitavel(m[0], hoje);
+    if (typeof lida !== 'string') return { linha: lida, invalida: false };
+    if (lida === 'digito') invalida = true;
+  }
+  const linhas = texto.split(/\r?\n/).map(soDigitos);
+  const tentativas = [...linhas, ...linhas.slice(1).map((l, i) => `${linhas[i] ?? ''}${l}`)];
+  for (const digitos of tentativas) {
+    let candidata: string | null = null;
+    if (digitos.length === 47 || (digitos.length === 48 && digitos.startsWith('8'))) candidata = digitos;
+    else if (digitos.length === 44)
+      candidata = digitos.startsWith('8')
+        ? linhaDoCodigoDeArrecadacao(digitos)
+        : linhaDoCodigoBancario(digitos);
+    if (!candidata) continue;
+    const lida = lerLinhaDigitavel(candidata, hoje);
+    if (typeof lida !== 'string') {
+      // O código de barras bancário não tem DV por campo: confere o DV geral, senão é número qualquer de 44.
+      if (digitos.length === 44 && !digitos.startsWith('8') && lida.codigoDeBarras !== digitos) continue;
+      return { linha: lida, invalida: false };
+    }
+    if (lida === 'digito') invalida = true;
+  }
+  return { linha: null, invalida };
+}
+
+/** Palavras do beneficiário ou do texto que dizem a categoria; o que o dono já classificou vem antes (no banco). */
+const CATEGORIA_POR_PALAVRA: ReadonlyArray<[RegExp, CategoriaDeConta]> = [
+  [
+    /\b(saneamento|sabesp|copasa|sanepar|cedae|embasa|compesa|casan|corsan|caesb|cagece|saae|[aá]gua e esgoto|[aá]guas de)\b/i,
+    'water',
+  ],
+  [
+    /\b(energia|el[eé]trica|enel|cemig|copel|light|cpfl|celesc|equatorial|neoenergia|coelba|energisa|eletropaulo|elektro|edp)\b/i,
+    'electricity',
+  ],
+  [/\b(telef[oô]nica|telecom|internet|vivo|claro|tim|oi s\.?a|net servi[cç]os|fibra)\b/i, 'phone_internet'],
+  [/\b(aluguel|loca[cç][aã]o do im[oó]vel|imobili[aá]ria|condom[ií]nio)\b/i, 'rent'],
+  [
+    /\b(simples nacional|documento de arrecada[cç][aã]o|darf|das\b|gps|fgts|receita federal|prefeitura|iptu|icms|gare|sefaz|detran|tributo)/i,
+    'taxes',
+  ],
+  [/\b(transportadora|transportes|log[ií]stica|frete|correios|jadlog|braspress|total express)\b/i, 'freight'],
+  [/\b(aviamentos?|el[aá]sticos?|bot[oõ]es|z[ií]peres?|linhas e fios|etiquetas?)\b/i, 'trims'],
+  [
+    /\b(software|sistemas?|licen[cç]a|assinatura|cloud|hospedagem|google|microsoft|bling|tiny|omie)\b/i,
+    'software',
+  ],
+];
+
+export function categoriaPorPalavra(texto: string | null | undefined): CategoriaDeConta | null {
+  if (!texto) return null;
+  for (const [padrao, categoria] of CATEGORIA_POR_PALAVRA) if (padrao.test(texto)) return categoria;
+  return null;
+}
 const VALOR = /R\$\s*([\d.]{1,15},\d{2})/;
 const CNPJ = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/;
 
@@ -275,23 +341,17 @@ export interface BoletoDoPdf {
   linhaInvalida: boolean;
   beneficiario: string | null;
   cnpjDoBeneficiario: string | null;
+  /** CNPJ de quem paga (o "Pagador"): diz de qual das empresas é o boleto. */
+  cnpjDoPagador: string | null;
   vencimento: string | null;
   valorCentavos: number | null;
 }
 
 /** Tira do texto do PDF o que der; o que não achar fica `null` ("A cadastrar" na tela, nunca inventado). */
 export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): BoletoDoPdf {
-  let linha: LinhaLida | null = null;
-  let linhaInvalida = false;
-  for (const m of texto.matchAll(LINHA_NO_TEXTO)) {
-    const lida = lerLinhaDigitavel(m[0], hoje);
-    if (typeof lida === 'string') {
-      if (lida === 'digito') linhaInvalida = true;
-      continue;
-    }
-    linha = lida;
-    break;
-  }
+  const achada = procurarLinha(texto, hoje);
+  const linha = achada.linha;
+  const linhaInvalida = achada.invalida;
   const beneficiarioBruto = depoisDe(texto, /benefici[aá]rio|cedente/i);
   const cnpjNaLinha = beneficiarioBruto ? CNPJ.exec(beneficiarioBruto) : null;
   const beneficiario = beneficiarioBruto
@@ -306,12 +366,15 @@ export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): Boleto
   const cnpj = cnpjNaLinha?.[0] ?? (cnpjDepois ? CNPJ.exec(cnpjDepois)?.[0] : undefined) ?? null;
   const vencTexto = depoisDe(texto, /vencimento/i);
   const valorTexto = depoisDe(texto, /valor (do documento|cobrado|a pagar|total)/i);
+  const pagadorBruto = depoisDe(texto, /\b(pagador|sacado)\b/i);
+  const cnpjDoPagador = pagadorBruto ? (CNPJ.exec(pagadorBruto)?.[0] ?? null) : null;
   const valorM = valorTexto ? (VALOR.exec(valorTexto) ?? /([\d.]{1,15},\d{2})/.exec(valorTexto)) : null;
   return {
     linha,
     linhaInvalida: !linha && linhaInvalida,
     beneficiario,
     cnpjDoBeneficiario: cnpj ? soDigitos(cnpj) : null,
+    cnpjDoPagador: cnpjDoPagador ? soDigitos(cnpjDoPagador) : null,
     vencimento: linha?.vencimento ?? dataIso(vencTexto ? DATA.exec(vencTexto) : null),
     valorCentavos: linha?.valorCentavos ?? (valorM?.[1] ? centavosDoTexto(valorM[1]) : null),
   };
@@ -335,19 +398,14 @@ const ID_PIX = /E\d{20}[A-Za-z0-9]{11}/;
 export function lerComprovanteDoTexto(texto: string, hoje: Date = new Date()): ComprovanteDoPdf {
   // O id às vezes quebra de linha no PDF: tenta no texto e, sem achar, no texto sem espaços.
   const pix = ID_PIX.exec(texto) ?? ID_PIX.exec(texto.replace(/\s+/g, ''));
-  let linha: string | null = null;
-  for (const m of texto.matchAll(LINHA_NO_TEXTO)) {
-    const lida = lerLinhaDigitavel(m[0], hoje);
-    if (typeof lida !== 'string') {
-      linha = lida.linha;
-      break;
-    }
-  }
+  const linha = procurarLinha(texto, hoje).linha?.linha ?? null;
   const valorTexto = depoisDe(texto, /\bvalor\b/i);
-  const valorM = (valorTexto ? VALOR.exec(valorTexto) : null) ?? VALOR.exec(texto);
+  const valorM =
+    (valorTexto ? (VALOR.exec(valorTexto) ?? /([\d.]{1,15},\d{2})/.exec(valorTexto)) : null) ??
+    VALOR.exec(texto);
   const dataTexto = depoisDe(
     texto,
-    /data (do pagamento|da transa[cç][aã]o|de pagamento|e hora)|pago em|realizado em/i,
+    /data (do pagamento|da transa[cç][aã]o|de pagamento|do d[eé]bito|de d[eé]bito|e hora|da opera[cç][aã]o)|pago em|realizado em|debitado em/i,
   );
   const recebedor = depoisDe(texto, /\b(para|destino|recebedor|favorecido|benefici[aá]rio)\b/i);
   return {
@@ -357,5 +415,81 @@ export function lerComprovanteDoTexto(texto: string, hoje: Date = new Date()): C
     recebedor: recebedor ? recebedor.replace(CNPJ, '').trim().slice(0, 120) || null : null,
     linha,
     agendado: /\bagendad[oa]\b|\bagendamento\b/i.test(texto),
+  };
+}
+
+/**
+ * O que a IA leu de uma foto ou papel (decisão 0057): a reserva quando a leitura grátis não acha. Tudo pode vir
+ * `null`. Nada daqui entra sem conferência: a linha digitável só vale se os dígitos fecharem, e o valor e o
+ * vencimento que a linha traz vencem os que a IA leu.
+ */
+export interface BoletoDaIa {
+  linha_digitavel: string | null;
+  valor_centavos: number | null;
+  vencimento: string | null;
+  beneficiario: string | null;
+  cnpj_beneficiario: string | null;
+  cnpj_pagador: string | null;
+  categoria: CategoriaDeConta | null;
+  descricao: string | null;
+}
+
+export interface ComprovanteDaIa {
+  linha_digitavel: string | null;
+  valor_centavos: number | null;
+  data_pagamento: string | null;
+  quem_recebeu: string | null;
+  id_pix: string | null;
+  agendado: boolean;
+}
+
+const DATA_ISO = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function dataDaIa(texto: string | null): string | null {
+  return texto && DATA_ISO.test(texto) ? texto : null;
+}
+
+function centavosDaIa(valor: number | null): number | null {
+  return valor !== null && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+}
+
+function documentoDaIa(texto: string | null): string | null {
+  const d = soDigitos(texto ?? '');
+  return d.length === 14 || d.length === 11 ? d : null;
+}
+
+function nomeDaIa(texto: string | null): string | null {
+  const t = (texto ?? '').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, 120) : null;
+}
+
+/** Completa a leitura grátis com a da IA, só onde ela ficou em branco; a linha que fecha manda no valor e na data. */
+export function juntarBoletoDaIa(lido: BoletoDoPdf, ia: BoletoDaIa, hoje: Date = new Date()): BoletoDoPdf {
+  const daIa = lido.linha ? null : procurarLinha(ia.linha_digitavel ?? '', hoje);
+  const linha = lido.linha ?? daIa?.linha ?? null;
+  return {
+    linha,
+    linhaInvalida: linha ? false : lido.linhaInvalida || (daIa?.invalida ?? false),
+    beneficiario: lido.beneficiario ?? nomeDaIa(ia.beneficiario),
+    cnpjDoBeneficiario: lido.cnpjDoBeneficiario ?? documentoDaIa(ia.cnpj_beneficiario),
+    cnpjDoPagador: lido.cnpjDoPagador ?? documentoDaIa(ia.cnpj_pagador),
+    vencimento: lido.vencimento ?? linha?.vencimento ?? dataDaIa(ia.vencimento),
+    valorCentavos: lido.valorCentavos ?? linha?.valorCentavos ?? centavosDaIa(ia.valor_centavos),
+  };
+}
+
+export function juntarComprovanteDaIa(
+  lido: ComprovanteDoPdf,
+  ia: ComprovanteDaIa,
+  hoje: Date = new Date(),
+): ComprovanteDoPdf {
+  const pix = ia.id_pix ? ID_PIX.exec(ia.id_pix.replace(/\s+/g, '')) : null;
+  return {
+    idPix: lido.idPix ?? pix?.[0] ?? null,
+    valorCentavos: lido.valorCentavos ?? centavosDaIa(ia.valor_centavos),
+    pagoEm: lido.pagoEm ?? dataDaIa(ia.data_pagamento),
+    recebedor: lido.recebedor ?? nomeDaIa(ia.quem_recebeu),
+    linha: lido.linha ?? procurarLinha(ia.linha_digitavel ?? '', hoje).linha?.linha ?? null,
+    agendado: lido.agendado || ia.agendado,
   };
 }

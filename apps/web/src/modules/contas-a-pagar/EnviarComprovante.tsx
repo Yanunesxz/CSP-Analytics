@@ -1,16 +1,264 @@
 /**
- * "Enviar comprovante": o PDF do Pix ou do pagamento do boleto. O sistema lê valor, data, recebedor e o id do Pix, e o
- * banco liga ao boleto certo sozinho só quando não há dúvida; senão fica "A conferir" (decisão 0056).
+ * Comprovantes (decisões 0056 e 0057). Dois caminhos:
+ *  - "Enviar comprovantes" (lote): o Wesley escolhe vários de uma vez (PDF, foto ou print do papel). O sistema lê
+ *    cada um (texto do PDF, OCR grátis e, se faltar valor ou data, a IA no servidor) e o banco liga ao boleto certo
+ *    sozinho só quando não há dúvida; senão fica "A conferir", onde o dono completa ou escolhe o boleto.
+ *  - "Anexar comprovante" (no boleto pendente): a pessoa já escolheu o boleto; o sistema lê o arquivo, ela confere e
+ *    o vínculo nasce "Conferido".
+ * Pago só com comprovante: não existe mais "pago sem comprovante".
  */
 
-import { FileText, Upload } from 'lucide-react';
+import { CircleAlert, CircleCheck, FileText, Upload } from 'lucide-react';
 import { useId, useState, type ChangeEvent } from 'react';
-import { lerComprovanteDoTexto, rotulo, type SituacaoDoVinculo } from '@csp-mkt/shared';
-import { centavosDigitados, valorNoCampo } from '../../data/queries/contas';
-import { textoDoPdf } from '../../lib/pdf';
+import {
+  juntarComprovanteDaIa,
+  lerComprovanteDoTexto,
+  rotulo,
+  type ComprovanteDoPdf,
+  type SituacaoDoVinculo,
+} from '@csp-mkt/shared';
+import {
+  ARQUIVOS_ACEITOS,
+  centavosDigitados,
+  tipoDoArquivo,
+  valorNoCampo,
+  type Boleto,
+} from '../../data/queries/contas';
+import { data, dinheiro } from '../../lib/format';
+import { lerComIa } from '../../lib/ia';
+import { textoDoArquivo } from '../../lib/leitura';
+import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { Janela } from '../trafego-ia/Janela';
-import { chamar, subirPdf } from './acoes';
-import { avisoDaLeitura, type Leitura } from './EnviarBoleto';
+import { chamar, subirArquivo } from './acoes';
+
+export interface Resultado {
+  codigo: string;
+  vinculo: SituacaoDoVinculo;
+  boleto: string | null;
+}
+
+/** O que dizer depois de salvar: ligado a qual boleto, ou o que falta. */
+export function textoDoResultado(r: Resultado): string {
+  if (r.boleto) return `${r.codigo} ligado ao ${r.boleto}. O boleto ficou pago.`;
+  if (r.vinculo === 'to_review') return `${r.codigo} ficou em "A conferir": o dono escolhe o boleto.`;
+  return `${r.codigo} ${rotulo('apLinkStatus', r.vinculo).toLowerCase()}: nenhum boleto em aberto bate com ele.`;
+}
+
+/** Lê o comprovante de qualquer jeito que vier; a IA só entra quando falta valor ou data. */
+export async function lerComprovante(arquivo: File): Promise<{ lido: ComprovanteDoPdf; comIa: boolean }> {
+  const tipo = tipoDoArquivo(arquivo);
+  const { texto, porImagem } = await textoDoArquivo(arquivo);
+  let lido = lerComprovanteDoTexto(texto);
+  if (lido.valorCentavos !== null && lido.pagoEm !== null) return { lido, comIa: false };
+  const imagem = porImagem ? (tipo?.foto ? arquivo : await imagemDaPrimeiraPagina(arquivo)) : null;
+  const ia = await lerComIa('comprovante', { imagem, texto: porImagem ? null : texto });
+  if (ia) lido = juntarComprovanteDaIa(lido, ia);
+  return { lido, comIa: ia !== null };
+}
+
+function dadosDoComprovante(lido: ComprovanteDoPdf) {
+  return {
+    amount_cents: lido.valorCentavos,
+    paid_on: lido.pagoEm ?? '',
+    payee: lido.recebedor ?? '',
+    pix_id: lido.idPix ?? '',
+    digitable_line: lido.linha ?? '',
+    is_scheduled: lido.agendado,
+  };
+}
+
+type Item =
+  | { estado: 'espera' | 'lendo' | 'salvando'; arquivo: File }
+  | { estado: 'feito'; arquivo: File; texto: string; ligado: boolean }
+  | { estado: 'erro'; arquivo: File; texto: string };
+
+function situacaoDoItem(item: Item): string {
+  if (item.estado === 'feito' || item.estado === 'erro') return item.texto;
+  if (item.estado === 'lendo') return 'Lendo...';
+  if (item.estado === 'salvando') return 'Salvando...';
+  return 'Pronto para enviar';
+}
+
+/** O lote: escolhe vários, envia todos e mostra o que aconteceu com cada um. */
+export function EnviarComprovantes({
+  aoFechar,
+  aoTerminar,
+}: {
+  aoFechar: () => void;
+  aoTerminar: (salvos: number) => void;
+}) {
+  const id = useId();
+  const [itens, setItens] = useState<Item[]>([]);
+  const [enviando, setEnviando] = useState(false);
+  const [tentou, setTentou] = useState(false);
+
+  const escolher = (e: ChangeEvent<HTMLInputElement>) => {
+    const novos = Array.from(e.target.files ?? []).map((arquivo): Item => {
+      if (!tipoDoArquivo(arquivo))
+        return { estado: 'erro', arquivo, texto: 'Tipo de arquivo que não entra. Envie PDF, foto ou print.' };
+      return { estado: 'espera', arquivo };
+    });
+    setItens((atuais) => [...atuais.filter((i) => i.estado !== 'espera'), ...novos]);
+    e.target.value = '';
+  };
+
+  const mudar = (indice: number, item: Item) =>
+    setItens((atuais) => atuais.map((x, i) => (i === indice ? item : x)));
+
+  const salvos = itens.filter((i) => i.estado === 'feito').length;
+  const esperando = itens.filter((i) => i.estado === 'espera').length;
+
+  const enviar = async () => {
+    setTentou(true);
+    if (esperando === 0) {
+      if (salvos > 0) aoTerminar(salvos);
+      return;
+    }
+    setEnviando(true);
+    // Um por vez: o OCR é pesado no celular e o banco liga um de cada vez, sem dois disputarem o mesmo boleto.
+    for (const [indice, item] of itens.entries()) {
+      if (item.estado !== 'espera') continue;
+      const arquivo = item.arquivo;
+      mudar(indice, { estado: 'lendo', arquivo });
+      let lido: ComprovanteDoPdf;
+      try {
+        lido = (await lerComprovante(arquivo)).lido;
+      } catch {
+        lido = lerComprovanteDoTexto('');
+      }
+      mudar(indice, { estado: 'salvando', arquivo });
+      const subida = await subirArquivo('comprovantes', arquivo);
+      if (!subida.ok) {
+        mudar(indice, { estado: 'erro', arquivo, texto: subida.mensagem });
+        continue;
+      }
+      const r = await chamar<{ code: string; link_status: SituacaoDoVinculo; bill_code: string | null }>(
+        'ap_add_receipt',
+        { p: { ...dadosDoComprovante(lido), file_path: subida.dados, file_name: arquivo.name } },
+      );
+      if (!r.ok) {
+        mudar(indice, { estado: 'erro', arquivo, texto: r.mensagem });
+        continue;
+      }
+      const resultado = { codigo: r.dados.code, vinculo: r.dados.link_status, boleto: r.dados.bill_code };
+      const lidos = [
+        lido.valorCentavos !== null ? dinheiro(lido.valorCentavos) : null,
+        lido.pagoEm ? data(lido.pagoEm) : null,
+      ].filter(Boolean);
+      mudar(indice, {
+        estado: 'feito',
+        arquivo,
+        ligado: resultado.boleto !== null,
+        texto: `${textoDoResultado(resultado)}${lidos.length ? ` (${lidos.join(', ')})` : ''}`,
+      });
+    }
+    setEnviando(false);
+  };
+
+  const fechar = () => {
+    if (salvos > 0) aoTerminar(salvos);
+    else aoFechar();
+  };
+
+  const terminou = itens.length > 0 && esperando === 0 && !enviando;
+  const ligados = itens.filter((i) => i.estado === 'feito' && i.ligado).length;
+
+  return (
+    <Janela
+      titulo="Enviar comprovantes"
+      variante="drawer"
+      aoFechar={fechar}
+      aoEnviar={() => void enviar()}
+      sujo={esperando > 0}
+      confirmar={
+        <button className="yn-btn yn-btn--primary" type="submit" disabled={enviando} aria-busy={enviando}>
+          {enviando
+            ? 'Enviando'
+            : esperando > 0
+              ? `Enviar ${esperando === 1 ? '1 comprovante' : `${esperando} comprovantes`}`
+              : 'Concluir'}
+        </button>
+      }
+    >
+      <div className="yn-field">
+        <label className="yn-dropzone mkt-dropzone-grande" htmlFor={`${id}-arquivos`}>
+          <Upload className="yn-icon-24" strokeWidth={1.75} aria-hidden="true" />
+          <strong>Toque para escolher os comprovantes</strong>
+          <span>
+            Pode escolher vários de uma vez: PDF, foto do papel ou print. O sistema acha o boleto de cada um.
+          </span>
+        </label>
+        <input
+          id={`${id}-arquivos`}
+          className="yn-sr-only"
+          type="file"
+          multiple
+          accept={ARQUIVOS_ACEITOS}
+          data-foco-inicial
+          disabled={enviando}
+          onChange={escolher}
+          aria-describedby={tentou && itens.length === 0 ? `${id}-erro` : undefined}
+        />
+        {tentou && itens.length === 0 ? (
+          <span className="yn-error" id={`${id}-erro`}>
+            Escolha pelo menos um comprovante.
+          </span>
+        ) : null}
+      </div>
+
+      {terminou && salvos > 0 ? (
+        <div className="yn-alert" data-tone={ligados === salvos ? 'success' : 'info'} role="status">
+          <CircleCheck strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <strong className="yn-alert__title">
+              {salvos === 1 ? '1 comprovante enviado' : `${salvos} comprovantes enviados`}
+            </strong>
+            {ligados === salvos
+              ? 'Todos ligados ao boleto certo.'
+              : `${ligados} ligados sozinhos; o resto ficou em "Comprovantes a conferir".`}
+          </div>
+        </div>
+      ) : null}
+
+      {itens.length > 0 ? (
+        <div aria-live="polite">
+          {itens.map((item, i) => (
+            <div
+              className="yn-file"
+              key={`${item.arquivo.name}-${i}`}
+              data-state={item.estado === 'erro' ? 'error' : undefined}
+            >
+              {item.estado === 'erro' ? (
+                <CircleAlert strokeWidth={1.75} aria-hidden="true" />
+              ) : item.estado === 'feito' ? (
+                <CircleCheck strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <FileText strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <div>
+                <p className="yn-file__name">{item.arquivo.name}</p>
+                <p className="yn-file__meta">{situacaoDoItem(item)}</p>
+              </div>
+              {item.estado === 'lendo' || item.estado === 'salvando' ? (
+                <span className="yn-spinner" aria-hidden="true" />
+              ) : item.estado === 'espera' && !enviando ? (
+                <button
+                  className="yn-btn yn-btn--ghost yn-btn--sm"
+                  type="button"
+                  onClick={() => setItens((atuais) => atuais.filter((_, j) => j !== i))}
+                >
+                  Tirar
+                </button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Janela>
+  );
+}
 
 interface Campos {
   valor: string;
@@ -23,30 +271,21 @@ interface Campos {
 
 const VAZIOS: Campos = { valor: '', pagoEm: '', recebedor: '', idPix: '', linha: '', agendado: false };
 
-export interface Resultado {
-  codigo: string;
-  vinculo: SituacaoDoVinculo;
-  boleto: string | null;
-}
-
-/** O que dizer depois de salvar: ligado a qual boleto, ou o que falta. */
-export function textoDoResultado(r: Resultado): string {
-  if (r.boleto) return `${r.codigo} salvo e ligado ao ${r.boleto}. O boleto ficou pago.`;
-  if (r.vinculo === 'to_review') return `${r.codigo} salvo. Ficou em "A conferir": o dono escolhe o boleto.`;
-  return `${r.codigo} salvo, ${rotulo('apLinkStatus', r.vinculo).toLowerCase()}: nenhum boleto em aberto bate com ele.`;
-}
-
-export function EnviarComprovante({
+/** No boleto pendente: anexa o comprovante dele. Só quem confere (o dono). */
+export function AnexarComprovante({
+  boleto,
   aoFechar,
   aoSalvar,
 }: {
+  boleto: Boleto;
   aoFechar: () => void;
   aoSalvar: (resultado: Resultado) => void;
 }) {
   const id = useId();
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [campos, setCampos] = useState<Campos>(VAZIOS);
-  const [leitura, setLeitura] = useState<Leitura>('nada');
+  const [lendo, setLendo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [tentou, setTentou] = useState(false);
@@ -58,49 +297,59 @@ export function EnviarComprovante({
     const f = e.target.files?.[0] ?? null;
     setArquivo(f);
     setErro(null);
+    setAviso(null);
     if (!f) return;
-    setLeitura('lendo');
-    try {
-      const texto = await textoDoPdf(f);
-      if (texto.trim().length < 20) {
-        setLeitura('sem-texto');
-        return;
-      }
-      const lido = lerComprovanteDoTexto(texto);
-      setCampos((c) => ({
-        valor: c.valor || valorNoCampo(lido.valorCentavos),
-        pagoEm: c.pagoEm || lido.pagoEm || '',
-        recebedor: c.recebedor || lido.recebedor || '',
-        idPix: c.idPix || lido.idPix || '',
-        linha: lido.linha ?? '',
-        agendado: c.agendado || lido.agendado,
-      }));
-      setLeitura('lido');
-    } catch {
-      setLeitura('falhou');
+    if (!tipoDoArquivo(f)) {
+      setArquivo(null);
+      setAviso('Esse tipo de arquivo não entra. Envie o PDF, a foto ou o print.');
+      return;
     }
+    setLendo(true);
+    try {
+      const { lido, comIa } = await lerComprovante(f);
+      setCampos({
+        valor: valorNoCampo(lido.valorCentavos),
+        pagoEm: lido.pagoEm ?? '',
+        recebedor: lido.recebedor ?? '',
+        idPix: lido.idPix ?? '',
+        linha: lido.linha ?? '',
+        agendado: lido.agendado,
+      });
+      setAviso(
+        lido.valorCentavos === null || lido.pagoEm === null
+          ? 'Não deu para ler tudo. Complete valor e data.'
+          : comIa
+            ? 'Li com ajuda da IA. Confira valor e data.'
+            : null,
+      );
+    } catch {
+      setAviso('Não deu para ler este arquivo. Digite valor e data.');
+    }
+    setLendo(false);
   };
 
+  const centavos = centavosDigitados(campos.valor);
   const faltaArquivo = tentou && !arquivo;
-  const valorInvalido = tentou && centavosDigitados(campos.valor) === null;
-  const faltaData = tentou && !campos.agendado && !campos.pagoEm;
+  const valorInvalido = tentou && centavos === null;
+  const faltaData = tentou && !campos.pagoEm;
 
   const salvar = async () => {
     setTentou(true);
-    if (!arquivo || centavosDigitados(campos.valor) === null || (!campos.agendado && !campos.pagoEm)) return;
+    if (!arquivo || centavos === null || !campos.pagoEm || lendo) return;
     setSalvando(true);
     setErro(null);
-    const subida = await subirPdf('comprovantes', arquivo);
+    const subida = await subirArquivo('comprovantes', arquivo);
     if (!subida.ok) {
       setErro(subida.mensagem);
       setSalvando(false);
       return;
     }
     const r = await chamar<{ code: string; link_status: SituacaoDoVinculo; bill_code: string | null }>(
-      'ap_add_receipt',
+      'ap_attach_receipt',
       {
+        p_bill: boleto.id,
         p: {
-          amount_cents: centavosDigitados(campos.valor),
+          amount_cents: centavos,
           paid_on: campos.pagoEm,
           payee: campos.recebedor,
           pix_id: campos.idPix,
@@ -119,51 +368,74 @@ export function EnviarComprovante({
     aoSalvar({ codigo: r.dados.code, vinculo: r.dados.link_status, boleto: r.dados.bill_code });
   };
 
-  const aviso = avisoDaLeitura(leitura);
-
   return (
     <Janela
-      titulo="Enviar comprovante"
+      titulo={`Anexar comprovante ao ${boleto.codigo}`}
       variante="drawer"
       aoFechar={aoFechar}
       aoEnviar={() => void salvar()}
       sujo={arquivo !== null}
       confirmar={
-        <button className="yn-btn yn-btn--primary" type="submit" disabled={salvando} aria-busy={salvando}>
-          {salvando ? 'Salvando' : 'Salvar comprovante'}
+        <button
+          className="yn-btn yn-btn--primary"
+          type="submit"
+          disabled={salvando || lendo}
+          aria-busy={salvando}
+        >
+          {salvando ? 'Salvando' : 'Anexar e dar baixa'}
         </button>
       }
     >
+      <dl className="yn-dl">
+        <div>
+          <dt>Beneficiário</dt>
+          <dd>{boleto.beneficiario ?? 'A cadastrar'}</dd>
+        </div>
+        <div>
+          <dt>Valor</dt>
+          <dd>{boleto.valor === null ? 'A cadastrar' : dinheiro(boleto.valor)}</dd>
+        </div>
+        <div>
+          <dt>Vencimento</dt>
+          <dd>{data(boleto.vencimento)}</dd>
+        </div>
+      </dl>
+
       <div className="yn-field">
-        <label className="yn-dropzone" htmlFor={`${id}-pdf`}>
+        <label className="yn-dropzone" htmlFor={`${id}-arquivo`}>
           {arquivo ? (
             <FileText strokeWidth={1.75} aria-hidden="true" />
           ) : (
             <Upload strokeWidth={1.75} aria-hidden="true" />
           )}
-          <strong>{arquivo ? arquivo.name : 'Escolher o PDF do comprovante'}</strong>
-          <span>Pix ou pagamento de boleto. Só PDF.</span>
+          <strong>{arquivo ? arquivo.name : 'Escolher o comprovante'}</strong>
+          <span>PDF, foto do papel ou print.</span>
         </label>
         <input
-          id={`${id}-pdf`}
+          id={`${id}-arquivo`}
           className="yn-sr-only"
           type="file"
-          accept="application/pdf,.pdf"
+          accept={ARQUIVOS_ACEITOS}
           data-foco-inicial
           aria-invalid={faltaArquivo || undefined}
-          aria-describedby={faltaArquivo ? `${id}-pdf-erro` : undefined}
+          aria-describedby={faltaArquivo ? `${id}-arquivo-erro` : undefined}
           onChange={(e) => void escolher(e)}
         />
         {faltaArquivo ? (
-          <span className="yn-error" id={`${id}-pdf-erro`}>
-            Escolha o PDF do comprovante.
+          <span className="yn-error" id={`${id}-arquivo-erro`}>
+            Escolha o comprovante. Pagamento só entra com ele.
           </span>
         ) : null}
       </div>
 
-      {aviso ? (
-        <div className="yn-alert" data-tone={aviso.tom} role="status">
-          <div>{aviso.texto}</div>
+      {lendo ? (
+        <div className="yn-alert" data-tone="info" role="status">
+          <span className="yn-spinner" aria-hidden="true" />
+          <div>Lendo o comprovante...</div>
+        </div>
+      ) : aviso ? (
+        <div className="yn-alert" data-tone="warning" role="status">
+          <div>{aviso}</div>
         </div>
       ) : null}
 
@@ -218,21 +490,6 @@ export function EnviarComprovante({
             onChange={mudar('recebedor')}
             maxLength={120}
           />
-        </div>
-        <div className="yn-field yn-field--full">
-          <label className="yn-label" htmlFor={`${id}-pix`}>
-            ID do Pix
-          </label>
-          <input
-            id={`${id}-pix`}
-            className="yn-input"
-            value={campos.idPix}
-            onChange={mudar('idPix')}
-            maxLength={32}
-          />
-          <span className="yn-hint">
-            Começa com E e tem 32 caracteres. Evita lançar o mesmo Pix duas vezes.
-          </span>
         </div>
         <label className="yn-check yn-field--full">
           <input

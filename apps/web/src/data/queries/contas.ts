@@ -3,12 +3,17 @@
  * nomes: toda conta (total do mês, vínculo, atraso) é feita no banco (decisão 0034).
  */
 
-import type {
-  CategoriaDeConta,
-  EmpresaDeConta,
-  SituacaoDoPagamento,
-  SituacaoDoVinculo,
-  SituacaoNoSistema,
+import {
+  categoriaDoSegmento,
+  categoriaPorPalavra,
+  rotulo,
+  type BoletoDaIa,
+  type BoletoDoPdf,
+  type CategoriaDeConta,
+  type EmpresaDeConta,
+  type SituacaoDoPagamento,
+  type SituacaoDoVinculo,
+  type SituacaoNoSistema,
 } from '@csp-mkt/shared';
 
 export const BUCKET_DAS_CONTAS = 'contas-a-pagar';
@@ -267,7 +272,52 @@ export function resumoDaApi(r: RespostaDoResumo): ResumoDasContas {
 }
 
 /** Caminho do PDF no bucket: `boletos/AAAA/MM/<uuid>.pdf` (o mesmo formato que a política do Storage aceita). */
-export function caminhoDoArquivo(pasta: 'boletos' | 'comprovantes', agora: Date, id: string): string {
+/** Extensões que o bucket aceita (migração 20261208180000): o PDF e a foto ou o print. */
+export type Extensao = 'pdf' | 'jpg' | 'png' | 'webp' | 'heic';
+
+const POR_TIPO: Record<string, Extensao> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heic',
+};
+const POR_NOME: Record<string, Extensao> = {
+  pdf: 'pdf',
+  jpg: 'jpg',
+  jpeg: 'jpg',
+  png: 'png',
+  webp: 'webp',
+  heic: 'heic',
+  heif: 'heic',
+};
+
+/** O `accept` do campo de arquivo: o PDF, a foto do celular e o print. */
+export const ARQUIVOS_ACEITOS =
+  'application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic';
+
+/**
+ * PDF ou foto, pelo tipo do arquivo e, quando o navegador não diz (HEIC no Windows), pela extensão do nome. Outro
+ * tipo: `null`, e a tela pede o PDF, a foto ou o print.
+ */
+export function tipoDoArquivo(arquivo: {
+  name: string;
+  type: string;
+}): { extensao: Extensao; foto: boolean } | null {
+  const extensao =
+    POR_TIPO[arquivo.type.toLowerCase()] ??
+    POR_NOME[arquivo.name.split('.').pop()?.toLowerCase() ?? ''] ??
+    null;
+  return extensao ? { extensao, foto: extensao !== 'pdf' } : null;
+}
+
+export function caminhoDoArquivo(
+  pasta: 'boletos' | 'comprovantes',
+  agora: Date,
+  id: string,
+  extensao: Extensao = 'pdf',
+): string {
   const [ano, mes] = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
@@ -275,7 +325,7 @@ export function caminhoDoArquivo(pasta: 'boletos' | 'comprovantes', agora: Date,
   })
     .format(agora)
     .split('-');
-  return `${pasta}/${ano}/${mes}/${id.toLowerCase()}.pdf`;
+  return `${pasta}/${ano}/${mes}/${id.toLowerCase()}.${extensao}`;
 }
 
 /** "R$ 1.234,56", "1234,56", "1234.56" → centavos (Postel: aceita o formato que vier). Vazio ou inválido: null. */
@@ -316,4 +366,60 @@ export function mensagemDoErro(codigo: string, detalhe?: string | null): string 
   if (codigo === 'CAP-422' && detalhe === 'file_path') return 'O PDF não subiu. Tente de novo.';
   if (codigo === 'CAP-422') return 'Algum campo está fora do formato. Confira valor e datas.';
   return `Não deu para salvar (${codigo}). Tente de novo.`;
+}
+
+/** O que o banco já sabe do beneficiário e do pagador (api.ap_suggest). */
+export interface Sugestao {
+  categoria: CategoriaDeConta | null;
+  empresa: EmpresaDeConta | null;
+}
+
+/** Os campos do boleto que a tela preenche sozinha, para a pessoa só conferir. */
+export interface BoletoPreenchido {
+  empresa: EmpresaDeConta | null;
+  categoria: CategoriaDeConta | null;
+  beneficiario: string | null;
+  documento: string | null;
+  vencimento: string | null;
+  competencia: string | null;
+  valorCentavos: number | null;
+  linha: string | null;
+  codigoDeBarras: string | null;
+  descricao: string | null;
+}
+
+/**
+ * Junta a leitura do boleto e o que o banco sabe. Categoria: a que o dono já deu a esse beneficiário, senão o
+ * segmento da conta de consumo, senão a da IA (decisão 0057), senão a palavra do nome (luz, água, imposto...),
+ * senão nenhuma ("A definir"). Competência: o mês do vencimento. Descrição: a da IA, senão categoria e beneficiário. Nada que não veio do boleto é inventado.
+ */
+export function preencherBoleto(
+  lido: BoletoDoPdf,
+  sugestao: Sugestao | null,
+  ia: Pick<BoletoDaIa, 'categoria' | 'descricao'> | null = null,
+): BoletoPreenchido {
+  const categoria =
+    sugestao?.categoria ??
+    categoriaDoSegmento(lido.linha?.segmento ?? null) ??
+    ia?.categoria ??
+    categoriaPorPalavra(lido.beneficiario) ??
+    null;
+  const vencimento = lido.vencimento;
+  const descricaoDaIa = ia?.descricao?.replace(/\s+/g, ' ').trim().slice(0, 120) || null;
+  const descricao =
+    descricaoDaIa ??
+    ([categoria ? rotulo('apCategory', categoria) : null, lido.beneficiario].filter(Boolean).join(' · ') ||
+      null);
+  return {
+    empresa: sugestao?.empresa ?? null,
+    categoria,
+    beneficiario: lido.beneficiario,
+    documento: lido.cnpjDoBeneficiario,
+    vencimento,
+    competencia: vencimento ? vencimento.slice(0, 7) : null,
+    valorCentavos: lido.valorCentavos,
+    linha: lido.linha?.linha ?? null,
+    codigoDeBarras: lido.linha?.codigoDeBarras ?? null,
+    descricao,
+  };
 }

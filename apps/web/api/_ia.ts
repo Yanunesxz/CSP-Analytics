@@ -1,0 +1,95 @@
+/**
+ * O que a função de leitura pela IA pede e aceita (CSP Contas a Pagar, decisão 0057). Fica fora da rota (o "_" no
+ * nome diz à Vercel que isto não é um endereço) para dar para testar sem rede.
+ */
+
+import { z } from 'zod';
+import type { BoletoDaIa, CategoriaDeConta, ComprovanteDaIa } from '@csp-mkt/shared';
+
+/** As categorias de conta do banco, na mesma ordem de CATEGORIAS_DE_CONTA (o teste confere). */
+export const CATEGORIAS = [
+  'water',
+  'electricity',
+  'phone_internet',
+  'rent',
+  'software',
+  'suppliers',
+  'trims',
+  'freight',
+  'taxes',
+  'services',
+  'other',
+] as const satisfies readonly CategoriaDeConta[];
+
+export const EsquemaDoBoleto = z.object({
+  linha_digitavel: z.string().nullable(),
+  valor_centavos: z.number().int().nullable(),
+  vencimento: z.string().nullable(),
+  beneficiario: z.string().nullable(),
+  cnpj_beneficiario: z.string().nullable(),
+  cnpj_pagador: z.string().nullable(),
+  categoria: z.enum(CATEGORIAS).nullable(),
+  descricao: z.string().nullable(),
+});
+
+export const EsquemaDoComprovante = z.object({
+  linha_digitavel: z.string().nullable(),
+  valor_centavos: z.number().int().nullable(),
+  data_pagamento: z.string().nullable(),
+  quem_recebeu: z.string().nullable(),
+  id_pix: z.string().nullable(),
+  agendado: z.boolean(),
+});
+
+// Se o esquema e o tipo do shared se desencontrarem, o tsc acusa aqui.
+export const confereBoleto: z.infer<typeof EsquemaDoBoleto> extends BoletoDaIa ? true : never = true;
+export const confereComprovante: z.infer<typeof EsquemaDoComprovante> extends ComprovanteDaIa ? true : never =
+  true;
+
+export const INSTRUCOES = `Você lê boletos e comprovantes de pagamento brasileiros para o contas a pagar de uma empresa.
+Copie só o que está escrito no documento. Campo que não aparece ou não dá para ler com certeza fica null: nunca adivinhe.
+- linha_digitavel: os 47 ou 48 números da linha digitável (ou os 44 do código de barras), só dígitos, na ordem impressa.
+- valor_centavos: o valor em centavos, inteiro (R$ 1.523,90 = 152390).
+- vencimento e data_pagamento: AAAA-MM-DD.
+- beneficiario e quem_recebeu: o nome de quem recebe o dinheiro, como está escrito.
+- cnpj_beneficiario e cnpj_pagador: só dígitos.
+- categoria: water (água), electricity (luz), phone_internet, rent (aluguel), software, suppliers (fornecedor de produto
+  ou matéria-prima), trims (aviamentos), freight (frete), taxes (imposto, guia), services (prestação de serviço), other.
+  Na dúvida, null.
+- descricao: até 60 caracteres dizendo o que é a conta, sem nome de pessoa nem documento (ex.: "Conta de luz da fábrica").
+- agendado: true se o comprovante é de agendamento, não de pagamento feito.`;
+
+export type Tipo = 'boleto' | 'comprovante';
+export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
+
+export interface Pedido {
+  tipo: Tipo;
+  imagem: { tipo: TipoDeImagem; dados: string } | null;
+  texto: string | null;
+}
+
+/** ~3,5 MB em base64: cabe no limite de 4,5 MB do corpo na Vercel. */
+export const MAXIMO_DA_IMAGEM = 3_500_000;
+export const MAXIMO_DO_TEXTO = 20_000;
+
+/** Confere o corpo do pedido; `null` quando não serve (a rota responde 422). */
+export function lerPedido(corpo: unknown): Pedido | null {
+  if (!corpo || typeof corpo !== 'object') return null;
+  const c = corpo as Record<string, unknown>;
+  if (c.tipo !== 'boleto' && c.tipo !== 'comprovante') return null;
+  let imagem: Pedido['imagem'] = null;
+  if (c.imagem !== undefined && c.imagem !== null) {
+    const i = c.imagem as Record<string, unknown>;
+    if (i.tipo !== 'image/jpeg' && i.tipo !== 'image/png' && i.tipo !== 'image/webp') return null;
+    if (typeof i.dados !== 'string' || i.dados.length === 0 || i.dados.length > MAXIMO_DA_IMAGEM) return null;
+    if (!/^[A-Za-z0-9+/]+=*$/.test(i.dados)) return null;
+    imagem = { tipo: i.tipo, dados: i.dados };
+  }
+  let texto: string | null = null;
+  if (c.texto !== undefined && c.texto !== null) {
+    if (typeof c.texto !== 'string' || c.texto.length > MAXIMO_DO_TEXTO) return null;
+    texto = c.texto.trim() || null;
+  }
+  if (!imagem && !texto) return null;
+  return { tipo: c.tipo, imagem, texto };
+}

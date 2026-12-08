@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   categoriaDoSegmento,
+  categoriaPorPalavra,
   centavosDoTexto,
+  juntarBoletoDaIa,
+  juntarComprovanteDaIa,
   lerBoletoDoTexto,
   lerComprovanteDoTexto,
   lerLinhaDigitavel,
@@ -122,9 +125,17 @@ describe('texto do PDF do boleto', () => {
       linhaInvalida: false,
       beneficiario: 'AVIAMENTOS SAO JOSE LTDA',
       cnpjDoBeneficiario: '12345678000190',
+      cnpjDoPagador: null,
       vencimento: '2026-12-19',
       valorCentavos: 152390,
     });
+  });
+
+  it('foto lida por OCR: a linha quebrada em duas e com sujeira ainda é achada; o pagador diz a empresa', () => {
+    const texto = `Pagador: CORPO SENSUAL LTDA CNPJ 11.222.333/0001-81\n${linha.slice(0, 20)} .;\n ${linha.slice(20, 33)} ${linha.slice(33)}`;
+    const lido = lerBoletoDoTexto(texto, HOJE);
+    expect(lido.linha?.linha).toBe(linha);
+    expect(lido.cnpjDoPagador).toBe('11222333000181');
   });
 
   it('sem linha, usa o vencimento e o valor do texto', () => {
@@ -143,6 +154,7 @@ describe('texto do PDF do boleto', () => {
       linhaInvalida: false,
       beneficiario: null,
       cnpjDoBeneficiario: null,
+      cnpjDoPagador: null,
       vencimento: null,
       valorCentavos: null,
     });
@@ -168,6 +180,18 @@ describe('texto do comprovante Pix', () => {
     });
   });
 
+  it('comprovante em papel: o código de barras de 44 números vira a linha; valor sem "R$"', () => {
+    const codigo = codigoBancario('341', '1665', '152390', '1090000012345678901234567');
+    const texto = `COMPROVANTE DE PAGAMENTO DE TITULOS\nCODIGO DE BARRAS\n${codigo}\nVALOR PAGO: 1.523,90\nDATA DO DEBITO: 18/12/2026`;
+    expect(lerComprovanteDoTexto(texto, HOJE)).toMatchObject({
+      linha: linhaDoCodigoBancario(codigo),
+      valorCentavos: 152390,
+      pagoEm: '2026-12-18',
+    });
+    // Um número qualquer de 44 dígitos não vira linha.
+    expect(lerComprovanteDoTexto(`Autenticacao\n${'1'.repeat(44)}`, HOJE).linha).toBeNull();
+  });
+
   it('agendamento não é pagamento', () => {
     expect(lerComprovanteDoTexto('Pix agendado para 20/12/2026\nValor R$ 10,00', HOJE).agendado).toBe(true);
   });
@@ -177,5 +201,83 @@ describe('centavosDoTexto', () => {
   it('converte o formato brasileiro', () => {
     expect(centavosDoTexto('1.234,56')).toBe(123456);
     expect(centavosDoTexto('0,00')).toBeNull();
+  });
+});
+
+describe('categoriaPorPalavra', () => {
+  it('reconhece luz, água, telefone, imposto e frete pelo nome', () => {
+    expect(categoriaPorPalavra('ENEL DISTRIBUICAO SAO PAULO')).toBe('electricity');
+    expect(categoriaPorPalavra('Cia de Saneamento Basico - SABESP')).toBe('water');
+    expect(categoriaPorPalavra('Telefonica Brasil S.A. (Vivo)')).toBe('phone_internet');
+    expect(categoriaPorPalavra('Documento de Arrecadação do Simples Nacional')).toBe('taxes');
+    expect(categoriaPorPalavra('Braspress Transportes Urgentes')).toBe('freight');
+  });
+
+  it('não chuta: nome sem pista fica sem categoria', () => {
+    expect(categoriaPorPalavra('Fulano de Tal ME')).toBeNull();
+    expect(categoriaPorPalavra(null)).toBeNull();
+  });
+});
+
+describe('leitura da IA como reserva', () => {
+  const codigo = codigoBancario('341', '1665', '152390', '1090000012345678901234567');
+  const linha = linhaDoCodigoBancario(codigo);
+  const vazio = lerBoletoDoTexto('foto borrada', HOJE);
+  const ia = {
+    linha_digitavel: linha,
+    valor_centavos: 999,
+    vencimento: '2026-12-31',
+    beneficiario: '  Enel   Distribuição ',
+    cnpj_beneficiario: '61.695.227/0001-93',
+    cnpj_pagador: '123',
+    categoria: 'electricity' as const,
+    descricao: 'Conta de luz',
+  };
+
+  it('a linha que fecha manda no valor e no vencimento, não o que a IA leu', () => {
+    expect(juntarBoletoDaIa(vazio, ia, HOJE)).toMatchObject({
+      linha: { linha, valorCentavos: 152390 },
+      linhaInvalida: false,
+      valorCentavos: 152390,
+      vencimento: '2026-12-19',
+      beneficiario: 'Enel Distribuição',
+      cnpjDoBeneficiario: '61695227000193',
+      cnpjDoPagador: null,
+    });
+  });
+
+  it('linha errada não entra; fica o valor e a data da IA, para conferir', () => {
+    const errada = `${linha.slice(0, 40)}${linha.charAt(40) === '1' ? '2' : '1'}${linha.slice(41)}`;
+    const r = juntarBoletoDaIa(vazio, { ...ia, linha_digitavel: errada, vencimento: '2026-13-01' }, HOJE);
+    expect([r.linha, r.valorCentavos, r.vencimento]).toEqual([null, 999, null]);
+  });
+
+  it('não troca o que a leitura grátis já achou', () => {
+    const lido = { ...vazio, beneficiario: 'Sabesp', valorCentavos: 100 };
+    const r = juntarBoletoDaIa(lido, { ...ia, linha_digitavel: null }, HOJE);
+    expect([r.beneficiario, r.valorCentavos]).toEqual(['Sabesp', 100]);
+  });
+
+  it('comprovante: completa só o que faltou; agendado de qualquer lado vale', () => {
+    const lido = lerComprovanteDoTexto('Comprovante\nValor R$ 50,00', HOJE);
+    const r = juntarComprovanteDaIa(
+      lido,
+      {
+        linha_digitavel: null,
+        valor_centavos: 7000,
+        data_pagamento: '2026-12-07',
+        quem_recebeu: 'Fornecedor X',
+        id_pix: 'E12345678202612071234abcdefghijk',
+        agendado: true,
+      },
+      HOJE,
+    );
+    expect(r).toMatchObject({
+      valorCentavos: 5000,
+      pagoEm: '2026-12-07',
+      recebedor: 'Fornecedor X',
+      idPix: 'E12345678202612071234abcdefghijk',
+      agendado: true,
+    });
   });
 });
