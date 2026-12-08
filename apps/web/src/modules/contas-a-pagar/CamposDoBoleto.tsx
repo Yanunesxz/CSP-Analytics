@@ -78,6 +78,24 @@ export function camposComErro(c: Campos): boolean {
   return linhaNaoFecha || valorRuim;
 }
 
+/**
+ * "Salvar mesmo com pendência" (pedido do dono): o que não confere não vai ao banco. A linha que não fecha sai do
+ * campo e fica guardada nas Observações (para quem completar depois); o valor que não se entende fica em branco.
+ */
+export function semErros(c: Campos): Campos {
+  const aviso = avisoDaLinha(c.linha);
+  const linhaRuim = c.linha.trim() !== '' && aviso?.tom !== 'success';
+  const valorRuim = c.valor.trim() !== '' && centavosDigitados(c.valor) === null;
+  const nota = linhaRuim ? `Linha lida que não confere: ${c.linha.trim()}` : '';
+  return {
+    ...c,
+    linha: linhaRuim ? '' : c.linha,
+    codigoDeBarras: linhaRuim ? '' : c.codigoDeBarras,
+    valor: valorRuim ? '' : c.valor,
+    observacoes: [c.observacoes.trim(), nota].filter(Boolean).join(' · ').slice(0, 500),
+  };
+}
+
 export function CamposDoBoleto({
   id,
   campos,

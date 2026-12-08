@@ -41,6 +41,23 @@ export interface Boleto {
   vencido: boolean;
   comprovante: string | null;
   arquivoDoComprovante: string | null;
+  /** O que falta ou está em dúvida (calculado no banco, mkt.ap_bill_issues); vazio = completo. */
+  pendencias: Pendencia[];
+}
+
+export type Pendencia = 'beneficiary' | 'amount' | 'due_on' | 'line' | 'similar';
+
+export const ROTULO_DA_PENDENCIA: Record<Pendencia, string> = {
+  beneficiary: 'Sem beneficiário',
+  amount: 'Sem valor',
+  due_on: 'Sem vencimento',
+  line: 'Sem linha digitável',
+  similar: 'Parece repetido',
+};
+
+/** Rótulos das pendências na ordem do banco; códigos desconhecidos ficam de fora. */
+export function rotulosDasPendencias(p: readonly string[]): string[] {
+  return p.filter((x): x is Pendencia => x in ROTULO_DA_PENDENCIA).map((x) => ROTULO_DA_PENDENCIA[x]);
 }
 
 export interface Candidato {
@@ -76,6 +93,7 @@ export interface ListaDeContas {
     semComprovante: number;
     aLancar: number;
     aConferir: number;
+    comPendencia: number;
   };
 }
 
@@ -102,6 +120,7 @@ interface LinhaBoleto {
   is_overdue: boolean | null;
   receipt_code: string | null;
   receipt_file_path: string | null;
+  issues?: Pendencia[];
 }
 
 interface LinhaComprovante {
@@ -136,6 +155,7 @@ export interface RespostaDaLista {
     informed_no_receipt: number;
     to_post: number;
     receipts_to_review: number;
+    issues?: number;
   };
 }
 
@@ -165,6 +185,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       vencido: b.is_overdue === true,
       comprovante: b.receipt_code,
       arquivoDoComprovante: b.receipt_file_path,
+      pendencias: b.issues ?? [],
     })),
     comprovantes: r.receipts.map((c) => ({
       id: c.id,
@@ -192,6 +213,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       semComprovante: r.counts.informed_no_receipt,
       aLancar: r.counts.to_post,
       aConferir: r.counts.receipts_to_review,
+      comPendencia: r.counts.issues ?? 0,
     },
   };
 }

@@ -30,7 +30,7 @@ import { textoDoArquivo } from '../../lib/leitura';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { abrirZip, eZip } from '../../lib/zip';
 import { chamar, procurarRepetido, subirArquivo, sugerir, type Gravacao, type Repetido } from './acoes';
-import { CamposDoBoleto, VAZIOS, camposComErro, type Campos } from './CamposDoBoleto';
+import { CamposDoBoleto, VAZIOS, camposComErro, semErros, type Campos } from './CamposDoBoleto';
 import { VerArquivo } from './VerArquivo';
 
 const EMPRESA_GUARDADA = 'contas-empresa';
@@ -196,6 +196,8 @@ type ItemDoLote = {
   arquivo: File;
   estado: 'espera' | 'lendo' | 'salvando' | 'salvo' | 'conferir' | 'repetido' | 'erro';
   texto?: string;
+  /** O que foi lido, para "Salvar todos com pendência" sem ler de novo. */
+  campos?: Campos;
 };
 
 const ROTULO_DO_ITEM: Record<
@@ -341,6 +343,7 @@ export function EnviarBoleto({
           arquivo,
           estado: tipoDoArquivo(arquivo) ? 'conferir' : 'erro',
           texto: 'Não deu para ler',
+          campos: { ...VAZIOS, empresa: empresaGuardada() },
         });
         continue;
       }
@@ -359,7 +362,7 @@ export function EnviarBoleto({
               ? 'Linha ou valor não confere'
               : null;
       if (motivo) {
-        mudarItem(i, { arquivo, estado: 'conferir', texto: motivo });
+        mudarItem(i, { arquivo, estado: 'conferir', texto: motivo, campos: r.campos });
         continue;
       }
       mudarItem(i, { arquivo, estado: 'salvando' });
@@ -368,7 +371,7 @@ export function EnviarBoleto({
         i,
         g.ok
           ? { arquivo, estado: 'salvo', texto: `${g.dados.code} · ${r.campos.beneficiario}` }
-          : { arquivo, estado: 'conferir', texto: g.mensagem },
+          : { arquivo, estado: 'conferir', texto: g.mensagem, campos: r.campos },
       );
     }
     setEmMassa(false);
@@ -376,6 +379,32 @@ export function EnviarBoleto({
   };
 
   /** Os que ficaram para conferir entram na fila do formulário, um por vez. */
+  /** "Mandar mesmo com pendência" (pedido do dono): salva os que ficaram, como estão; vão para "Com pendência". */
+  const salvarTodosComPendencia = async () => {
+    const itens = lote ?? [];
+    setEmMassa(true);
+    const mudarItem = (i: number, item: ItemDoLote) =>
+      setLote((atual) => (atual ?? []).map((x, j) => (j === i ? item : x)));
+    for (const [i, item] of itens.entries()) {
+      if (item.estado !== 'conferir') continue;
+      const c = semErros({ ...(item.campos ?? VAZIOS), empresa: item.campos?.empresa || empresaGuardada() });
+      if (!c.empresa) {
+        mudarItem(i, { ...item, texto: 'Sem a empresa: confira este um' });
+        continue;
+      }
+      mudarItem(i, { ...item, estado: 'salvando' });
+      const g = await gravarBoleto(item.arquivo, c);
+      mudarItem(
+        i,
+        g.ok
+          ? { arquivo: item.arquivo, estado: 'salvo', texto: `${g.dados.code} · com pendência` }
+          : { ...item, texto: g.mensagem },
+      );
+    }
+    setEmMassa(false);
+    aoTerminarLote();
+  };
+
   const conferirOsQueFicaram = async () => {
     const ficaram = (lote ?? []).filter((x) => x.estado === 'conferir').map((x) => x.arquivo);
     setLote(null);
@@ -395,27 +424,31 @@ export function EnviarBoleto({
   const faltaArquivo = tentou && !arquivo;
   const faltaEmpresa = tentou && !campos.empresa;
   const precisaConferir = (repetido?.parecidos.length ?? 0) > 0 && !naoERepetido;
+  // Travado por linha que não fecha, valor que não se entende ou cara de repetido: dá para mandar mesmo assim.
+  const travado = !lendo && arquivo !== null && (camposComErro(campos) || precisaConferir);
+  const vaiComPendencia = !lendo && arquivo !== null && !travado && falta(campos);
 
-  const salvar = async (e: FormEvent) => {
-    e.preventDefault();
+  const salvar = async (e: FormEvent | null, comPendencia = false) => {
+    e?.preventDefault();
     setTentou(true);
-    const comErro = camposComErro(campos);
+    const comErro = !comPendencia && camposComErro(campos);
     if (comErro) setCorrigir(true);
     if (!arquivo || !campos.empresa || comErro || lendo) return;
+    const aGravar = comPendencia ? semErros(campos) : campos;
     setSalvando(true);
     setErro(null);
     // Confere de novo com o que está na tela agora (a pessoa pode ter mudado valor, data ou linha).
-    const agora = await procurarRepetido(paraConferir(campos));
+    const agora = await procurarRepetido(paraConferir(aGravar));
     setRepetido(agora);
     if (agora?.igual) {
       setSalvando(false);
       return;
     }
-    if ((agora?.parecidos.length ?? 0) > 0 && !naoERepetido) {
+    if ((agora?.parecidos.length ?? 0) > 0 && !naoERepetido && !comPendencia) {
       setSalvando(false);
       return;
     }
-    const r = await gravarBoleto(arquivo, campos);
+    const r = await gravarBoleto(arquivo, aGravar);
     setSalvando(false);
     if (!r.ok) {
       setErro(r.mensagem);
@@ -557,6 +590,15 @@ export function EnviarBoleto({
               <button className="yn-btn yn-btn--secondary" type="button" onClick={() => setLote(null)}>
                 Enviar outros
               </button>
+              {lote.some((x) => x.estado === 'conferir') ? (
+                <button
+                  className="yn-btn yn-btn--secondary"
+                  type="button"
+                  onClick={() => void salvarTodosComPendencia()}
+                >
+                  Salvar todos com pendência
+                </button>
+              ) : null}
               {lote.some((x) => x.estado === 'conferir') ? (
                 <button
                   className="yn-btn yn-btn--primary"
@@ -726,14 +768,31 @@ export function EnviarBoleto({
             </div>
           ) : null}
 
+          {travado || vaiComPendencia ? (
+            <p className="yn-hint">
+              {travado
+                ? 'Não conseguiu acertar agora? Mande mesmo assim: o boleto vai para a aba "Com pendência" e alguém completa depois.'
+                : 'Falta dado: o boleto vai para a aba "Com pendência" para completar depois.'}
+            </p>
+          ) : null}
           <div className="mkt-actions mkt-actions--fim">
+            {travado ? (
+              <button
+                className="yn-btn yn-btn--secondary"
+                type="button"
+                disabled={salvando || Boolean(repetido?.igual)}
+                onClick={() => void salvar(null, true)}
+              >
+                Salvar mesmo com pendência
+              </button>
+            ) : null}
             <button
               className="yn-btn yn-btn--primary"
               type="submit"
               disabled={salvando || lendo || Boolean(repetido?.igual) || precisaConferir}
               aria-busy={salvando}
             >
-              {salvando ? 'Salvando' : 'Salvar boleto'}
+              {salvando ? 'Salvando' : vaiComPendencia ? 'Salvar com pendência' : 'Salvar boleto'}
             </button>
           </div>
         </>
