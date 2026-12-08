@@ -17,7 +17,7 @@ import {
   lerPedido,
   modeloDaLeitura,
   type Pedido,
-} from './_ia';
+} from './_ia.js';
 
 export const config = { maxDuration: 60 };
 
