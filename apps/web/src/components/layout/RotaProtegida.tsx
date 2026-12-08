@@ -15,12 +15,24 @@ import { Vazio } from '../ui/Vazio';
  * `desvio`: para onde vai quem não pode e ainda vê números. O Visualizador entra pelo Resumo simples quando abre o
  * início (decisão 0055), em vez de dar de cara com "sem acesso".
  */
-export function RotaProtegida({ acao, desvio, children }: { acao: Acao; desvio?: string; children: ReactNode }) {
+export function RotaProtegida({
+  acao,
+  desvio,
+  children,
+}: {
+  acao: Acao;
+  desvio?: string;
+  children: ReactNode;
+}) {
   const { perfil, carregando } = useSessao();
   const { search } = useLocation();
   if (carregando) return <Esqueleto variante="tela" />;
   if (!pode(perfil?.role, acao)) {
-    if (desvio && pode(perfil?.role, 'ver_numeros')) return <Navigate to={{ pathname: desvio, search }} replace />;
+    if (desvio && pode(perfil?.role, 'ver_numeros'))
+      return <Navigate to={{ pathname: desvio, search }} replace />;
+    // O Financeiro (decisão 0056) só tem o Contas a Pagar: o início e o Resumo levam para lá.
+    if (desvio && pode(perfil?.role, 'ver_contas'))
+      return <Navigate to={{ pathname: '/contas', search }} replace />;
     return (
       <Vazio
         icone={Lock}

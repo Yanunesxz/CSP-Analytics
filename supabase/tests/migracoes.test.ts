@@ -132,6 +132,25 @@ describe('arquivos de migração', () => {
   });
 });
 
+/**
+ * Rodar de novo, como faria o `db push` depois de uma falha no meio: o "alter domain … add constraint … check" de
+ * uma lista que uma migração mais nova cresceu (ex.: o papel `finance` da 20261208120000 depois do `viewer` da
+ * 20261130160000) não valida mais as linhas que já usam o valor novo. Aqui ele entra `not valid`; a migração mais
+ * nova troca o check de novo em seguida, validado, e o retrato do fim tem de ser igual ao da primeira vez. Migração
+ * aplicada não muda (conferir-migracoes.mjs), por isso o ajuste fica só na segunda rodada do teste.
+ */
+function paraRodarDeNovo(m: (typeof migracoes)[number], indice: number): (typeof migracoes)[number] {
+  const depois = migracoes.slice(indice + 1).map((x) => x.sql);
+  const sql = m.sql.replace(
+    /^(alter domain \S+ add constraint (\S+) check \([\s\S]*?\)\));/gm,
+    (comando: string, semPonto: string, nome: string) =>
+      depois.some((d) => new RegExp(`^alter domain \\S+ add constraint ${nome} `, 'm').test(d))
+        ? `${semPonto} not valid;`
+        : comando,
+  );
+  return { ...m, sql };
+}
+
 describe('aplicar as migrações', () => {
   it('cada uma deixa o banco nas regras e, aplicadas de novo, nenhuma falha nem muda o catálogo', async () => {
     const db = await novoBanco();
@@ -144,7 +163,7 @@ describe('aplicar as migrações', () => {
       await completarApoio(db);
       const primeira = await retrato(consulta);
 
-      await aplicarMigracoes(db);
+      await aplicarMigracoes(db, migracoes.map(paraRodarDeNovo));
       await completarApoio(db);
       expect(await violacoes(consulta)).toEqual([]);
       expect(await retrato(consulta)).toEqual(primeira);

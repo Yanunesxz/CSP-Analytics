@@ -128,7 +128,11 @@ export type Acao =
   | 'gerir_usuarios'
   | 'ver_diagnostico'
   | 'editar_configuracoes'
-  | 'dar_apelido_ao_vendedor';
+  | 'dar_apelido_ao_vendedor'
+  /* CSP Contas a Pagar (decisão 0056) */
+  | 'ver_contas'
+  | 'editar_contas'
+  | 'conferir_contas';
 
 const PERMISSOES: Record<Role, readonly Acao[]> = {
   owner: [
@@ -145,6 +149,9 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
     'ver_diagnostico',
     'editar_configuracoes',
     'dar_apelido_ao_vendedor',
+    'ver_contas',
+    'editar_contas',
+    'conferir_contas',
   ],
   traffic_manager: [
     'ver_numeros',
@@ -158,6 +165,8 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
   // Só o Resumo simples (decisão 0055). No banco ele tem também view_leads, view_traffic e view_connectors, que a
   // api.kpi_months pede; aqui a tela só abre o Resumo e as Configurações.
   viewer: ['ver_numeros', 'editar_configuracoes'],
+  // Financeiro, o escritório (decisão 0056): só o Contas a Pagar e as Configurações, sem número de marketing.
+  finance: ['ver_contas', 'editar_contas', 'editar_configuracoes'],
 };
 
 /** Lista de ações permitidas ao papel. Papel desconhecido não pode nada. */
@@ -176,6 +185,7 @@ export function pode(role: Role | null | undefined, acao: Acao): boolean {
  */
 export const ROTAS_PROTEGIDAS: Readonly<Record<string, Acao>> = {
   '/': 'ver_painel',
+  '/resumo': 'ver_numeros',
   '/vendas': 'ver_painel',
   '/chegada': 'ver_painel',
   '/base': 'ver_painel',
@@ -187,6 +197,7 @@ export const ROTAS_PROTEGIDAS: Readonly<Record<string, Acao>> = {
   '/conectores': 'ver_conectores',
   '/usuarios': 'gerir_usuarios',
   '/diagnostico': 'ver_diagnostico',
+  '/contas': 'ver_contas',
 };
 
 /** Código humano `PREFIXO-0001` (seção 9 do padrão). */

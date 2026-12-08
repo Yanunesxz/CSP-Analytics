@@ -118,6 +118,23 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.set_sales_rep_nickname(text,text)',
     chamada: `select api.set_sales_rep_nickname('REP-INERTE', null)`,
   },
+  // CSP Contas a Pagar (decisão 0056): toda função confere a permissão na primeira linha.
+  ap_create_bill: { assinatura: 'api.ap_create_bill(jsonb)', chamada: `select api.ap_create_bill('{}')` },
+  ap_update_bill: {
+    assinatura: 'api.ap_update_bill(uuid,jsonb,timestamp with time zone)',
+    chamada: `select api.ap_update_bill('${ZERO}', '{}', '${ANTIGO}')`,
+  },
+  ap_add_receipt: { assinatura: 'api.ap_add_receipt(jsonb)', chamada: `select api.ap_add_receipt('{}')` },
+  ap_link_receipt: {
+    assinatura: 'api.ap_link_receipt(uuid,uuid)',
+    chamada: `select api.ap_link_receipt('${ZERO}', null)`,
+  },
+  ap_mark_informed: {
+    assinatura: 'api.ap_mark_informed(uuid,boolean)',
+    chamada: `select api.ap_mark_informed('${ZERO}', false)`,
+  },
+  ap_list: { assinatura: 'api.ap_list(jsonb)', chamada: `select api.ap_list('{}')` },
+  ap_summary: { assinatura: 'api.ap_summary(jsonb)', chamada: `select api.ap_summary('{}')` },
   my_permissions: { assinatura: 'api.my_permissions()', chamada: 'select * from api.my_permissions()' },
   list_role_permissions: {
     assinatura: 'api.list_role_permissions()',

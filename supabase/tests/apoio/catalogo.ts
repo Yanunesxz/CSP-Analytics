@@ -34,7 +34,7 @@ export const PAPEIS = [
 
 // O retrato vê também os esquemas que o arquivo de apoio imita: as migrações põem gatilho em auth.users e
 // trabalhos no cron.
-const ESQUEMAS_DO_RETRATO = [...ESQUEMAS, 'auth', 'cron', 'vault', 'test', 'public'];
+const ESQUEMAS_DO_RETRATO = [...ESQUEMAS, 'auth', 'cron', 'vault', 'test', 'public', 'storage'];
 
 export type Consulta = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 

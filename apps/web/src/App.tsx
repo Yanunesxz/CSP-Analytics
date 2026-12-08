@@ -24,6 +24,7 @@ const Canais = lazy(() => import('./modules/canais'));
 const Instagram = lazy(() => import('./modules/instagram'));
 const SeoGeo = lazy(() => import('./modules/seo-geo'));
 const TrafegoIa = lazy(() => import('./modules/trafego-ia'));
+const ContasAPagar = lazy(() => import('./modules/contas-a-pagar'));
 const Conectores = lazy(() => import('./modules/conectores'));
 const Usuarios = lazy(() => import('./modules/usuarios'));
 const Diagnostico = lazy(() => import('./modules/diagnostico'));
@@ -33,7 +34,7 @@ const NaoEncontrada = lazy(() => import('./modules/nao-encontrada'));
 function Pagina({ caminho, children }: { caminho: string; children: ReactNode }) {
   const location = useLocation();
   const acao = ROTAS_PROTEGIDAS[caminho];
-  const desvio = caminho === '/' ? '/resumo' : undefined;
+  const desvio = caminho === '/' || caminho === '/resumo' ? '/resumo' : undefined;
   // No modo Supabase, a tela que ainda lê só os dados de exemplo diz isso, em vez de "ligue o conector".
   const tela =
     modoDeAcesso() === 'supabase' && telaSemBanco(location.pathname) ? <AindaSemBanco /> : children;
@@ -133,6 +134,14 @@ export function App() {
             element={
               <Pagina caminho="/trafego">
                 <TrafegoIa />
+              </Pagina>
+            }
+          />
+          <Route
+            path="/contas"
+            element={
+              <Pagina caminho="/contas">
+                <ContasAPagar />
               </Pagina>
             }
           />

@@ -102,7 +102,9 @@ function CartaoDoVendedor({ v }: { v: VendedorDoDia }) {
   return (
     <li className="yn-card mkt-vendedor-do-dia">
       <p className="m-0 font-semibold">{nomeDoVendedorDoDia(v)}</p>
-      <p className="yn-muted m-0 text-sm">Recebeu {plural(v.interessados, 'lead', 'leads')} (sem saber se atendeu)</p>
+      <p className="yn-muted m-0 text-sm">
+        Recebeu {plural(v.interessados, 'lead', 'leads')} (sem saber se atendeu)
+      </p>
       <span className="yn-badge justify-self-start" data-tone={v.pedidos > 0 ? 'success' : undefined}>
         {vendaDoDia(v)}
       </span>
