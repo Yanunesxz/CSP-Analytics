@@ -33,12 +33,11 @@
 --   drop domain mkt.ap_company, mkt.ap_category, mkt.ap_payment_status, mkt.ap_system_status, mkt.ap_link_status;
 --   delete from mkt.role_permissions where role = 'finance' or action in ('view_payables', 'edit_payables', 'review_payables');
 --   alter domain mkt.role drop constraint role_check;
---   alter domain mkt.role add constraint role_check check (value in ('owner', 'traffic_manager', 'viewer')) not valid;
+--   alter domain mkt.role add constraint role_check check (value in ('owner', 'traffic_manager', 'viewer'));
 --   alter domain mkt.app_action drop constraint app_action_check;
 --   alter domain mkt.app_action add constraint app_action_check check (value in ('view_numbers', 'view_leads',
 --     'view_lead_personal_data', 'view_traffic', 'operate_traffic', 'approve_action', 'stop_all', 'configure_traffic',
---     'view_connectors', 'retry_connector', 'manage_users', 'view_diagnostics', 'edit_settings', 'name_sales_reps'))
---     not valid;
+--     'view_connectors', 'retry_connector', 'manage_users', 'view_diagnostics', 'edit_settings', 'name_sales_reps'));
 -- Conferir (como o dono, no SQL Editor):
 --   select api.ap_summary('{}');
 --   select role, string_agg(action, ', ' order by action) from mkt.role_permissions group by role order by role;

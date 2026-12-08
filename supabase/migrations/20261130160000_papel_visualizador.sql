@@ -16,9 +16,7 @@
 --   select role, string_agg(action, ', ' order by action) from mkt.role_permissions group by role order by role;
 
 alter domain mkt.role drop constraint role_check;
--- not valid: rodada de novo depois de um papel mais novo (finance, migração 20261208120000), a lista daqui não o
--- conhece; a migração mais nova troca o check em seguida.
-alter domain mkt.role add constraint role_check check (value in ('owner', 'traffic_manager', 'viewer')) not valid;
+alter domain mkt.role add constraint role_check check (value in ('owner', 'traffic_manager', 'viewer'));
 
 insert into mkt.role_permissions (role, action)
 select 'viewer', unnest(array['view_numbers', 'view_traffic', 'view_connectors', 'edit_settings'])
