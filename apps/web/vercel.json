@@ -9,7 +9,7 @@
       "main": true
     }
   },
-  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!assets/|api/|ocr/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

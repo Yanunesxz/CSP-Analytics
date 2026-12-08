@@ -250,6 +250,39 @@
   gap: var(--space-2);
 }
 
+.mkt-actions--fim {
+  justify-content: flex-end;
+}
+
+/* Contas a Pagar: a área grande de escolher o boleto ou os comprovantes (toque no celular abre câmera ou arquivos) */
+.mkt-dropzone-grande {
+  min-height: 180px;
+  align-content: center;
+  padding: var(--space-8) var(--space-4);
+  cursor: pointer;
+}
+
+.mkt-dropzone-grande:hover,
+.yn-field:has(> .yn-sr-only:focus-visible) > .mkt-dropzone-grande {
+  background: var(--color-surface);
+  border-color: var(--color-text);
+}
+
+.mkt-enviar-boleto {
+  max-width: var(--content-narrow);
+}
+
+.mkt-completar {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+@container (max-width: 560px) {
+  .mkt-enviar-boleto .mkt-actions--fim .yn-btn {
+    flex: 1;
+  }
+}
+
 /* ---------- Celular ----------
    Barra do topo: a Visão (Visualizador · Gestor de tráfego) ocupa a segunda linha inteira, e o botão
    de tema descia sozinho para uma terceira. Ele sobe para a linha do título; a ação e a Visão descem.
