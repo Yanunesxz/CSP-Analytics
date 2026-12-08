@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import {
+  categoriaDoSegmento,
+  centavosDoTexto,
+  lerBoletoDoTexto,
+  lerComprovanteDoTexto,
+  lerLinhaDigitavel,
+  linhaDoCodigoBancario,
+  linhaDoCodigoDeArrecadacao,
+  modulo10,
+  modulo11,
+  vencimentoDoFator,
+} from './boleto';
+
+const HOJE = new Date('2026-12-08T12:00:00Z');
+
+/** Código de barras bancário (44) com o DV geral certo. */
+function codigoBancario(banco: string, fator: string, valor: string, livre: string): string {
+  const semDv = `${banco}9${fator}${valor.padStart(10, '0')}${livre}`;
+  const dv = modulo11(semDv, 'bancario');
+  return `${semDv.slice(0, 4)}${dv}${semDv.slice(4)}`;
+}
+
+/** Código de arrecadação (44) com o DV geral certo. */
+function codigoArrecadacao(segmento: string, idValor: string, valor: string, resto: string): string {
+  const semDv = `8${segmento}${idValor}${valor.padStart(11, '0')}${resto}`;
+  const mod10 = idValor === '6' || idValor === '7';
+  const dv = mod10 ? modulo10(semDv) : modulo11(semDv, 'arrecadacao');
+  return `${semDv.slice(0, 3)}${dv}${semDv.slice(3)}`;
+}
+
+describe('dígitos verificadores', () => {
+  it('módulo 10 e 11 com exemplos conhecidos', () => {
+    expect(modulo10('001905009')).toBe(5);
+    expect(modulo11('0019373700000001000500940144816060680935031', 'bancario')).toBe(3);
+  });
+});
+
+describe('vencimento pelo fator', () => {
+  it('fator 0 não tem vencimento', () => {
+    expect(vencimentoDoFator(0, HOJE)).toBeNull();
+  });
+  it('ciclo novo desde 22/02/2025', () => {
+    expect(vencimentoDoFator(1000, HOJE)).toBe('2025-02-22');
+    expect(vencimentoDoFator(1665, HOJE)).toBe('2026-12-19');
+  });
+  it('ciclo antigo vale quando é o mais perto da data de referência', () => {
+    expect(vencimentoDoFator(1000, new Date('2000-07-01'))).toBe('2000-07-03');
+  });
+});
+
+describe('linha digitável bancária', () => {
+  const codigo = codigoBancario('341', '1665', '152390', '1090000012345678901234567');
+  const linha = linhaDoCodigoBancario(codigo);
+
+  it('lê valor, vencimento e banco', () => {
+    const lida = lerLinhaDigitavel(linha, HOJE);
+    expect(lida).toMatchObject({
+      tipo: 'bancario',
+      valorCentavos: 152390,
+      vencimento: '2026-12-19',
+      banco: '341',
+      codigoDeBarras: codigo,
+    });
+  });
+
+  it('aceita a linha com pontos e espaços', () => {
+    const formatada = `${linha.slice(0, 5)}.${linha.slice(5, 10)} ${linha.slice(10, 15)}.${linha.slice(15, 21)} ${linha.slice(21, 26)}.${linha.slice(26, 32)} ${linha.charAt(32)} ${linha.slice(33)}`;
+    expect(lerLinhaDigitavel(formatada, HOJE)).toMatchObject({ valorCentavos: 152390 });
+  });
+
+  it('recusa dígito trocado e tamanho errado', () => {
+    const trocada = linha.slice(0, 12) + ((Number(linha.charAt(12)) + 1) % 10) + linha.slice(13);
+    expect(lerLinhaDigitavel(trocada, HOJE)).toBe('digito');
+    const valorTrocado = linha.slice(0, 46) + ((Number(linha.charAt(46)) + 1) % 10);
+    expect(lerLinhaDigitavel(valorTrocado, HOJE)).toBe('digito');
+    expect(lerLinhaDigitavel('123', HOJE)).toBe('tamanho');
+  });
+
+  it('valor zero fica sem valor', () => {
+    const l = linhaDoCodigoBancario(codigoBancario('237', '1665', '0', '1090000012345678901234567'));
+    expect(lerLinhaDigitavel(l, HOJE)).toMatchObject({ valorCentavos: null });
+  });
+});
+
+describe('linha de arrecadação (água, luz, telefone)', () => {
+  it('conta de luz com módulo 10', () => {
+    const codigo = codigoArrecadacao('3', '6', '48731', '00380000000000012345678901234');
+    const lida = lerLinhaDigitavel(linhaDoCodigoDeArrecadacao(codigo), HOJE);
+    expect(lida).toMatchObject({
+      tipo: 'arrecadacao',
+      valorCentavos: 48731,
+      segmento: 'energia_e_gas',
+      vencimento: null,
+    });
+    expect(categoriaDoSegmento(typeof lida === 'string' ? null : lida.segmento)).toBe('electricity');
+  });
+
+  it('conta de água com módulo 11', () => {
+    const codigo = codigoArrecadacao('2', '8', '9915', '00110000000000099999999123456');
+    const lida = lerLinhaDigitavel(linhaDoCodigoDeArrecadacao(codigo), HOJE);
+    expect(lida).toMatchObject({ segmento: 'saneamento', valorCentavos: 9915 });
+  });
+
+  it('recusa bloco com dígito errado', () => {
+    const linha = linhaDoCodigoDeArrecadacao(
+      codigoArrecadacao('3', '6', '48731', '00380000000000012345678901234'),
+    );
+    const errada = linha.slice(0, 11) + ((Number(linha.charAt(11)) + 1) % 10) + linha.slice(12);
+    expect(lerLinhaDigitavel(errada, HOJE)).toBe('digito');
+  });
+});
+
+describe('texto do PDF do boleto', () => {
+  const linha = linhaDoCodigoBancario(codigoBancario('341', '1665', '152390', '1090000012345678901234567'));
+  const formatada = `${linha.slice(0, 5)}.${linha.slice(5, 10)} ${linha.slice(10, 15)}.${linha.slice(15, 21)} ${linha.slice(21, 26)}.${linha.slice(26, 32)} ${linha.charAt(32)} ${linha.slice(33)}`;
+
+  it('acha a linha, o beneficiário e o CNPJ', () => {
+    const texto = `Banco Itaú\n${formatada}\nBeneficiário\nAVIAMENTOS SAO JOSE LTDA - CNPJ 12.345.678/0001-90\nVencimento 19/12/2026\nValor do documento R$ 1.523,90`;
+    expect(lerBoletoDoTexto(texto, HOJE)).toEqual({
+      linha: expect.objectContaining({ valorCentavos: 152390 }) as unknown,
+      linhaInvalida: false,
+      beneficiario: 'AVIAMENTOS SAO JOSE LTDA',
+      cnpjDoBeneficiario: '12345678000190',
+      vencimento: '2026-12-19',
+      valorCentavos: 152390,
+    });
+  });
+
+  it('sem linha, usa o vencimento e o valor do texto', () => {
+    const texto = 'Beneficiário: Sabesp\nVencimento: 15/12/2026\nValor a pagar: R$ 99,15';
+    expect(lerBoletoDoTexto(texto, HOJE)).toMatchObject({
+      linha: null,
+      beneficiario: 'Sabesp',
+      vencimento: '2026-12-15',
+      valorCentavos: 9915,
+    });
+  });
+
+  it('não inventa: texto vazio fica todo nulo', () => {
+    expect(lerBoletoDoTexto('', HOJE)).toEqual({
+      linha: null,
+      linhaInvalida: false,
+      beneficiario: null,
+      cnpjDoBeneficiario: null,
+      vencimento: null,
+      valorCentavos: null,
+    });
+  });
+
+  it('linha com dígito errado avisa', () => {
+    const errada = formatada.replace(/\d$/, (d) => String((Number(d) + 1) % 10));
+    expect(lerBoletoDoTexto(errada, HOJE)).toMatchObject({ linha: null, linhaInvalida: true });
+  });
+});
+
+describe('texto do comprovante Pix', () => {
+  it('lê o id, o valor, a data e o recebedor', () => {
+    const texto =
+      'Comprovante de Pix\nValor: R$ 1.523,90\nData do pagamento: 18/12/2026 10:22\nPara\nAVIAMENTOS SAO JOSE LTDA\nID da transação: E60701190202612181322abcDEF12345';
+    expect(lerComprovanteDoTexto(texto, HOJE)).toEqual({
+      idPix: 'E60701190202612181322abcDEF12345',
+      valorCentavos: 152390,
+      pagoEm: '2026-12-18',
+      recebedor: 'AVIAMENTOS SAO JOSE LTDA',
+      linha: null,
+      agendado: false,
+    });
+  });
+
+  it('agendamento não é pagamento', () => {
+    expect(lerComprovanteDoTexto('Pix agendado para 20/12/2026\nValor R$ 10,00', HOJE).agendado).toBe(true);
+  });
+});
+
+describe('centavosDoTexto', () => {
+  it('converte o formato brasileiro', () => {
+    expect(centavosDoTexto('1.234,56')).toBe(123456);
+    expect(centavosDoTexto('0,00')).toBeNull();
+  });
+});

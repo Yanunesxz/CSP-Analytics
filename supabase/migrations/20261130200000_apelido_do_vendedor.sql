@@ -27,7 +27,8 @@
 alter domain mkt.app_action drop constraint app_action_check;
 alter domain mkt.app_action add constraint app_action_check check (value in ('view_numbers', 'view_leads',
   'view_lead_personal_data', 'view_traffic', 'operate_traffic', 'approve_action', 'stop_all', 'configure_traffic',
-  'view_connectors', 'retry_connector', 'manage_users', 'view_diagnostics', 'edit_settings', 'name_sales_reps'));
+  'view_connectors', 'retry_connector', 'manage_users', 'view_diagnostics', 'edit_settings', 'name_sales_reps'))
+  not valid; -- rodada de novo depois de ações mais novas (migração 20261208120000), a mais nova troca o check em seguida
 
 insert into mkt.role_permissions (role, action) values ('owner', 'name_sales_reps')
 on conflict (role, action) do nothing;

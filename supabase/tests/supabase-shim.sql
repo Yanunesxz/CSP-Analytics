@@ -208,6 +208,31 @@ select s.id, s.name, s.description, s.secret,
 revoke all on all tables in schema vault from public, anon, authenticated, service_role;
 revoke execute on all functions in schema vault from public;
 
+
+-- storage: esboço do Supabase Storage, só as colunas que as migrações usam (o bucket e o nome de cada arquivo),
+-- com a RLS ligada como no Supabase. Não guarda arquivo nenhum.
+create schema if not exists storage;
+grant usage on schema storage to anon, authenticated, service_role;
+
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null unique,
+  public boolean default false,
+  created_at timestamptz default now()
+);
+
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets(id),
+  name text,
+  owner uuid,
+  created_at timestamptz default now(),
+  unique (bucket_id, name)
+);
+alter table storage.objects enable row level security;
+grant select, insert on storage.objects to authenticated;
+grant select on storage.buckets to authenticated;
+
 -- test: o relógio dos testes. mkt.now() lê max(now_at) quando a tabela existe; vazia, vale now().
 -- mkt.now() roda com os direitos de quem chama: sem usage no esquema, o to_regclass dá erro em vez de nulo.
 create schema if not exists test;

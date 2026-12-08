@@ -75,11 +75,13 @@ describe('diaADiaDaApi', () => {
     });
     expect(diaADiaDaApi(resposta('2026-12-01T10:05:00Z'), {}, agora).leituraAntiga).toBe(true);
     // 12:40: a das 12:30 ainda pode estar rodando; vale a das 07:00.
-    expect(diaADiaDaApi(resposta('2026-12-01T10:05:00Z'), {}, new Date('2026-12-01T15:40:00Z')).leituraAntiga).toBe(
-      false,
-    );
+    expect(
+      diaADiaDaApi(resposta('2026-12-01T10:05:00Z'), {}, new Date('2026-12-01T15:40:00Z')).leituraAntiga,
+    ).toBe(false);
     // 01:00: vale a das 17:30 de ontem, e a próxima é a das 03:00.
-    expect(diaADiaDaApi(resposta('2026-11-30T20:35:00Z'), {}, new Date('2026-12-01T04:00:00Z'))).toMatchObject({
+    expect(
+      diaADiaDaApi(resposta('2026-11-30T20:35:00Z'), {}, new Date('2026-12-01T04:00:00Z')),
+    ).toMatchObject({
       leituraAntiga: false,
       proximaLeitura: '03:00',
     });

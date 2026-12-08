@@ -203,7 +203,7 @@ export interface Connector {
 }
 
 /** Papéis em lista fechada desde o primeiro PR (decisão 0011). */
-export type Role = 'owner' | 'traffic_manager' | 'viewer';
+export type Role = 'owner' | 'traffic_manager' | 'viewer' | 'finance';
 
 export interface Profile {
   id: string;

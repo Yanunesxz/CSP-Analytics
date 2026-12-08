@@ -28,6 +28,13 @@ import type {
   Platform,
   Role,
 } from './types';
+import type {
+  CategoriaDeConta,
+  EmpresaDeConta,
+  SituacaoDoPagamento,
+  SituacaoDoVinculo,
+  SituacaoNoSistema,
+} from './boleto';
 
 /** Tom de status do padrão (`.yn-badge[data-tone]`). `muted` = sem destaque. */
 export type Tom = 'success' | 'info' | 'warning' | 'danger' | 'muted';
@@ -183,7 +190,51 @@ export const LISTAS = {
     owner: status('info', 'Dono'),
     traffic_manager: status('info', 'Gestor de tráfego'),
     viewer: status('info', 'Visualizador'),
+    finance: status('info', 'Financeiro'),
   } satisfies Tabela<Role>,
+
+  /* CSP Contas a Pagar (decisão 0056). A empresa não é marca: só texto, sem cor de série. */
+  apCompany: {
+    cs: status('muted', 'Corpo Sensual'),
+    plumene: status('muted', 'Plumene'),
+    alune: status('muted', 'Alune'),
+    corpo_natural: status('muted', 'Corpo Natural'),
+  } satisfies Tabela<EmpresaDeConta>,
+
+  apCategory: {
+    water: status('muted', 'Água'),
+    electricity: status('muted', 'Luz'),
+    phone_internet: status('muted', 'Telefone e internet'),
+    rent: status('muted', 'Aluguel'),
+    software: status('muted', 'Sistemas'),
+    suppliers: status('muted', 'Fornecedores'),
+    trims: status('muted', 'Aviamentos'),
+    freight: status('muted', 'Frete'),
+    taxes: status('muted', 'Impostos e taxas'),
+    services: status('muted', 'Serviços'),
+    other: status('muted', 'Outras despesas'),
+  } satisfies Tabela<CategoriaDeConta>,
+
+  apPaymentStatus: {
+    pending: status('warning', 'Pendente'),
+    informed_no_receipt: status('warning', 'Pago sem comprovante'),
+    paid: status('success', 'Pago'),
+  } satisfies Tabela<SituacaoDoPagamento>,
+
+  apSystemStatus: {
+    to_define: status('muted', 'A definir'),
+    to_post: status('info', 'A lançar'),
+    do_not_post: status('muted', 'Não lançar'),
+    posted: status('success', 'Lançado'),
+    divergence: status('danger', 'Divergência'),
+  } satisfies Tabela<SituacaoNoSistema>,
+
+  apLinkStatus: {
+    unlinked: status('warning', 'Sem boleto'),
+    to_review: status('warning', 'A conferir'),
+    auto_linked: status('success', 'Ligado sozinho'),
+    confirmed: status('success', 'Conferido'),
+  } satisfies Tabela<SituacaoDoVinculo>,
 } as const;
 
 export type Lista = keyof typeof LISTAS;

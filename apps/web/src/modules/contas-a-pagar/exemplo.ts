@@ -1,0 +1,175 @@
+/**
+ * Dados de exemplo do Contas a Pagar, só no modo demonstração com `VITE_SAMPLE_DATA=true` (inventados: nenhum
+ * fornecedor, valor ou PDF de verdade). Já vêm no formato das funções do banco, com os totais prontos: a regra do
+ * vínculo e as somas só existem no banco (decisão 0034), e a demonstração não as repete.
+ */
+
+import type { RespostaDaLista, RespostaDoResumo } from '../../data/queries/contas';
+
+const ARQ = (n: number) => `boletos/2026/12/00000000-0000-4000-8000-${String(n).padStart(12, '0')}.pdf`;
+
+function boleto(
+  n: number,
+  campos: Partial<RespostaDaLista['bills'][number]>,
+): RespostaDaLista['bills'][number] {
+  return {
+    id: `demo-boleto-${n}`,
+    code: `CAP-${String(n).padStart(4, '0')}`,
+    company: 'cs',
+    category: null,
+    beneficiary: null,
+    beneficiary_doc: null,
+    description: null,
+    competence: '2026-12',
+    due_on: null,
+    amount_cents: null,
+    digitable_line: null,
+    file_path: ARQ(n),
+    file_name: `boleto-${n}.pdf`,
+    payment_status: 'pending',
+    paid_on: null,
+    paid_cents: null,
+    system_status: 'to_define',
+    notes: null,
+    updated_at: '2026-12-08T12:00:00.000Z',
+    is_overdue: false,
+    receipt_code: null,
+    receipt_file_path: null,
+    ...campos,
+  };
+}
+
+const BOLETOS: RespostaDaLista['bills'] = [
+  boleto(1, {
+    company: 'cs',
+    category: 'electricity',
+    beneficiary: 'Distribuidora de Energia Exemplo',
+    due_on: '2026-12-05',
+    amount_cents: 187340,
+    is_overdue: true,
+  }),
+  boleto(2, {
+    company: 'plumene',
+    category: 'water',
+    beneficiary: 'Saneamento Exemplo',
+    due_on: '2026-12-15',
+    amount_cents: 41290,
+  }),
+  boleto(3, {
+    company: 'alune',
+    category: 'trims',
+    beneficiary: 'Aviamentos Exemplo Ltda',
+    due_on: '2026-12-18',
+    amount_cents: 263500,
+    payment_status: 'informed_no_receipt',
+  }),
+  boleto(4, {
+    company: 'corpo_natural',
+    category: 'software',
+    beneficiary: 'Sistema Exemplo',
+    due_on: '2026-12-20',
+    amount_cents: 39900,
+  }),
+  boleto(5, {
+    company: 'cs',
+    category: 'freight',
+    beneficiary: 'Transportadora Exemplo',
+    due_on: '2026-12-03',
+    amount_cents: 98015,
+    payment_status: 'paid',
+    paid_on: '2026-12-03',
+    paid_cents: 98015,
+    system_status: 'to_post',
+    receipt_code: 'COMP-0001',
+    receipt_file_path: 'comprovantes/2026/12/00000000-0000-4000-8000-000000000001.pdf',
+  }),
+  boleto(6, {
+    company: 'plumene',
+    category: 'suppliers',
+    beneficiary: 'Tecidos Exemplo SA',
+    due_on: '2026-12-01',
+    amount_cents: 512000,
+    payment_status: 'paid',
+    paid_on: '2026-12-02',
+    paid_cents: 515840,
+    system_status: 'posted',
+    receipt_code: 'COMP-0002',
+    receipt_file_path: 'comprovantes/2026/12/00000000-0000-4000-8000-000000000002.pdf',
+  }),
+];
+
+export function listaDeExemplo(tab: string, empresa: string | null): RespostaDaLista {
+  const daEmpresa = BOLETOS.filter((b) => !empresa || b.company === empresa);
+  const bills =
+    tab === 'pending'
+      ? daEmpresa.filter((b) => b.payment_status !== 'paid')
+      : tab === 'paid'
+        ? daEmpresa.filter((b) => b.payment_status === 'paid')
+        : [];
+  return {
+    has_data: true,
+    month: '2026-12',
+    bills,
+    receipts:
+      tab === 'receipts'
+        ? [
+            {
+              id: 'demo-comp-3',
+              code: 'COMP-0003',
+              link_status: 'to_review',
+              pix_id: null,
+              paid_on: '2026-12-07',
+              amount_cents: 187340,
+              payee: 'Distribuidora de Energia',
+              is_scheduled: false,
+              file_path: 'comprovantes/2026/12/00000000-0000-4000-8000-000000000003.pdf',
+              file_name: 'pix-energia.pdf',
+              candidates: [
+                {
+                  id: 'demo-boleto-1',
+                  code: 'CAP-0001',
+                  company: 'cs',
+                  beneficiary: 'Distribuidora de Energia Exemplo',
+                  due_on: '2026-12-05',
+                  amount_cents: 187340,
+                },
+              ],
+            },
+          ]
+        : [],
+    counts: { pending: 3, overdue: 1, informed_no_receipt: 1, to_post: 1, receipts_to_review: 1 },
+  };
+}
+
+export const RESUMO_DE_EXEMPLO: RespostaDoResumo = {
+  has_data: true,
+  month: '2026-12',
+  paid_cents: 613855,
+  paid_bills: 2,
+  interest_cents: 3840,
+  discount_cents: 0,
+  by_company: [
+    { company: 'plumene', paid_cents: 515840, paid_bills: 1 },
+    { company: 'cs', paid_cents: 98015, paid_bills: 1 },
+  ],
+  by_category: [
+    { company: 'cs', category: 'freight', paid_cents: 98015, paid_bills: 1 },
+    { company: 'plumene', category: 'suppliers', paid_cents: 515840, paid_bills: 1 },
+  ],
+  open_cents: 268530,
+  open_bills: 3,
+  open_without_amount: 0,
+  informed_no_receipt_cents: 263500,
+  informed_no_receipt_bills: 1,
+  unlinked_receipts: 1,
+  unlinked_receipts_cents: 187340,
+  to_post_bills: 1,
+  months: [
+    { month: '2026-12', paid_cents: 613855, paid_bills: 2 },
+    { month: '2026-11', paid_cents: 0, paid_bills: 0 },
+    { month: '2026-10', paid_cents: 0, paid_bills: 0 },
+    { month: '2026-09', paid_cents: 0, paid_bills: 0 },
+    { month: '2026-08', paid_cents: 0, paid_bills: 0 },
+    { month: '2026-07', paid_cents: 0, paid_bills: 0 },
+  ],
+};

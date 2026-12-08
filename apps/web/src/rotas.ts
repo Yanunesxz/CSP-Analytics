@@ -12,6 +12,7 @@ export const ROTAS = [
   '/instagram',
   '/seo-geo',
   '/trafego',
+  '/contas',
   '/conectores',
   '/usuarios',
   '/diagnostico',

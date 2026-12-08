@@ -18,6 +18,7 @@ import {
   Megaphone,
   Moon,
   PanelLeft,
+  Receipt,
   Plug,
   Search,
   Settings,
@@ -59,7 +60,7 @@ export const GRUPOS_DO_MENU: Grupo[] = [
     rotulo: null,
     itens: [
       { para: '/', rotulo: 'Visão geral', icone: LayoutGrid, fim: true, acao: 'ver_painel' },
-      { para: '/resumo', rotulo: 'Resumo simples', icone: FileText },
+      { para: '/resumo', rotulo: 'Resumo simples', icone: FileText, acao: 'ver_numeros' },
       { para: '/vendas', rotulo: 'Vendas do mês', icone: ShoppingCart, acao: 'ver_painel' },
     ],
   },
@@ -84,6 +85,10 @@ export const GRUPOS_DO_MENU: Grupo[] = [
   {
     rotulo: 'Tráfego',
     itens: [{ para: '/trafego', rotulo: 'Tráfego com IA', icone: Sparkles, acao: 'ver_trafego_ia' }],
+  },
+  {
+    rotulo: 'Financeiro',
+    itens: [{ para: '/contas', rotulo: 'Contas a Pagar', icone: Receipt, acao: 'ver_contas' }],
   },
   {
     rotulo: 'Sistema',
@@ -163,37 +168,40 @@ export function Sidebar({ recolhido, aoRecolher, aoNavegar, aoEscolherMarca }: S
         </button>
       </div>
 
-      <details
-        className="yn-menu yn-menu--block"
-        open={contextoAberto}
-        onToggle={(e) => setContextoAberto((e.currentTarget as HTMLDetailsElement).open)}
-      >
-        <summary className="yn-context" aria-label={`Marca: ${rotuloMarca(filtros.marca)}`}>
-          <span className="yn-context__mark">{marcaAtual.marca}</span>
-          <span className="yn-context__text">
-            <span className="yn-context__label">Marca</span>
-            <span className="yn-context__name">{rotuloMarca(filtros.marca)}</span>
-          </span>
-          <ChevronsUpDown strokeWidth={1.75} aria-hidden="true" />
-        </summary>
-        <div className="yn-menu__list" role="group" aria-label="Escolher marca">
-          {MARCAS.map((m) => (
-            <button
-              key={m.codigo}
-              type="button"
-              aria-pressed={filtros.marca === m.codigo}
-              onClick={() => escolherMarca(m.codigo)}
-            >
-              {filtros.marca === m.codigo ? (
-                <Check strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <span className="inline-block size-4" aria-hidden="true" />
-              )}
-              {rotuloMarca(m.codigo)}
-            </button>
-          ))}
-        </div>
-      </details>
+      {/* A marca só filtra números de marketing: quem não os vê (o Financeiro) não tem o seletor. */}
+      {pode(perfil?.role, 'ver_numeros') || modo !== 'supabase' ? (
+        <details
+          className="yn-menu yn-menu--block"
+          open={contextoAberto}
+          onToggle={(e) => setContextoAberto((e.currentTarget as HTMLDetailsElement).open)}
+        >
+          <summary className="yn-context" aria-label={`Marca: ${rotuloMarca(filtros.marca)}`}>
+            <span className="yn-context__mark">{marcaAtual.marca}</span>
+            <span className="yn-context__text">
+              <span className="yn-context__label">Marca</span>
+              <span className="yn-context__name">{rotuloMarca(filtros.marca)}</span>
+            </span>
+            <ChevronsUpDown strokeWidth={1.75} aria-hidden="true" />
+          </summary>
+          <div className="yn-menu__list" role="group" aria-label="Escolher marca">
+            {MARCAS.map((m) => (
+              <button
+                key={m.codigo}
+                type="button"
+                aria-pressed={filtros.marca === m.codigo}
+                onClick={() => escolherMarca(m.codigo)}
+              >
+                {filtros.marca === m.codigo ? (
+                  <Check strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <span className="inline-block size-4" aria-hidden="true" />
+                )}
+                {rotuloMarca(m.codigo)}
+              </button>
+            ))}
+          </div>
+        </details>
+      ) : null}
 
       <nav className="yn-nav" aria-label="Menu principal">
         {GRUPOS_DO_MENU.map((grupo) => {

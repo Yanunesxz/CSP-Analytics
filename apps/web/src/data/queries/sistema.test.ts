@@ -19,14 +19,14 @@ describe('usuarios', () => {
     const u = usuarios(comPerfis([]));
     expect(u.lista).toEqual([]);
     expect(u.total).toBeNull();
-    expect(u.porPapel).toEqual({ owner: null, traffic_manager: null, viewer: null });
+    expect(u.porPapel).toEqual({ owner: null, traffic_manager: null, viewer: null, finance: null });
   });
 
   it('dados de exemplo: só o dono de demonstração, e 0 gestor de tráfego (contagem com base)', () => {
     const u = usuarios(gerarDadosDeExemplo({ agora: new Date('2026-10-30T15:00:00-03:00') }));
     expect(u.lista).toEqual([PERFIL_DEMONSTRACAO]);
     expect(u.total).toBe(1);
-    expect(u.porPapel).toEqual({ owner: 1, traffic_manager: 0, viewer: 0 });
+    expect(u.porPapel).toEqual({ owner: 1, traffic_manager: 0, viewer: 0, finance: 0 });
   });
 
   it('dono primeiro e, dentro do papel, por nome', () => {
@@ -40,7 +40,7 @@ describe('usuarios', () => {
     );
     expect(u.lista.map((p) => p.id)).toEqual(['d1', 'd2', 'g2', 'g1']);
     expect(u.total).toBe(4);
-    expect(u.porPapel).toEqual({ owner: 2, traffic_manager: 2, viewer: 0 });
+    expect(u.porPapel).toEqual({ owner: 2, traffic_manager: 2, viewer: 0, finance: 0 });
   });
 
   it('não muda a lista recebida', () => {
@@ -55,13 +55,14 @@ describe('quadroDePermissoes', () => {
   const quadro = quadroDePermissoes();
 
   it('um cartão por papel, na ordem de labels.ts (dono primeiro)', () => {
-    expect(PAPEIS).toEqual(['owner', 'traffic_manager', 'viewer']);
-    expect(quadro.map((p) => p.papel)).toEqual(['owner', 'traffic_manager', 'viewer']);
-    expect(quadro.map((p) => p.rotulo)).toEqual(['Dono', 'Gestor de tráfego', 'Visualizador']);
+    expect(PAPEIS).toEqual(['owner', 'traffic_manager', 'viewer', 'finance']);
+    expect(quadro.map((p) => p.papel)).toEqual(['owner', 'traffic_manager', 'viewer', 'finance']);
+    expect(quadro.map((p) => p.rotulo)).toEqual(['Dono', 'Gestor de tráfego', 'Visualizador', 'Financeiro']);
     expect(quadro.map((p) => p.resumo)).toEqual([
       RESUMO_DO_PAPEL.owner,
       RESUMO_DO_PAPEL.traffic_manager,
       RESUMO_DO_PAPEL.viewer,
+      RESUMO_DO_PAPEL.finance,
     ]);
   });
 

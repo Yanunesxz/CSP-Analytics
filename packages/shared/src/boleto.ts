@@ -1,0 +1,361 @@
+/**
+ * Leitura do boleto sem IA (CSP Contas a Pagar, decisão 0056): a linha digitável traz o valor, o vencimento e o
+ * banco; o texto do PDF traz o beneficiário, o CNPJ e, na conta de consumo, o vencimento. Só regra pura, com teste:
+ * nada aqui grava, e a tela sempre mostra o que leu para a pessoa conferir antes de salvar.
+ *
+ * Dois formatos (Febraban):
+ * - Bancário: 47 dígitos na linha (44 no código de barras), começa pelo código do banco.
+ * - Arrecadação (água, luz, telefone, tributos): 48 dígitos na linha, começa por 8.
+ */
+
+export type TipoDeBoleto = 'bancario' | 'arrecadacao';
+
+/** Segmento da conta de consumo (3º dígito do código de arrecadação). */
+export type SegmentoDeArrecadacao =
+  | 'prefeitura'
+  | 'saneamento'
+  | 'energia_e_gas'
+  | 'telecomunicacoes'
+  | 'orgaos_governamentais'
+  | 'carnes'
+  | 'multas_de_transito'
+  | 'exclusivo_do_banco'
+  | 'outro';
+
+export interface LinhaLida {
+  tipo: TipoDeBoleto;
+  /** Só os dígitos da linha digitável (47 ou 48). */
+  linha: string;
+  /** Os 44 dígitos do código de barras. */
+  codigoDeBarras: string;
+  /** Valor em centavos; `null` quando o boleto não traz valor (valor zero ou arrecadação por referência). */
+  valorCentavos: number | null;
+  /** Vencimento `AAAA-MM-DD` (só no bancário com fator); na arrecadação vem do texto do PDF. */
+  vencimento: string | null;
+  /** Código do banco (bancário), ex.: "341". */
+  banco: string | null;
+  segmento: SegmentoDeArrecadacao | null;
+}
+
+export type ErroDaLinha = 'tamanho' | 'digito';
+
+const SO_DIGITOS = /\D/g;
+
+export function soDigitos(texto: string): string {
+  return texto.replace(SO_DIGITOS, '');
+}
+
+/** Dígito do módulo 10 (pesos 2,1,2,1... da direita para a esquerda). */
+export function modulo10(numero: string): number {
+  let soma = 0;
+  let peso = 2;
+  for (let i = numero.length - 1; i >= 0; i -= 1) {
+    let p = Number(numero.charAt(i)) * peso;
+    if (p > 9) p = Math.floor(p / 10) + (p % 10);
+    soma += p;
+    peso = peso === 2 ? 1 : 2;
+  }
+  const resto = soma % 10;
+  return resto === 0 ? 0 : 10 - resto;
+}
+
+/** Módulo 11 (pesos 2 a 9). `bancario`: resto 0, 1 ou 10 dá 1; arrecadação: 0 ou 1 dá 0, 10 dá 1. */
+export function modulo11(numero: string, modo: TipoDeBoleto): number {
+  let soma = 0;
+  let peso = 2;
+  for (let i = numero.length - 1; i >= 0; i -= 1) {
+    soma += Number(numero.charAt(i)) * peso;
+    peso = peso === 9 ? 2 : peso + 1;
+  }
+  const resto = soma % 11;
+  if (modo === 'bancario') {
+    const dv = 11 - resto;
+    return dv === 0 || dv === 10 || dv === 11 ? 1 : dv;
+  }
+  if (resto === 0 || resto === 1) return 0;
+  if (resto === 10) return 1;
+  return 11 - resto;
+}
+
+const UM_DIA = 86_400_000;
+const BASE_ANTIGA = Date.UTC(1997, 9, 7); // fator 0 = 07/10/1997
+const BASE_NOVA = Date.UTC(2025, 1, 22); // fator 1000 de novo em 22/02/2025 (o 9999 foi 21/02/2025)
+
+function iso(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Vencimento pelo fator (4 dígitos). Fator 0 = sem vencimento. Desde 22/02/2025 o fator recomeça em 1000: entre a
+ * data do ciclo antigo e a do novo, vale a mais próxima de `hoje`.
+ */
+export function vencimentoDoFator(fator: number, hoje: Date = new Date()): string | null {
+  if (!Number.isInteger(fator) || fator <= 0) return null;
+  const antiga = BASE_ANTIGA + fator * UM_DIA;
+  if (fator < 1000) return iso(antiga);
+  const nova = BASE_NOVA + (fator - 1000) * UM_DIA;
+  const ref = hoje.getTime();
+  return iso(Math.abs(nova - ref) <= Math.abs(antiga - ref) ? nova : antiga);
+}
+
+const SEGMENTOS: Readonly<Record<string, SegmentoDeArrecadacao>> = {
+  '1': 'prefeitura',
+  '2': 'saneamento',
+  '3': 'energia_e_gas',
+  '4': 'telecomunicacoes',
+  '5': 'orgaos_governamentais',
+  '6': 'carnes',
+  '7': 'multas_de_transito',
+  '9': 'exclusivo_do_banco',
+};
+
+function lerBancario(linha: string, hoje: Date): LinhaLida | ErroDaLinha {
+  const campos = [linha.slice(0, 10), linha.slice(10, 21), linha.slice(21, 32)];
+  for (const campo of campos) {
+    if (modulo10(campo.slice(0, -1)) !== Number(campo.slice(-1))) return 'digito';
+  }
+  const dvGeral = linha.charAt(32);
+  const fatorEValor = linha.slice(33);
+  const livre = linha.slice(4, 9) + linha.slice(10, 20) + linha.slice(21, 31);
+  const codigo = linha.slice(0, 4) + dvGeral + fatorEValor + livre;
+  if (modulo11(codigo.slice(0, 4) + codigo.slice(5), 'bancario') !== Number(dvGeral)) return 'digito';
+  const valor = Number(fatorEValor.slice(4));
+  return {
+    tipo: 'bancario',
+    linha,
+    codigoDeBarras: codigo,
+    valorCentavos: valor > 0 ? valor : null,
+    vencimento: vencimentoDoFator(Number(fatorEValor.slice(0, 4)), hoje),
+    banco: linha.slice(0, 3),
+    segmento: null,
+  };
+}
+
+function lerArrecadacao(linha: string): LinhaLida | ErroDaLinha {
+  const idValor = linha.charAt(2);
+  const blocos = [0, 1, 2, 3].map((i) => linha.slice(i * 12, i * 12 + 12));
+  const mod10 = idValor === '6' || idValor === '7';
+  if (!mod10 && idValor !== '8' && idValor !== '9') return 'digito';
+  for (const bloco of blocos) {
+    const corpo = bloco.slice(0, 11);
+    const dv = mod10 ? modulo10(corpo) : modulo11(corpo, 'arrecadacao');
+    if (dv !== Number(bloco.charAt(11))) return 'digito';
+  }
+  const codigo = blocos.map((b) => b.slice(0, 11)).join('');
+  const dvGeral = mod10
+    ? modulo10(codigo.slice(0, 3) + codigo.slice(4))
+    : modulo11(codigo.slice(0, 3) + codigo.slice(4), 'arrecadacao');
+  if (dvGeral !== Number(codigo.charAt(3))) return 'digito';
+  // Valor real só quando o identificador é 6 ou 8; 7 e 9 são referência (quantidade, moeda), não reais.
+  const valor = idValor === '6' || idValor === '8' ? Number(codigo.slice(4, 15)) : 0;
+  return {
+    tipo: 'arrecadacao',
+    linha,
+    codigoDeBarras: codigo,
+    valorCentavos: valor > 0 ? valor : null,
+    vencimento: null,
+    banco: null,
+    segmento: SEGMENTOS[codigo.charAt(1)] ?? 'outro',
+  };
+}
+
+/** Lê a linha digitável (com ou sem pontos e espaços). Confere todos os dígitos verificadores. */
+export function lerLinhaDigitavel(texto: string, hoje: Date = new Date()): LinhaLida | ErroDaLinha {
+  const linha = soDigitos(texto);
+  if (linha.length === 48 && linha.startsWith('8')) return lerArrecadacao(linha);
+  if (linha.length === 47) return lerBancario(linha, hoje);
+  return 'tamanho';
+}
+
+/** Monta a linha digitável bancária a partir do código de barras (44). Usada nos testes e no boleto com só o código. */
+export function linhaDoCodigoBancario(codigo: string): string {
+  const c = soDigitos(codigo);
+  const livre = c.slice(19);
+  const c1 = c.slice(0, 4) + livre.slice(0, 5);
+  const c2 = livre.slice(5, 15);
+  const c3 = livre.slice(15, 25);
+  return `${c1}${modulo10(c1)}${c2}${modulo10(c2)}${c3}${modulo10(c3)}${c.charAt(4)}${c.slice(5, 19)}`;
+}
+
+/** Monta a linha de arrecadação (48) a partir do código de barras (44). */
+export function linhaDoCodigoDeArrecadacao(codigo: string): string {
+  const c = soDigitos(codigo);
+  const mod10 = c.charAt(2) === '6' || c.charAt(2) === '7';
+  return [0, 1, 2, 3]
+    .map((i) => {
+      const bloco = c.slice(i * 11, i * 11 + 11);
+      return bloco + (mod10 ? modulo10(bloco) : modulo11(bloco, 'arrecadacao'));
+    })
+    .join('');
+}
+
+/** Categoria sugerida pelo segmento da conta de consumo; a pessoa pode trocar. */
+export function categoriaDoSegmento(segmento: SegmentoDeArrecadacao | null): CategoriaDeConta | null {
+  if (segmento === 'saneamento') return 'water';
+  if (segmento === 'energia_e_gas') return 'electricity';
+  if (segmento === 'telecomunicacoes') return 'phone_internet';
+  if (segmento === 'prefeitura' || segmento === 'orgaos_governamentais') return 'taxes';
+  return null;
+}
+
+/* ---------- Contas a pagar: listas fechadas (as mesmas do banco, mkt.ap_*) ---------- */
+
+export const EMPRESAS_DE_CONTAS = ['cs', 'plumene', 'alune', 'corpo_natural'] as const;
+export type EmpresaDeConta = (typeof EMPRESAS_DE_CONTAS)[number];
+
+export const CATEGORIAS_DE_CONTA = [
+  'water',
+  'electricity',
+  'phone_internet',
+  'rent',
+  'software',
+  'suppliers',
+  'trims',
+  'freight',
+  'taxes',
+  'services',
+  'other',
+] as const;
+export type CategoriaDeConta = (typeof CATEGORIAS_DE_CONTA)[number];
+
+export const SITUACOES_NO_SISTEMA = ['to_define', 'to_post', 'do_not_post', 'posted', 'divergence'] as const;
+export type SituacaoNoSistema = (typeof SITUACOES_NO_SISTEMA)[number];
+
+export const SITUACOES_DO_PAGAMENTO = ['pending', 'informed_no_receipt', 'paid'] as const;
+export type SituacaoDoPagamento = (typeof SITUACOES_DO_PAGAMENTO)[number];
+
+export const SITUACOES_DO_VINCULO = ['unlinked', 'to_review', 'auto_linked', 'confirmed'] as const;
+export type SituacaoDoVinculo = (typeof SITUACOES_DO_VINCULO)[number];
+
+/* ---------- Texto do PDF ---------- */
+
+const LINHA_NO_TEXTO =
+  /\b8\d{3}[\d .-]{40,70}\d\b|\b\d{5}[.\s]?\d{5}\s+\d{5}[.\s]?\d{6}\s+\d{5}[.\s]?\d{6}\s+\d\s+\d{14}\b/g;
+const DATA = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
+const VALOR = /R\$\s*([\d.]{1,15},\d{2})/;
+const CNPJ = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/;
+
+function dataIso(m: RegExpExecArray | RegExpMatchArray | null): string | null {
+  if (!m) return null;
+  const [, d, mes, a] = m;
+  const n = Number(mes);
+  const dia = Number(d);
+  if (n < 1 || n > 12 || dia < 1 || dia > 31) return null;
+  return `${a}-${mes}-${d}`;
+}
+
+/** "1.234,56" → 123456. */
+export function centavosDoTexto(valor: string): number | null {
+  const limpo = valor.replace(/\./g, '').replace(',', '.');
+  const n = Math.round(Number(limpo) * 100);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** O texto logo depois de um rótulo ("Beneficiário", "Vencimento"...), na mesma linha ou na de baixo. */
+function depoisDe(texto: string, rotulos: RegExp): string | null {
+  const linhas = texto.split(/\r?\n/).map((l) => l.trim());
+  for (let i = 0; i < linhas.length; i += 1) {
+    const linha = linhas[i] ?? '';
+    const m = rotulos.exec(linha);
+    if (!m) continue;
+    const resto = linha
+      .slice(m.index + m[0].length)
+      .replace(/^[\s:–-]+/, '')
+      .trim();
+    if (resto) return resto;
+    const proxima = linhas.slice(i + 1).find((l) => l.length > 0);
+    if (proxima) return proxima;
+  }
+  return null;
+}
+
+export interface BoletoDoPdf {
+  linha: LinhaLida | null;
+  /** Havia algo com cara de linha digitável, mas os dígitos não fecharam: a pessoa confere. */
+  linhaInvalida: boolean;
+  beneficiario: string | null;
+  cnpjDoBeneficiario: string | null;
+  vencimento: string | null;
+  valorCentavos: number | null;
+}
+
+/** Tira do texto do PDF o que der; o que não achar fica `null` ("A cadastrar" na tela, nunca inventado). */
+export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): BoletoDoPdf {
+  let linha: LinhaLida | null = null;
+  let linhaInvalida = false;
+  for (const m of texto.matchAll(LINHA_NO_TEXTO)) {
+    const lida = lerLinhaDigitavel(m[0], hoje);
+    if (typeof lida === 'string') {
+      if (lida === 'digito') linhaInvalida = true;
+      continue;
+    }
+    linha = lida;
+    break;
+  }
+  const beneficiarioBruto = depoisDe(texto, /benefici[aá]rio|cedente/i);
+  const cnpjNaLinha = beneficiarioBruto ? CNPJ.exec(beneficiarioBruto) : null;
+  const beneficiario = beneficiarioBruto
+    ? beneficiarioBruto
+        .replace(CNPJ, '')
+        .replace(/\b(CNPJ|CPF)\b[:\s]*/gi, '')
+        .replace(/[\s,–-]+$/, '')
+        .trim()
+        .slice(0, 120) || null
+    : null;
+  const cnpjDepois = depoisDe(texto, /CNPJ/i);
+  const cnpj = cnpjNaLinha?.[0] ?? (cnpjDepois ? CNPJ.exec(cnpjDepois)?.[0] : undefined) ?? null;
+  const vencTexto = depoisDe(texto, /vencimento/i);
+  const valorTexto = depoisDe(texto, /valor (do documento|cobrado|a pagar|total)/i);
+  const valorM = valorTexto ? (VALOR.exec(valorTexto) ?? /([\d.]{1,15},\d{2})/.exec(valorTexto)) : null;
+  return {
+    linha,
+    linhaInvalida: !linha && linhaInvalida,
+    beneficiario,
+    cnpjDoBeneficiario: cnpj ? soDigitos(cnpj) : null,
+    vencimento: linha?.vencimento ?? dataIso(vencTexto ? DATA.exec(vencTexto) : null),
+    valorCentavos: linha?.valorCentavos ?? (valorM?.[1] ? centavosDoTexto(valorM[1]) : null),
+  };
+}
+
+export interface ComprovanteDoPdf {
+  /** EndToEnd do Pix (E + 31 caracteres), quando houver. */
+  idPix: string | null;
+  valorCentavos: number | null;
+  /** Data do pagamento `AAAA-MM-DD`. */
+  pagoEm: string | null;
+  recebedor: string | null;
+  /** Linha digitável, quando é comprovante de pagamento de boleto. */
+  linha: string | null;
+  /** Agendamento não é pagamento (regra 4 do contas a pagar). */
+  agendado: boolean;
+}
+
+const ID_PIX = /E\d{20}[A-Za-z0-9]{11}/;
+
+export function lerComprovanteDoTexto(texto: string, hoje: Date = new Date()): ComprovanteDoPdf {
+  // O id às vezes quebra de linha no PDF: tenta no texto e, sem achar, no texto sem espaços.
+  const pix = ID_PIX.exec(texto) ?? ID_PIX.exec(texto.replace(/\s+/g, ''));
+  let linha: string | null = null;
+  for (const m of texto.matchAll(LINHA_NO_TEXTO)) {
+    const lida = lerLinhaDigitavel(m[0], hoje);
+    if (typeof lida !== 'string') {
+      linha = lida.linha;
+      break;
+    }
+  }
+  const valorTexto = depoisDe(texto, /\bvalor\b/i);
+  const valorM = (valorTexto ? VALOR.exec(valorTexto) : null) ?? VALOR.exec(texto);
+  const dataTexto = depoisDe(
+    texto,
+    /data (do pagamento|da transa[cç][aã]o|de pagamento|e hora)|pago em|realizado em/i,
+  );
+  const recebedor = depoisDe(texto, /\b(para|destino|recebedor|favorecido|benefici[aá]rio)\b/i);
+  return {
+    idPix: pix?.[0] ?? null,
+    valorCentavos: valorM?.[1] ? centavosDoTexto(valorM[1]) : null,
+    pagoEm: dataIso(dataTexto ? DATA.exec(dataTexto) : DATA.exec(texto)),
+    recebedor: recebedor ? recebedor.replace(CNPJ, '').trim().slice(0, 120) || null : null,
+    linha,
+    agendado: /\bagendad[oa]\b|\bagendamento\b/i.test(texto),
+  };
+}

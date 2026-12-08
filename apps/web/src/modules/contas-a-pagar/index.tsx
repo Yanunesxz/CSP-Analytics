@@ -1,0 +1,722 @@
+/**
+ * CSP Contas a Pagar (rota /contas, decisão 0056): o escritório sobe os boletos, o Wesley vê os pendentes, paga e sobe
+ * o comprovante, e o sistema liga o comprovante ao boleto certo (sozinho só quando não há dúvida). Abas em `?aba=`
+ * (pendentes, pagos, comprovantes, resumo), empresa em `?empresa=` e mês em `?mes=AAAA-MM`.
+ *
+ * No modo Supabase tudo vem de `api.ap_list` e `api.ap_summary`; na demonstração, de exemplos prontos (exemplo.ts).
+ * O financeiro não vê número de marketing; só o dono confere o vínculo duvidoso e marca "pago sem comprovante".
+ */
+
+import { FileText, Inbox, Receipt, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  CATEGORIAS_DE_CONTA,
+  EMPRESAS_DE_CONTAS,
+  SITUACOES_NO_SISTEMA,
+  pode,
+  rotulo,
+  type CategoriaDeConta,
+  type EmpresaDeConta,
+  type SituacaoNoSistema,
+} from '@csp-mkt/shared';
+import { PageHeader } from '../../components/layout/pagina';
+import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../components/ui';
+import {
+  listaDaApi,
+  resumoDaApi,
+  type Boleto,
+  type Comprovante,
+  type ListaDeContas,
+  type RespostaDaLista,
+  type RespostaDoResumo,
+  type ResumoDasContas,
+} from '../../data/queries/contas';
+import type { Resultado } from '../../data/store';
+import { modoDeAcesso, useSessao } from '../../lib/auth';
+import { data, dinheiro, plural, VAZIO } from '../../lib/format';
+import { codigoDoErro, supabase } from '../../lib/supabase';
+import { useFiltros } from '../../lib/url-state';
+import { nomeDoMes } from '../vendas-do-mes/textos';
+import { abrirPdf, chamar } from './acoes';
+import { EnviarBoleto } from './EnviarBoleto';
+import { EnviarComprovante, textoDoResultado } from './EnviarComprovante';
+import { RESUMO_DE_EXEMPLO, listaDeExemplo } from './exemplo';
+
+const DO_BANCO = modoDeAcesso() === 'supabase';
+const COM_EXEMPLO = import.meta.env.VITE_SAMPLE_DATA === 'true';
+
+export const ABAS = [
+  { codigo: 'pendentes', rotulo: 'Pendentes', tab: 'pending' },
+  { codigo: 'pagos', rotulo: 'Pagos', tab: 'paid' },
+  { codigo: 'comprovantes', rotulo: 'Comprovantes a conferir', tab: 'receipts' },
+  { codigo: 'resumo', rotulo: 'Resumo do mês', tab: null },
+] as const;
+type Aba = (typeof ABAS)[number]['codigo'];
+
+function useParametros() {
+  const [params, setParams] = useSearchParams();
+  const aba = (ABAS.find((a) => a.codigo === params.get('aba'))?.codigo ?? 'pendentes') as Aba;
+  const empresaUrl = params.get('empresa');
+  const empresa = (EMPRESAS_DE_CONTAS as readonly string[]).includes(empresaUrl ?? '')
+    ? (empresaUrl as EmpresaDeConta)
+    : null;
+  const mesUrl = params.get('mes');
+  const mes = mesUrl && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesUrl) ? mesUrl : null;
+  const definir = useCallback(
+    (chave: string, valor: string | null) =>
+      setParams(
+        (p) => {
+          const novo = new URLSearchParams(p);
+          if (valor) novo.set(chave, valor);
+          else novo.delete(chave);
+          return novo;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  return { aba, empresa, mes, definir };
+}
+
+/** Uma função do banco no formato `Resultado` das outras telas (carregando, erro, vazio, ok), com `?estado=`. */
+function useDaApi<R extends { has_data: boolean }, T>(
+  funcao: string,
+  filtros: Record<string, string>,
+  mapear: (r: R) => T,
+  exemplo: () => R,
+  ligado: boolean,
+): { resultado: Resultado<T>; recarregar: () => void } {
+  const { filtros: daUrl } = useFiltros();
+  const chave = JSON.stringify(filtros);
+  const [vez, setVez] = useState(0);
+  const [leitura, setLeitura] = useState<{ chave: string; resposta: R | null; codigo: string | null } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!ligado || daUrl.estado) return;
+    const pedido = `${chave}#${vez}`;
+    if (!DO_BANCO) {
+      const vazio = { has_data: false } as R;
+      setLeitura({ chave: pedido, resposta: COM_EXEMPLO ? exemplo() : vazio, codigo: null });
+      return;
+    }
+    let valendo = true;
+    void supabase()
+      ?.rpc(funcao, { p_filters: JSON.parse(chave) })
+      .then(({ data: resposta, error }) => {
+        if (!valendo) return;
+        setLeitura({
+          chave: pedido,
+          resposta: error ? null : (resposta as R),
+          codigo: error ? codigoDoErro(error) : null,
+        });
+      });
+    return () => {
+      valendo = false;
+    };
+  }, [funcao, chave, vez, ligado, daUrl.estado, exemplo]);
+
+  const recarregar = useCallback(() => setVez((v) => v + 1), []);
+  const resultado = useMemo((): Resultado<T> => {
+    const base = { filtros: daUrl, codigo: null, atualizadoEm: null };
+    const demo = daUrl.estado;
+    if (demo === 'carregando') return { ...base, estado: 'carregando', dados: null };
+    if (demo === 'erro') return { ...base, estado: 'erro', dados: null, codigo: 'DEMO-500' };
+    if (demo === 'vazio') return { ...base, estado: 'vazio', dados: null };
+    if (!leitura || leitura.chave !== `${chave}#${vez}`)
+      return { ...base, estado: 'carregando', dados: null };
+    if (leitura.codigo || !leitura.resposta)
+      return { ...base, estado: 'erro', dados: null, codigo: leitura.codigo ?? 'API-500' };
+    if (!leitura.resposta.has_data) return { ...base, estado: 'vazio', dados: null };
+    return { ...base, estado: 'ok', dados: mapear(leitura.resposta), atualizadoEm: new Date().toISOString() };
+  }, [leitura, chave, vez, daUrl, mapear]);
+  return { resultado, recarregar };
+}
+
+const VAZIO_DAS_CONTAS = {
+  titulo: 'Nenhum boleto ainda',
+  texto: 'Envie o primeiro boleto em "Enviar boleto". O sistema lê o PDF e preenche o que achar.',
+  icone: Inbox,
+  acao: null,
+};
+
+export default function ContasAPagar() {
+  const { perfil } = useSessao();
+  const { avisar } = useToast();
+  const { aba, empresa, mes, definir } = useParametros();
+  const [janela, setJanela] = useState<'boleto' | 'comprovante' | null>(null);
+  const podeEditar = pode(perfil?.role, 'editar_contas');
+  const podeConferir = pode(perfil?.role, 'conferir_contas');
+
+  const tab = ABAS.find((a) => a.codigo === aba)?.tab ?? null;
+  const filtrosDaLista = useMemo(() => {
+    const f: Record<string, string> = { tab: tab ?? 'pending' };
+    if (empresa) f.company = empresa;
+    if (mes) f.month = mes;
+    return f;
+  }, [tab, empresa, mes]);
+  const filtrosDoResumo = useMemo(() => {
+    const f: Record<string, string> = {};
+    if (empresa) f.company = empresa;
+    if (mes) f.month = mes;
+    return f;
+  }, [empresa, mes]);
+
+  const exemploDaLista = useCallback(() => listaDeExemplo(tab ?? 'pending', empresa), [tab, empresa]);
+  const exemploDoResumo = useCallback(() => RESUMO_DE_EXEMPLO, []);
+  const lista = useDaApi<RespostaDaLista, ListaDeContas>(
+    'ap_list',
+    filtrosDaLista,
+    listaDaApi,
+    exemploDaLista,
+    tab !== null,
+  );
+  const resumo = useDaApi<RespostaDoResumo, ResumoDasContas>(
+    'ap_summary',
+    filtrosDoResumo,
+    resumoDaApi,
+    exemploDoResumo,
+    tab === null,
+  );
+
+  const recarregarTudo = () => {
+    lista.recarregar();
+    resumo.recarregar();
+  };
+
+  const acao = podeEditar ? (
+    <button className="yn-btn yn-btn--primary" type="button" onClick={() => setJanela('boleto')}>
+      <Upload strokeWidth={1.75} aria-hidden="true" />
+      Enviar boleto
+    </button>
+  ) : undefined;
+
+  const contagens = lista.resultado.dados?.contagens;
+
+  return (
+    <>
+      <PageHeader grupo="Financeiro" titulo="Contas a Pagar" acao={acao} />
+
+      <section className="yn-card mkt-filtros-do-resumo" aria-label="Filtros">
+        <div className="mkt-filtro">
+          <label className="yn-eyebrow" htmlFor="contas-empresa">
+            Empresa
+          </label>
+          <select
+            id="contas-empresa"
+            className="yn-input"
+            value={empresa ?? ''}
+            onChange={(e) => definir('empresa', e.target.value || null)}
+          >
+            <option value="">As quatro</option>
+            {EMPRESAS_DE_CONTAS.map((e) => (
+              <option key={e} value={e}>
+                {rotulo('apCompany', e)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {aba === 'pagos' || aba === 'resumo' ? (
+          <div className="mkt-filtro">
+            <label className="yn-eyebrow" htmlFor="contas-mes">
+              Mês
+            </label>
+            <input
+              id="contas-mes"
+              className="yn-input"
+              type="month"
+              value={mes ?? lista.resultado.dados?.mes ?? resumo.resultado.dados?.mes ?? ''}
+              onChange={(e) => definir('mes', e.target.value || null)}
+            />
+          </div>
+        ) : null}
+        {podeEditar ? (
+          <div className="mkt-filtro">
+            <span className="yn-eyebrow">Pagou?</span>
+            <button
+              className="yn-btn yn-btn--secondary"
+              type="button"
+              onClick={() => setJanela('comprovante')}
+            >
+              <Receipt strokeWidth={1.75} aria-hidden="true" />
+              Enviar comprovante
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      <div className="yn-tabs" role="tablist" aria-label="Contas">
+        {ABAS.map((a) => (
+          <button
+            key={a.codigo}
+            className="yn-tab"
+            role="tab"
+            type="button"
+            aria-selected={aba === a.codigo}
+            onClick={() => definir('aba', a.codigo === 'pendentes' ? null : a.codigo)}
+          >
+            {a.rotulo}
+            {a.codigo === 'pendentes' && contagens
+              ? ` (${contagens.pendentes + contagens.semComprovante})`
+              : null}
+            {a.codigo === 'comprovantes' && contagens?.aConferir ? ` (${contagens.aConferir})` : null}
+          </button>
+        ))}
+      </div>
+
+      {tab !== null ? (
+        <Tela
+          resultado={lista.resultado}
+          aoTentarDeNovo={DO_BANCO ? lista.recarregar : undefined}
+          vazio={VAZIO_DAS_CONTAS}
+        >
+          {(d) =>
+            aba === 'comprovantes' ? (
+              <Comprovantes
+                comprovantes={d.comprovantes}
+                podeConferir={podeConferir}
+                aoMudar={recarregarTudo}
+              />
+            ) : (
+              <Boletos
+                boletos={d.boletos}
+                pagos={aba === 'pagos'}
+                mes={d.mes}
+                contagens={d.contagens}
+                podeEditar={podeEditar}
+                podeConferir={podeConferir}
+                aoMudar={recarregarTudo}
+              />
+            )
+          }
+        </Tela>
+      ) : (
+        <Tela
+          resultado={resumo.resultado}
+          aoTentarDeNovo={DO_BANCO ? resumo.recarregar : undefined}
+          vazio={VAZIO_DAS_CONTAS}
+        >
+          {(d) => <Resumo resumo={d} />}
+        </Tela>
+      )}
+
+      {janela === 'boleto' ? (
+        <EnviarBoleto
+          aoFechar={() => setJanela(null)}
+          aoSalvar={(codigo) => {
+            setJanela(null);
+            avisar(`Boleto ${codigo} salvo como pendente.`);
+            recarregarTudo();
+          }}
+        />
+      ) : null}
+      {janela === 'comprovante' ? (
+        <EnviarComprovante
+          aoFechar={() => setJanela(null)}
+          aoSalvar={(r) => {
+            setJanela(null);
+            avisar(textoDoResultado(r));
+            recarregarTudo();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function BotaoPdf({ caminho, rotulo: texto }: { caminho: string; rotulo: string }) {
+  const { avisar } = useToast();
+  return (
+    <button
+      className="yn-btn yn-btn--ghost yn-btn--sm"
+      type="button"
+      onClick={() => void abrirPdf(caminho).then((erro) => (erro ? avisar(erro) : undefined))}
+    >
+      <FileText strokeWidth={1.75} aria-hidden="true" />
+      {texto}
+    </button>
+  );
+}
+
+/** Troca um campo do boleto (categoria ou situação no sistema) com a trava otimista. */
+function useEditarBoleto(aoMudar: () => void) {
+  const { avisar } = useToast();
+  return async (b: Boleto, campos: Record<string, string | null>) => {
+    const r = await chamar('ap_update_bill', { p_id: b.id, p: campos, p_updated_at: b.atualizadoEm });
+    if (!r.ok) avisar(r.mensagem);
+    aoMudar();
+  };
+}
+
+function Boletos({
+  boletos,
+  pagos,
+  mes,
+  contagens,
+  podeEditar,
+  podeConferir,
+  aoMudar,
+}: {
+  boletos: Boleto[];
+  pagos: boolean;
+  mes: string;
+  contagens: ListaDeContas['contagens'];
+  podeEditar: boolean;
+  podeConferir: boolean;
+  aoMudar: () => void;
+}) {
+  const editar = useEditarBoleto(aoMudar);
+  const { avisar } = useToast();
+
+  const informar = async (b: Boleto, informado: boolean) => {
+    const r = await chamar('ap_mark_informed', { p_bill: b.id, p_informed: informado });
+    if (!r.ok) avisar(r.mensagem);
+    else
+      avisar(informado ? `${b.codigo} marcado como pago sem comprovante.` : `${b.codigo} voltou a pendente.`);
+    aoMudar();
+  };
+
+  const colunas: Coluna<Boleto>[] = [
+    { chave: 'codigo', titulo: 'Boleto', valor: (b) => b.codigo },
+    { chave: 'empresa', titulo: 'Empresa', valor: (b) => rotulo('apCompany', b.empresa) },
+    { chave: 'beneficiario', titulo: 'Beneficiário', valor: (b) => b.beneficiario ?? 'A cadastrar' },
+    pagos
+      ? { chave: 'pago', titulo: 'Pago em', valor: (b) => b.pagoEm, render: (b) => data(b.pagoEm) }
+      : {
+          chave: 'vencimento',
+          titulo: 'Vencimento',
+          valor: (b) => b.vencimento,
+          render: (b) =>
+            b.vencido ? (
+              <span className="yn-deadline" data-state="late">
+                {data(b.vencimento)} · Vencido
+              </span>
+            ) : (
+              data(b.vencimento)
+            ),
+        },
+    {
+      chave: 'valor',
+      titulo: pagos ? 'Valor pago' : 'Valor',
+      numerica: true,
+      valor: (b) => (pagos ? b.valorPago : b.valor),
+      render: (b) => (pagos ? dinheiro(b.valorPago) : b.valor === null ? 'A cadastrar' : dinheiro(b.valor)),
+    },
+    {
+      chave: 'categoria',
+      titulo: 'Categoria',
+      valor: (b) => (b.categoria ? rotulo('apCategory', b.categoria) : 'A definir'),
+      render: (b) =>
+        podeEditar ? (
+          <select
+            className="yn-input"
+            aria-label={`Categoria do ${b.codigo}`}
+            value={b.categoria ?? ''}
+            onChange={(e) => void editar(b, { category: e.target.value || null })}
+          >
+            <option value="">A definir</option>
+            {CATEGORIAS_DE_CONTA.map((c: CategoriaDeConta) => (
+              <option key={c} value={c}>
+                {rotulo('apCategory', c)}
+              </option>
+            ))}
+          </select>
+        ) : b.categoria ? (
+          rotulo('apCategory', b.categoria)
+        ) : (
+          'A definir'
+        ),
+    },
+    {
+      chave: 'situacao',
+      titulo: 'Pagamento',
+      valor: (b) => rotulo('apPaymentStatus', b.pagamento),
+      render: (b) => <Badge lista="apPaymentStatus" codigo={b.pagamento} />,
+    },
+    {
+      chave: 'sistema',
+      titulo: 'No sistema',
+      valor: (b) => rotulo('apSystemStatus', b.sistema),
+      render: (b) =>
+        podeEditar ? (
+          <select
+            className="yn-input"
+            aria-label={`Situação no sistema do ${b.codigo}`}
+            value={b.sistema}
+            onChange={(e) => void editar(b, { system_status: e.target.value })}
+          >
+            {SITUACOES_NO_SISTEMA.map((s: SituacaoNoSistema) => (
+              <option key={s} value={s}>
+                {rotulo('apSystemStatus', s)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Badge lista="apSystemStatus" codigo={b.sistema} />
+        ),
+    },
+    {
+      chave: 'acoes',
+      titulo: 'Arquivos',
+      render: (b) => (
+        <span className="mkt-actions">
+          <BotaoPdf caminho={b.arquivo} rotulo="Boleto" />
+          {b.arquivoDoComprovante ? (
+            <BotaoPdf caminho={b.arquivoDoComprovante} rotulo={b.comprovante ?? 'Comprovante'} />
+          ) : null}
+          {podeConferir && b.pagamento === 'pending' ? (
+            <button
+              className="yn-btn yn-btn--secondary yn-btn--sm"
+              type="button"
+              onClick={() => void informar(b, true)}
+            >
+              Pago sem comprovante
+            </button>
+          ) : null}
+          {podeConferir && b.pagamento === 'informed_no_receipt' ? (
+            <button
+              className="yn-btn yn-btn--ghost yn-btn--sm"
+              type="button"
+              onClick={() => void informar(b, false)}
+            >
+              Voltar a pendente
+            </button>
+          ) : null}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <section className="yn-card mkt-stack" aria-labelledby="contas-lista">
+      <div>
+        <h2 id="contas-lista">{pagos ? `Pagos em ${nomeDoMes(mes)}` : 'Boletos em aberto'}</h2>
+        <p className="yn-muted text-sm">
+          {pagos
+            ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
+            : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')} e ${plural(contagens.semComprovante, 'pago sem comprovante', 'pagos sem comprovante')}. Os vencidos de meses anteriores também aparecem.`}
+        </p>
+      </div>
+      <Tabela
+        colunas={colunas}
+        linhas={boletos}
+        chaveDaLinha={(b) => b.id}
+        empilhar
+        porVez={50}
+        legenda={pagos ? 'Boletos pagos' : 'Boletos em aberto'}
+        vazio={
+          <Vazio
+            icone={Inbox}
+            titulo={pagos ? `Nenhum boleto pago em ${nomeDoMes(mes)}` : 'Nenhum boleto em aberto'}
+            texto={
+              pagos
+                ? 'Escolha outro mês no topo.'
+                : 'Tudo pago. Os novos boletos aparecem aqui ao serem enviados.'
+            }
+          />
+        }
+      />
+    </section>
+  );
+}
+
+function Comprovantes({
+  comprovantes,
+  podeConferir,
+  aoMudar,
+}: {
+  comprovantes: Comprovante[];
+  podeConferir: boolean;
+  aoMudar: () => void;
+}) {
+  const { avisar } = useToast();
+  const [gravando, setGravando] = useState<string | null>(null);
+
+  const ligar = async (c: Comprovante, boleto: { id: string; codigo: string }) => {
+    setGravando(c.id);
+    const r = await chamar('ap_link_receipt', { p_receipt: c.id, p_bill: boleto.id });
+    setGravando(null);
+    avisar(r.ok ? `${c.codigo} ligado ao ${boleto.codigo}. O boleto ficou pago.` : r.mensagem);
+    aoMudar();
+  };
+
+  if (comprovantes.length === 0) {
+    return (
+      <Vazio
+        icone={Receipt}
+        titulo="Nenhum comprovante a conferir"
+        texto="Todo comprovante enviado já está ligado ao boleto dele."
+      />
+    );
+  }
+
+  return (
+    <section className="mkt-stack" aria-label="Comprovantes a conferir">
+      {comprovantes.map((c) => (
+        <article key={c.id} className="yn-decision">
+          <div className="yn-decision__head">
+            <div>
+              <p className="yn-decision__title">
+                {c.codigo} · {dinheiro(c.valor)}
+              </p>
+              <p className="yn-muted text-sm">
+                {c.agendado ? 'Agendamento: ainda não é pagamento' : `Pago em ${data(c.pagoEm)}`}
+                {c.recebedor ? ` · para ${c.recebedor}` : ''}
+              </p>
+            </div>
+            <Badge lista="apLinkStatus" codigo={c.vinculo} />
+          </div>
+          {c.candidatos.length > 0 ? (
+            <dl className="yn-dl yn-dl--rows">
+              {c.candidatos.map((b) => (
+                <div key={b.id}>
+                  <dt>
+                    {b.codigo} · {rotulo('apCompany', b.empresa)} · {b.beneficiario ?? 'A cadastrar'} · vence{' '}
+                    {data(b.vencimento)}
+                  </dt>
+                  <dd>
+                    <span className="mkt-actions">
+                      {dinheiro(b.valor)}
+                      {podeConferir && !c.agendado ? (
+                        <button
+                          className="yn-btn yn-btn--secondary yn-btn--sm"
+                          type="button"
+                          disabled={gravando === c.id}
+                          aria-busy={gravando === c.id}
+                          onClick={() => void ligar(c, b)}
+                        >
+                          Ligar a {b.codigo}
+                        </button>
+                      ) : null}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="yn-muted text-sm">
+              Nenhum boleto em aberto bate com ele. Envie o boleto e ele aparece aqui.
+            </p>
+          )}
+          <div className="yn-decision__actions">
+            <BotaoPdf caminho={c.arquivo} rotulo="Ver comprovante" />
+            {!podeConferir ? (
+              <span className="yn-muted text-sm">O dono confere e escolhe o boleto.</span>
+            ) : null}
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function Resumo({ resumo: r }: { resumo: ResumoDasContas }) {
+  return (
+    <>
+      <section className="mkt-grid-kpis" aria-label={`Resumo de ${nomeDoMes(r.mes)}`}>
+        <Numero
+          titulo="Pago no mês"
+          valor={dinheiro(r.pago)}
+          nota={`${plural(r.boletosPagos, 'boleto', 'boletos')} com comprovante.`}
+        />
+        <Numero
+          titulo="Em aberto até o fim do mês"
+          valor={dinheiro(r.emAberto)}
+          nota={`${plural(r.boletosEmAberto, 'boleto', 'boletos')}, vencidos inclusive${r.semValor ? `; ${r.semValor} sem valor` : ''}.`}
+        />
+        <Numero
+          titulo="Pago sem comprovante"
+          valor={dinheiro(r.semComprovante)}
+          nota={`${plural(r.boletosSemComprovante, 'boleto', 'boletos')}. Não soma como pago.`}
+        />
+        <Numero
+          titulo="Comprovante sem boleto"
+          valor={dinheiro(r.valorSemBoleto)}
+          nota={`${plural(r.comprovantesSemBoleto, 'comprovante', 'comprovantes')} a conferir.`}
+        />
+        <Numero
+          titulo="A lançar no sistema"
+          valor={String(r.aLancar)}
+          nota="Pagos que ainda não foram lançados."
+        />
+        <Numero
+          titulo="Juros e multas"
+          valor={dinheiro(r.juros)}
+          nota={r.descontos ? `Descontos: ${dinheiro(r.descontos)}.` : 'Pago acima do valor do boleto.'}
+        />
+      </section>
+
+      <section className="yn-card mkt-stack" aria-labelledby="contas-por-empresa">
+        <h2 id="contas-por-empresa">Pago por empresa e categoria</h2>
+        <Tabela
+          colunas={[
+            { chave: 'empresa', titulo: 'Empresa', valor: (l) => rotulo('apCompany', l.empresa) },
+            { chave: 'categoria', titulo: 'Categoria', valor: (l) => rotulo('apCategory', l.categoria) },
+            { chave: 'boletos', titulo: 'Boletos', numerica: true, valor: (l) => l.boletos },
+            {
+              chave: 'pago',
+              titulo: 'Pago',
+              numerica: true,
+              valor: (l) => l.pago,
+              render: (l) => dinheiro(l.pago),
+            },
+          ]}
+          linhas={r.porCategoria}
+          chaveDaLinha={(l) => `${l.empresa}-${l.categoria}`}
+          empilhar
+          legenda="Pago por empresa e categoria"
+          vazio={
+            <Vazio
+              icone={Inbox}
+              titulo={`Nada pago em ${nomeDoMes(r.mes)}`}
+              texto="Os pagos com comprovante aparecem aqui."
+            />
+          }
+        />
+        {r.porEmpresa.length > 1 ? (
+          <dl className="yn-dl">
+            {r.porEmpresa.map((e) => (
+              <div key={e.empresa}>
+                <dt>{rotulo('apCompany', e.empresa)}</dt>
+                <dd>{dinheiro(e.pago)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </section>
+
+      <section className="yn-card mkt-stack" aria-labelledby="contas-meses">
+        <h2 id="contas-meses">Pago nos últimos 6 meses</h2>
+        <Tabela
+          colunas={[
+            { chave: 'mes', titulo: 'Mês', valor: (m) => m.mes, render: (m) => nomeDoMes(m.mes) },
+            { chave: 'boletos', titulo: 'Boletos', numerica: true, valor: (m) => m.boletos },
+            {
+              chave: 'pago',
+              titulo: 'Pago',
+              numerica: true,
+              valor: (m) => m.pago,
+              render: (m) => (m.boletos ? dinheiro(m.pago) : VAZIO),
+            },
+          ]}
+          linhas={r.meses}
+          chaveDaLinha={(m) => m.mes}
+          empilhar
+          legenda="Pago por mês"
+        />
+      </section>
+    </>
+  );
+}
+
+function Numero({ titulo, valor, nota }: { titulo: string; valor: string; nota: string }) {
+  return (
+    <div className="yn-card yn-kpi">
+      <p className="yn-eyebrow">{titulo}</p>
+      <p className="yn-kpi__value">{valor}</p>
+      <p className="yn-muted text-sm">{nota}</p>
+    </div>
+  );
+}

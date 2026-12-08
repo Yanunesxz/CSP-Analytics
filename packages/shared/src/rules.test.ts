@@ -75,12 +75,31 @@ describe('permissoes', () => {
 
   it('viewer só abre o Resumo simples e as Configurações (decisão 0055)', () => {
     expect(permissoes('viewer')).toEqual(['ver_numeros', 'editar_configuracoes']);
-    const abertas = ['/', '/chegada', '/base', '/canais', '/instagram', '/seo-geo', '/leads', '/trafego', '/conectores']
-      .filter((rota) => pode('viewer', ROTAS_PROTEGIDAS[rota]!));
+    const abertas = [
+      '/',
+      '/chegada',
+      '/base',
+      '/canais',
+      '/instagram',
+      '/seo-geo',
+      '/leads',
+      '/trafego',
+      '/conectores',
+    ].filter((rota) => pode('viewer', ROTAS_PROTEGIDAS[rota]!));
     expect(abertas).toEqual([]);
-    expect(ROTAS_PROTEGIDAS['/resumo']).toBeUndefined();
+    expect(pode('viewer', ROTAS_PROTEGIDAS['/resumo']!)).toBe(true);
     expect(ROTAS_PROTEGIDAS['/configuracoes']).toBeUndefined();
     expect(pode('traffic_manager', 'ver_painel')).toBe(true);
+    expect(pode('viewer', 'ver_contas')).toBe(false);
+  });
+
+  it('finance só abre o Contas a Pagar e as Configurações, sem conferir vínculo (decisão 0056)', () => {
+    const abertas = Object.keys(ROTAS_PROTEGIDAS).filter((rota) => pode('finance', ROTAS_PROTEGIDAS[rota]!));
+    expect(abertas).toEqual(['/contas']);
+    expect(pode('finance', 'editar_contas')).toBe(true);
+    expect(pode('finance', 'conferir_contas')).toBe(false);
+    expect(pode('owner', 'conferir_contas')).toBe(true);
+    expect(pode('traffic_manager', 'ver_contas')).toBe(false);
   });
 
   it('ninguém vê lead com dado pessoal; sem papel não pode nada', () => {

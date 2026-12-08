@@ -120,6 +120,17 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
   ],
   // A conferência da execução lê o estado das credenciais e os perfis: só as funções do executor (dono postgres).
   [NINGUEM, ['mkt.execution_allowed(uuid)']],
+  // Contas a Pagar: as regras só rodam dentro das funções de api (dono postgres).
+  [
+    NINGUEM,
+    [
+      'mkt.ap_auto_link(uuid)',
+      'mkt.ap_file_exists(text)',
+      'mkt.ap_name_key(text)',
+      'mkt.ap_open_candidates(uuid)',
+      'mkt.ap_parse_bill(jsonb,mkt.ap_bills)',
+    ],
+  ],
   // ingest: o worker, uma a uma.
   [
     WORKER,
