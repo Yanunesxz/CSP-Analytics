@@ -31,6 +31,7 @@ import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { abrirZip, eZip } from '../../lib/zip';
 import { chamar, procurarRepetido, subirArquivo, sugerir, type Gravacao, type Repetido } from './acoes';
 import { CamposDoBoleto, VAZIOS, camposComErro, type Campos } from './CamposDoBoleto';
+import { VerArquivo } from './VerArquivo';
 
 const EMPRESA_GUARDADA = 'contas-empresa';
 
@@ -632,87 +633,92 @@ export function EnviarBoleto({
             </div>
           ) : null}
 
-          {lidoAlgo ? (
-            <dl className="yn-dl" aria-label="O que o sistema leu">
-              <div>
-                <dt>Beneficiário</dt>
-                <dd>{campos.beneficiario || 'A cadastrar'}</dd>
-              </div>
-              <div>
-                <dt>Valor</dt>
-                <dd>{centavos !== null ? dinheiro(centavos) : 'A cadastrar'}</dd>
-              </div>
-              <div>
-                <dt>Vencimento</dt>
-                <dd>{campos.vencimento ? data(campos.vencimento) : 'A cadastrar'}</dd>
-              </div>
-              <div>
-                <dt>Categoria</dt>
-                <dd>{campos.categoria ? rotulo('apCategory', campos.categoria) : 'A definir'}</dd>
-              </div>
-              <div>
-                <dt>Competência</dt>
-                <dd>{mesDaCompetencia(campos.competencia)}</dd>
-              </div>
-              <div>
-                <dt>Descrição</dt>
-                <dd>{campos.descricao || 'A cadastrar'}</dd>
-              </div>
-            </dl>
-          ) : null}
+          <div className={arquivo && leitura !== 'tipo' ? 'mkt-conferir' : undefined}>
+            {arquivo && leitura !== 'tipo' ? <VerArquivo arquivo={arquivo} /> : null}
+            <div className="mkt-stack">
+              {lidoAlgo ? (
+                <dl className="yn-dl" aria-label="O que o sistema leu">
+                  <div>
+                    <dt>Beneficiário</dt>
+                    <dd>{campos.beneficiario || 'A cadastrar'}</dd>
+                  </div>
+                  <div>
+                    <dt>Valor</dt>
+                    <dd>{centavos !== null ? dinheiro(centavos) : 'A cadastrar'}</dd>
+                  </div>
+                  <div>
+                    <dt>Vencimento</dt>
+                    <dd>{campos.vencimento ? data(campos.vencimento) : 'A cadastrar'}</dd>
+                  </div>
+                  <div>
+                    <dt>Categoria</dt>
+                    <dd>{campos.categoria ? rotulo('apCategory', campos.categoria) : 'A definir'}</dd>
+                  </div>
+                  <div>
+                    <dt>Competência</dt>
+                    <dd>{mesDaCompetencia(campos.competencia)}</dd>
+                  </div>
+                  <div>
+                    <dt>Descrição</dt>
+                    <dd>{campos.descricao || 'A cadastrar'}</dd>
+                  </div>
+                </dl>
+              ) : null}
 
-          <div className="yn-form-grid">
-            <div className="yn-field">
-              <label className="yn-label" htmlFor={`${id}-empresa`}>
-                Empresa
-              </label>
-              <select
-                id={`${id}-empresa`}
-                className="yn-input"
-                value={campos.empresa}
-                onChange={mudarEmpresa}
-                aria-invalid={faltaEmpresa || undefined}
-                aria-describedby={faltaEmpresa ? `${id}-empresa-erro` : `${id}-empresa-dica`}
+              <div className="yn-form-grid">
+                <div className="yn-field">
+                  <label className="yn-label" htmlFor={`${id}-empresa`}>
+                    Empresa
+                  </label>
+                  <select
+                    id={`${id}-empresa`}
+                    className="yn-input"
+                    value={campos.empresa}
+                    onChange={mudarEmpresa}
+                    aria-invalid={faltaEmpresa || undefined}
+                    aria-describedby={faltaEmpresa ? `${id}-empresa-erro` : `${id}-empresa-dica`}
+                  >
+                    <option value="">Escolha</option>
+                    {EMPRESAS_DE_CONTAS.map((e) => (
+                      <option key={e} value={e}>
+                        {rotulo('apCompany', e)}
+                      </option>
+                    ))}
+                  </select>
+                  {faltaEmpresa ? (
+                    <span className="yn-error" id={`${id}-empresa-erro`}>
+                      Escolha a empresa que paga.
+                    </span>
+                  ) : (
+                    <span className="yn-hint" id={`${id}-empresa-dica`}>
+                      O sistema aprende pelo CNPJ do pagador e escolhe sozinho da próxima vez.
+                    </span>
+                  )}
+                </div>
+                <div className="yn-field yn-field--full">
+                  <label className="yn-label" htmlFor={`${id}-obs`}>
+                    Observações
+                  </label>
+                  <textarea
+                    id={`${id}-obs`}
+                    className="yn-input"
+                    value={campos.observacoes}
+                    onChange={mudar('observacoes')}
+                    maxLength={500}
+                  />
+                </div>
+              </div>
+
+              <details
+                className="yn-accordion"
+                open={corrigir}
+                onToggle={(e) => setCorrigir((e.currentTarget as HTMLDetailsElement).open)}
               >
-                <option value="">Escolha</option>
-                {EMPRESAS_DE_CONTAS.map((e) => (
-                  <option key={e} value={e}>
-                    {rotulo('apCompany', e)}
-                  </option>
-                ))}
-              </select>
-              {faltaEmpresa ? (
-                <span className="yn-error" id={`${id}-empresa-erro`}>
-                  Escolha a empresa que paga.
-                </span>
-              ) : (
-                <span className="yn-hint" id={`${id}-empresa-dica`}>
-                  O sistema aprende pelo CNPJ do pagador e escolhe sozinho da próxima vez.
-                </span>
-              )}
-            </div>
-            <div className="yn-field yn-field--full">
-              <label className="yn-label" htmlFor={`${id}-obs`}>
-                Observações
-              </label>
-              <textarea
-                id={`${id}-obs`}
-                className="yn-input"
-                value={campos.observacoes}
-                onChange={mudar('observacoes')}
-                maxLength={500}
-              />
+                <summary>Ver e mudar os dados</summary>
+                <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
+              </details>
             </div>
           </div>
-
-          <details
-            className="yn-accordion"
-            open={corrigir}
-            onToggle={(e) => setCorrigir((e.currentTarget as HTMLDetailsElement).open)}
-          >
-            <summary>Ver e mudar os dados</summary>
-            <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
-          </details>
 
           {erro ? (
             <div className="yn-alert" data-tone="danger" role="alert">
