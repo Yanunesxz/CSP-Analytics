@@ -272,6 +272,13 @@
   max-width: var(--content-narrow);
 }
 
+/* Pendências do boleto na lista: uma etiqueta por pendência */
+.mkt-pendencias {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
 /* Conferir: o boleto ao lado dos campos; abaixo de 720px de área, o boleto em cima */
 .mkt-enviar-boleto:has(.mkt-conferir) {
   max-width: none;

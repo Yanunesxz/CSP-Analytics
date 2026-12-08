@@ -85,9 +85,12 @@ function situacaoDoItem(item: Item): string {
 export function EnviarComprovantes({
   aoFechar,
   aoTerminar,
+  naPagina = false,
 }: {
   aoFechar: () => void;
   aoTerminar: (salvos: number) => void;
+  /** Aba própria "Enviar comprovantes" (pedido do dono): o mesmo envio num card, sem janela. */
+  naPagina?: boolean;
 }) {
   const id = useId();
   const [itens, setItens] = useState<Item[]>([]);
@@ -179,23 +182,8 @@ export function EnviarComprovantes({
   const terminou = itens.length > 0 && esperando === 0 && !enviando;
   const ligados = itens.filter((i) => i.estado === 'feito' && i.ligado).length;
 
-  return (
-    <Janela
-      titulo="Enviar comprovantes"
-      variante="drawer"
-      aoFechar={fechar}
-      aoEnviar={() => void enviar()}
-      sujo={esperando > 0}
-      confirmar={
-        <button className="yn-btn yn-btn--primary" type="submit" disabled={enviando} aria-busy={enviando}>
-          {enviando
-            ? 'Enviando'
-            : esperando > 0
-              ? `Enviar ${esperando === 1 ? '1 comprovante' : `${esperando} comprovantes`}`
-              : 'Concluir'}
-        </button>
-      }
-    >
+  const conteudo = (
+    <>
       <div className="yn-field">
         <label className="yn-dropzone mkt-dropzone-grande" htmlFor={`${id}-arquivos`}>
           <Upload className="yn-icon-24" strokeWidth={1.75} aria-hidden="true" />
@@ -286,6 +274,59 @@ export function EnviarComprovantes({
           ))}
         </div>
       ) : null}
+    </>
+  );
+  const botao = (
+    <button className="yn-btn yn-btn--primary" type="submit" disabled={enviando} aria-busy={enviando}>
+      {enviando
+        ? 'Enviando'
+        : esperando > 0
+          ? `Enviar ${esperando === 1 ? '1 comprovante' : `${esperando} comprovantes`}`
+          : naPagina
+            ? 'Enviar'
+            : 'Concluir'}
+    </button>
+  );
+
+  if (naPagina)
+    return (
+      <form
+        className="yn-card mkt-stack mkt-enviar-boleto"
+        noValidate
+        aria-labelledby={`${id}-titulo`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (esperando === 0 && salvos > 0) {
+            aoTerminar(salvos);
+            setItens([]);
+            setTentou(false);
+            return;
+          }
+          void enviar();
+        }}
+      >
+        <div>
+          <h2 id={`${id}-titulo`}>Enviar comprovantes</h2>
+          <p className="yn-muted text-sm">
+            Um, vários de uma vez ou um .zip. O sistema acha o boleto de cada um e dá baixa sozinho; só o que
+            não achar vai para "Comprovantes a conferir", para ligar à mão.
+          </p>
+        </div>
+        {conteudo}
+        <div className="mkt-actions mkt-actions--fim">{botao}</div>
+      </form>
+    );
+
+  return (
+    <Janela
+      titulo="Enviar comprovantes"
+      variante="drawer"
+      aoFechar={fechar}
+      aoEnviar={() => void enviar()}
+      sujo={esperando > 0}
+      confirmar={botao}
+    >
+      {conteudo}
     </Janela>
   );
 }

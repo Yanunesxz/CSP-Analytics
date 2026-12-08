@@ -4,6 +4,7 @@
  * com a trava otimista (CAP-409 stale se outra pessoa mudou antes) e recusa a linha que já é de outro boleto.
  */
 
+import { Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { EMPRESAS_DE_CONTAS, rotulo, type EmpresaDeConta } from '@csp-mkt/shared';
 import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
@@ -50,10 +51,13 @@ export function EditarBoleto({
   boleto,
   aoFechar,
   aoSalvar,
+  aoExcluir,
 }: {
   boleto: Boleto;
   aoFechar: () => void;
   aoSalvar: (codigo: string) => void;
+  /** Só aparece para boleto em aberto e sem comprovante (o banco confere de novo). */
+  aoExcluir?: (codigo: string) => void;
 }) {
   const id = useId();
   const [antes] = useState(() => camposDoBoleto(boleto));
@@ -61,6 +65,24 @@ export function EditarBoleto({
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const podeExcluir = aoExcluir !== undefined && boleto.pagamento !== 'paid' && !boleto.comprovante;
+
+  const excluir = async () => {
+    setSalvando(true);
+    setErro(null);
+    const r = await chamar<{ code: string }>('ap_delete_bill', {
+      p_id: boleto.id,
+      p_updated_at: boleto.atualizadoEm,
+    });
+    setSalvando(false);
+    if (!r.ok) {
+      setErro(r.mensagem);
+      setConfirmarExclusao(false);
+      return;
+    }
+    aoExcluir?.(r.dados.code);
+  };
   const p = mudancas(antes, campos);
   const sujo = Object.keys(p).length > 0;
 
@@ -135,6 +157,48 @@ export function EditarBoleto({
       {erro ? (
         <div className="yn-alert" data-tone="danger" role="alert">
           <div>{erro}</div>
+        </div>
+      ) : null}
+      {podeExcluir ? (
+        <div className="mkt-completar mkt-stack">
+          {confirmarExclusao ? (
+            <div className="yn-alert" data-tone="danger" role="alert">
+              <div className="mkt-stack">
+                <div>
+                  <strong className="yn-alert__title">Excluir o boleto {boleto.codigo}?</strong>
+                  Ele sai das listas e isso não pode ser desfeito. Uma cópia fica guardada para consulta.
+                </div>
+                <div className="mkt-actions">
+                  <button
+                    className="yn-btn yn-btn--secondary yn-btn--sm"
+                    type="button"
+                    disabled={salvando}
+                    onClick={() => setConfirmarExclusao(false)}
+                  >
+                    Manter
+                  </button>
+                  <button
+                    className="yn-btn yn-btn--danger yn-btn--sm"
+                    type="button"
+                    disabled={salvando}
+                    aria-busy={salvando}
+                    onClick={() => void excluir()}
+                  >
+                    Excluir {boleto.codigo}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <button
+              className="yn-btn yn-btn--danger yn-btn--sm mkt-tirar-foto"
+              type="button"
+              onClick={() => setConfirmarExclusao(true)}
+            >
+              <Trash2 strokeWidth={1.75} aria-hidden="true" />
+              Excluir boleto
+            </button>
+          )}
         </div>
       ) : null}
     </Janela>

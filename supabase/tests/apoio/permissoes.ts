@@ -125,6 +125,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
     NINGUEM,
     [
       'mkt.ap_auto_link(uuid)',
+      'mkt.ap_bill_issues(mkt.ap_bills)',
       'mkt.ap_file_exists(text)',
       'mkt.ap_name_key(text)',
       'mkt.ap_open_candidates(uuid)',

@@ -28,6 +28,7 @@ import {
   listaDaApi,
   valorNoCampo,
   resumoDaApi,
+  rotulosDasPendencias,
   type Boleto,
   type Comprovante,
   type ListaDeContas,
@@ -58,7 +59,9 @@ const COM_EXEMPLO = import.meta.env.VITE_SAMPLE_DATA === 'true';
 
 export const ABAS = [
   { codigo: 'enviar', rotulo: 'Enviar boleto', tab: null },
+  { codigo: 'enviar-comprovantes', rotulo: 'Enviar comprovantes', tab: null },
   { codigo: 'pendentes', rotulo: 'Pendentes', tab: 'pending' },
+  { codigo: 'pendencias', rotulo: 'Com pendência', tab: 'issues' },
   { codigo: 'pagos', rotulo: 'Pagos', tab: 'paid' },
   { codigo: 'comprovantes', rotulo: 'Comprovantes a conferir', tab: 'receipts' },
   { codigo: 'resumo', rotulo: 'Resumo do mês', tab: null },
@@ -201,7 +204,7 @@ export default function ContasAPagar() {
   };
 
   const acao =
-    podeEditar && aba !== 'enviar' ? (
+    podeEditar && aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
       <button className="yn-btn yn-btn--primary" type="button" onClick={() => irPara('enviar')}>
         <Upload strokeWidth={1.75} aria-hidden="true" />
         Enviar boleto
@@ -214,7 +217,7 @@ export default function ContasAPagar() {
     <>
       <PageHeader grupo="Financeiro" titulo="Contas a Pagar" acao={acao} />
 
-      {aba !== 'enviar' ? (
+      {aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
         <section className="yn-card mkt-filtros-do-resumo" aria-label="Filtros">
           <div className="mkt-filtro">
             <label className="yn-eyebrow" htmlFor="contas-empresa">
@@ -254,7 +257,7 @@ export default function ContasAPagar() {
               <button
                 className="yn-btn yn-btn--secondary"
                 type="button"
-                onClick={() => setJanela('comprovantes')}
+                onClick={() => irPara('enviar-comprovantes')}
               >
                 <Receipt strokeWidth={1.75} aria-hidden="true" />
                 Enviar comprovantes
@@ -283,7 +286,24 @@ export default function ContasAPagar() {
         ))}
       </div>
 
-      {aba === 'enviar' ? (
+      {aba === 'enviar-comprovantes' ? (
+        podeEditar ? (
+          <EnviarComprovantes
+            naPagina
+            aoFechar={() => undefined}
+            aoTerminar={(salvos) => {
+              avisar(salvos === 1 ? '1 comprovante enviado.' : `${salvos} comprovantes enviados.`);
+              recarregarTudo();
+            }}
+          />
+        ) : (
+          <Vazio
+            icone={Inbox}
+            titulo="Seu papel não envia comprovantes"
+            texto="Veja os boletos em Pendentes."
+          />
+        )
+      ) : aba === 'enviar' ? (
         podeEditar ? (
           <EnviarBoleto
             aoSalvar={(codigo) => {
@@ -317,6 +337,7 @@ export default function ContasAPagar() {
               <Boletos
                 boletos={d.boletos}
                 pagos={aba === 'pagos'}
+                soPendencias={aba === 'pendencias'}
                 mes={d.mes}
                 contagens={d.contagens}
                 podeEditar={podeEditar}
@@ -357,6 +378,11 @@ export default function ContasAPagar() {
           aoSalvar={(codigo) => {
             setJanela(null);
             avisar(`Boleto ${codigo} atualizado.`);
+            recarregarTudo();
+          }}
+          aoExcluir={(codigo) => {
+            setJanela(null);
+            avisar(`Boleto ${codigo} excluído.`);
             recarregarTudo();
           }}
         />
@@ -403,6 +429,7 @@ function useEditarBoleto(aoMudar: () => void) {
 function Boletos({
   boletos,
   pagos,
+  soPendencias,
   mes,
   contagens,
   podeEditar,
@@ -413,6 +440,7 @@ function Boletos({
 }: {
   boletos: Boleto[];
   pagos: boolean;
+  soPendencias: boolean;
   mes: string;
   contagens: ListaDeContas['contagens'];
   podeEditar: boolean;
@@ -427,6 +455,27 @@ function Boletos({
     { chave: 'codigo', titulo: 'Boleto', valor: (b) => b.codigo },
     { chave: 'empresa', titulo: 'Empresa', valor: (b) => rotulo('apCompany', b.empresa) },
     { chave: 'beneficiario', titulo: 'Beneficiário', valor: (b) => b.beneficiario ?? 'A cadastrar' },
+    ...(pagos
+      ? []
+      : [
+          {
+            chave: 'pendencia',
+            titulo: 'Pendência',
+            valor: (b: Boleto) => rotulosDasPendencias(b.pendencias).join(', '),
+            render: (b: Boleto) =>
+              b.pendencias.length > 0 ? (
+                <span className="mkt-pendencias">
+                  {rotulosDasPendencias(b.pendencias).map((r) => (
+                    <span key={r} className="yn-badge" data-tone="warning">
+                      {r}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <span className="yn-muted">Completo</span>
+              ),
+          },
+        ]),
     pagos
       ? { chave: 'pago', titulo: 'Pago em', valor: (b) => b.pagoEm, render: (b) => data(b.pagoEm) }
       : {
@@ -536,11 +585,19 @@ function Boletos({
   return (
     <section className="yn-card mkt-stack" aria-labelledby="contas-lista">
       <div>
-        <h2 id="contas-lista">{pagos ? `Pagos em ${nomeDoMes(mes)}` : 'Boletos em aberto'}</h2>
-        <p className="yn-muted text-sm">
+        <h2 id="contas-lista">
           {pagos
-            ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
-            : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
+            ? `Pagos em ${nomeDoMes(mes)}`
+            : soPendencias
+              ? 'Boletos com pendência'
+              : 'Boletos em aberto'}
+        </h2>
+        <p className="yn-muted text-sm">
+          {soPendencias
+            ? `${plural(contagens.comPendencia, 'boleto em aberto', 'boletos em aberto')} com dado faltando ou parecido com outro. Complete em Editar: ao completar, ele sai daqui sozinho.`
+            : pagos
+              ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
+              : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
         </p>
       </div>
       <Tabela
@@ -553,11 +610,19 @@ function Boletos({
         vazio={
           <Vazio
             icone={Inbox}
-            titulo={pagos ? `Nenhum boleto pago em ${nomeDoMes(mes)}` : 'Nenhum boleto em aberto'}
+            titulo={
+              pagos
+                ? `Nenhum boleto pago em ${nomeDoMes(mes)}`
+                : soPendencias
+                  ? 'Nenhum boleto com pendência'
+                  : 'Nenhum boleto em aberto'
+            }
             texto={
               pagos
                 ? 'Escolha outro mês no topo.'
-                : 'Tudo pago. Os novos boletos aparecem aqui ao serem enviados.'
+                : soPendencias
+                  ? 'Todos os boletos em aberto estão completos.'
+                  : 'Tudo pago. Os novos boletos aparecem aqui ao serem enviados.'
             }
           />
         }

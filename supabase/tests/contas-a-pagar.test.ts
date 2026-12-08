@@ -535,3 +535,75 @@ describe('resumo do mês', () => {
     });
   });
 });
+
+describe('boletos com pendência (pedido do dono em 08/12)', () => {
+  it('a aba issues lista o que falta ou parece repetido, e o boleto completo sai sozinho dela', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 4);
+      await s.como(usuario(FINANCEIRO));
+      const completo = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Sabesp',
+        amount_cents: 10000,
+        due_on: '2026-12-20',
+        barcode: '34191166500001523901090000012345678901234567',
+      });
+      const semNada = await boleto(s, { file_path: ARQ('boletos', 2) });
+      const parecido = await boleto(s, {
+        file_path: ARQ('boletos', 3),
+        beneficiary: 'SABESP',
+        amount_cents: 10000,
+        due_on: '2026-12-20',
+        barcode: '34191166500001523901090000012345678901234568',
+      });
+      type Lista = { bills: { code: string; issues: string[] }[]; counts: { issues: number } };
+      const lista = await s.valor<Lista>(`select api.ap_list('{"tab": "issues"}')`);
+      const por = Object.fromEntries(lista.bills.map((b) => [b.code, b.issues]));
+      expect(por[semNada.code]).toEqual(['beneficiary', 'amount', 'due_on', 'line']);
+      expect(por[parecido.code]).toEqual(['similar']);
+      expect(por[completo.code]).toEqual(['similar']);
+      expect(lista.counts.issues).toBe(3);
+
+      // Completar tira da aba; nos Pendentes o boleto continua, com issues vazio.
+      const atual = await s.valor<string>(`select updated_at::text from mkt.ap_bills where id = $1`, [
+        semNada.id,
+      ]);
+      await s.valor(`select api.ap_update_bill($1, $2, $3)`, [
+        semNada.id,
+        JSON.stringify({
+          beneficiary: 'Enel',
+          amount_cents: 20500,
+          due_on: '2026-12-22',
+          digitable_line: '34191090000012345678901234567890116650000152390',
+        }),
+        atual,
+      ]);
+      const depois = await s.valor<Lista>(`select api.ap_list('{"tab": "issues"}')`);
+      expect(depois.bills.map((b) => b.code)).not.toContain(semNada.code);
+      const pendentes = await s.valor<Lista>(`select api.ap_list('{"tab": "pending"}')`);
+      expect(pendentes.bills.find((b) => b.code === semNada.code)?.issues).toEqual([]);
+    });
+  });
+});
+
+describe('excluir boleto (pedido do dono em 08/12)', () => {
+  it('apaga o em aberto guardando a cópia; o pago não se apaga', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const a = await boleto(s, { file_path: ARQ('boletos', 1), amount_cents: 1000 });
+      const quando = await s.valor<string>(`select updated_at::text from mkt.ap_bills where id = $1`, [a.id]);
+      expect(
+        (await s.erro('PT409', `select api.ap_delete_bill($1, now() - interval '1 day')`, [a.id])).message,
+      ).toBe('CAP-409');
+      expect(await s.valor(`select api.ap_delete_bill($1, $2)`, [a.id, quando])).toEqual({ code: a.code });
+      expect((await s.erro('PT404', `select api.ap_delete_bill($1, $2)`, [a.id, quando])).message).toBe(
+        'CAP-404',
+      );
+      await s.como(postgres);
+      expect(
+        await s.valor(`select snapshot->>'code' from mkt.ap_deleted_bills where bill_id = $1`, [a.id]),
+      ).toBe(a.code);
+    });
+  });
+});

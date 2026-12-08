@@ -4,7 +4,7 @@
  * vínculo e as somas só existem no banco (decisão 0034), e a demonstração não as repete.
  */
 
-import type { RespostaDaLista, RespostaDoResumo } from '../../data/queries/contas';
+import type { Pendencia, RespostaDaLista, RespostaDoResumo } from '../../data/queries/contas';
 
 const ARQ = (n: number) => `boletos/2026/12/00000000-0000-4000-8000-${String(n).padStart(12, '0')}.pdf`;
 
@@ -23,7 +23,7 @@ function boleto(
     competence: '2026-12',
     due_on: null,
     amount_cents: null,
-    digitable_line: null,
+    digitable_line: `3419109000001234567890123456789011665000${String(n).padStart(9, '0')}`,
     file_path: ARQ(n),
     file_name: `boleto-${n}.pdf`,
     payment_status: 'pending',
@@ -40,6 +40,13 @@ function boleto(
 }
 
 const BOLETOS: RespostaDaLista['bills'] = [
+  // Foto que não deu para ler: salva com pendência pelo escritório.
+  boleto(7, {
+    company: 'plumene',
+    due_on: '2026-12-18',
+    digitable_line: null,
+    file_name: 'whatsapp-boleto.jpeg',
+  }),
   boleto(1, {
     company: 'cs',
     category: 'electricity',
@@ -100,12 +107,15 @@ const BOLETOS: RespostaDaLista['bills'] = [
 
 export function listaDeExemplo(tab: string, empresa: string | null): RespostaDaLista {
   const daEmpresa = BOLETOS.filter((b) => !empresa || b.company === empresa);
+  const comPendencias = daEmpresa.map((b) => ({ ...b, issues: pendenciasDeExemplo(b) }));
   const bills =
     tab === 'pending'
-      ? daEmpresa.filter((b) => b.payment_status !== 'paid')
-      : tab === 'paid'
-        ? daEmpresa.filter((b) => b.payment_status === 'paid')
-        : [];
+      ? comPendencias.filter((b) => b.payment_status !== 'paid')
+      : tab === 'issues'
+        ? comPendencias.filter((b) => b.payment_status !== 'paid' && b.issues.length > 0)
+        : tab === 'paid'
+          ? comPendencias.filter((b) => b.payment_status === 'paid')
+          : [];
   return {
     has_data: true,
     month: '2026-12',
@@ -137,7 +147,14 @@ export function listaDeExemplo(tab: string, empresa: string | null): RespostaDaL
             },
           ]
         : [],
-    counts: { pending: 3, overdue: 1, informed_no_receipt: 1, to_post: 1, receipts_to_review: 1 },
+    counts: {
+      pending: 3,
+      overdue: 1,
+      informed_no_receipt: 1,
+      to_post: 1,
+      receipts_to_review: 1,
+      issues: comPendencias.filter((b) => b.payment_status !== 'paid' && b.issues.length > 0).length,
+    },
   };
 }
 
@@ -173,3 +190,13 @@ export const RESUMO_DE_EXEMPLO: RespostaDoResumo = {
     { month: '2026-07', paid_cents: 0, paid_bills: 0 },
   ],
 };
+
+/** No exemplo, a mesma regra do banco (mkt.ap_bill_issues), sem o "parece repetido". */
+function pendenciasDeExemplo(b: (typeof BOLETOS)[number]): Pendencia[] {
+  const p: Pendencia[] = [];
+  if (!b.beneficiary) p.push('beneficiary');
+  if (b.amount_cents === null) p.push('amount');
+  if (!b.due_on) p.push('due_on');
+  if (!b.digitable_line) p.push('line');
+  return p;
+}
