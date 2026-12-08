@@ -35,3 +35,15 @@ describe('modelo da leitura', () => {
     expect(modeloDaLeitura(undefined, undefined)).toBe('claude-sonnet-5-5');
   });
 });
+
+describe('funções da Vercel', () => {
+  it('importam arquivos vizinhos com .js (o Node da Vercel não acha sem a extensão)', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const pasta = new URL('.', import.meta.url);
+    for (const nome of readdirSync(pasta).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))) {
+      const texto = readFileSync(new URL(nome, pasta), 'utf8');
+      const relativos = [...texto.matchAll(/from '(\.\.?\/[^']+)'/g)].map((m) => m[1]);
+      for (const caminho of relativos) expect(caminho, `${nome}: ${caminho}`).toMatch(/\.js$/);
+    }
+  });
+});
