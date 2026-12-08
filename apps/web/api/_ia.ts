@@ -28,6 +28,7 @@ export const EsquemaDoBoleto = z.object({
   beneficiario: z.string().nullable(),
   cnpj_beneficiario: z.string().nullable(),
   cnpj_pagador: z.string().nullable(),
+  pagador: z.string().nullable(),
   categoria: z.enum(CATEGORIAS).nullable(),
   descricao: z.string().nullable(),
 });
@@ -53,6 +54,7 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - vencimento e data_pagamento: AAAA-MM-DD.
 - beneficiario e quem_recebeu: o nome de quem recebe o dinheiro, como está escrito.
 - cnpj_beneficiario e cnpj_pagador: só dígitos.
+- pagador: o nome de quem paga o boleto (campo Pagador ou Sacado), como está escrito.
 - categoria: water (água), electricity (luz), phone_internet, rent (aluguel), software, suppliers (fornecedor de produto
   ou matéria-prima), trims (aviamentos), freight (frete), taxes (imposto, guia), services (prestação de serviço), other.
   Na dúvida, null.
@@ -92,4 +94,17 @@ export function lerPedido(corpo: unknown): Pedido | null {
   }
   if (!imagem && !texto) return null;
   return { tipo: c.tipo, imagem, texto };
+}
+
+/**
+ * O modelo vem da configuração do dono no app (Contas a Pagar → Leitura pela IA, decisão 0058), que o banco devolve
+ * com a licença. Sem ela, a variável ANTHROPIC_MODEL; sem nada, o Sonnet 5.5. Só os da lista fechada.
+ */
+export const MODELOS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
+const MODELO_PADRAO = 'claude-sonnet-5-5';
+
+export function modeloDaLeitura(daConfiguracao: unknown, daVariavel: string | undefined): string {
+  if (typeof daConfiguracao === 'string' && (MODELOS as readonly string[]).includes(daConfiguracao))
+    return daConfiguracao;
+  return daVariavel || MODELO_PADRAO;
 }

@@ -1,0 +1,142 @@
+/**
+ * "Editar" na lista (decisão 0058, pedido do dono: "tem que preencher automatico e se a pessoa quiser mudar alguma
+ * info"): o boleto já salvo abre num painel com tudo o que a leitura preencheu, para mudar qualquer campo. Grava
+ * com a trava otimista (CAP-409 stale se outra pessoa mudou antes) e recusa a linha que já é de outro boleto.
+ */
+
+import { useId, useState } from 'react';
+import { EMPRESAS_DE_CONTAS, rotulo, type EmpresaDeConta } from '@csp-mkt/shared';
+import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
+import { Janela } from '../trafego-ia/Janela';
+import { chamar } from './acoes';
+import { CamposDoBoleto, VAZIOS, camposComErro, type Campos } from './CamposDoBoleto';
+
+export function camposDoBoleto(b: Boleto): Campos {
+  return {
+    ...VAZIOS,
+    empresa: b.empresa,
+    categoria: b.categoria ?? '',
+    beneficiario: b.beneficiario ?? '',
+    documento: b.documento ?? '',
+    descricao: b.descricao ?? '',
+    competencia: b.competencia ?? '',
+    vencimento: b.vencimento ?? '',
+    valor: valorNoCampo(b.valor),
+    linha: b.linha ?? '',
+    observacoes: b.observacoes ?? '',
+  };
+}
+
+/** Só o que mudou vai ao banco; a linha, com o código de barras que ela gera (ou os dois em branco). */
+export function mudancas(antes: Campos, depois: Campos): Record<string, string | number | null> {
+  const p: Record<string, string | number | null> = {};
+  if (depois.empresa !== antes.empresa) p.company = depois.empresa;
+  if (depois.categoria !== antes.categoria) p.category = depois.categoria || null;
+  if (depois.beneficiario !== antes.beneficiario) p.beneficiary = depois.beneficiario;
+  if (depois.documento !== antes.documento) p.beneficiary_doc = depois.documento;
+  if (depois.descricao !== antes.descricao) p.description = depois.descricao;
+  if (depois.competencia !== antes.competencia) p.competence = depois.competencia;
+  if (depois.vencimento !== antes.vencimento) p.due_on = depois.vencimento;
+  if (depois.valor !== antes.valor) p.amount_cents = centavosDigitados(depois.valor);
+  if (depois.observacoes !== antes.observacoes) p.notes = depois.observacoes;
+  if (depois.linha.replace(/\D/g, '') !== antes.linha.replace(/\D/g, '')) {
+    p.digitable_line = depois.linha.replace(/\D/g, '');
+    p.barcode = depois.codigoDeBarras;
+  }
+  return p;
+}
+
+export function EditarBoleto({
+  boleto,
+  aoFechar,
+  aoSalvar,
+}: {
+  boleto: Boleto;
+  aoFechar: () => void;
+  aoSalvar: (codigo: string) => void;
+}) {
+  const id = useId();
+  const [antes] = useState(() => camposDoBoleto(boleto));
+  const [campos, setCampos] = useState<Campos>(antes);
+  const [tentou, setTentou] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const p = mudancas(antes, campos);
+  const sujo = Object.keys(p).length > 0;
+
+  const salvar = async () => {
+    setTentou(true);
+    if (camposComErro(campos) || !campos.empresa) return;
+    if (!sujo) {
+      aoFechar();
+      return;
+    }
+    setSalvando(true);
+    setErro(null);
+    const r = await chamar<{ code: string }>('ap_update_bill', {
+      p_id: boleto.id,
+      p,
+      p_updated_at: boleto.atualizadoEm,
+    });
+    setSalvando(false);
+    if (!r.ok) {
+      setErro(r.mensagem);
+      return;
+    }
+    aoSalvar(r.dados.code);
+  };
+
+  return (
+    <Janela
+      titulo={`Editar ${boleto.codigo}`}
+      variante="drawer"
+      aoFechar={aoFechar}
+      aoEnviar={() => void salvar()}
+      sujo={sujo}
+      confirmar={
+        <button className="yn-btn yn-btn--primary" type="submit" disabled={salvando} aria-busy={salvando}>
+          {salvando ? 'Salvando' : 'Salvar mudanças'}
+        </button>
+      }
+    >
+      <div className="yn-form-grid">
+        <div className="yn-field">
+          <label className="yn-label" htmlFor={`${id}-empresa`}>
+            Empresa
+          </label>
+          <select
+            id={`${id}-empresa`}
+            className="yn-input"
+            data-foco-inicial
+            value={campos.empresa}
+            onChange={(e) => setCampos((c) => ({ ...c, empresa: e.target.value as EmpresaDeConta }))}
+          >
+            {EMPRESAS_DE_CONTAS.map((e) => (
+              <option key={e} value={e}>
+                {rotulo('apCompany', e)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
+      <div className="yn-field">
+        <label className="yn-label" htmlFor={`${id}-obs`}>
+          Observações
+        </label>
+        <textarea
+          id={`${id}-obs`}
+          className="yn-input"
+          value={campos.observacoes}
+          onChange={(e) => setCampos((c) => ({ ...c, observacoes: e.target.value }))}
+          maxLength={500}
+        />
+      </div>
+      {erro ? (
+        <div className="yn-alert" data-tone="danger" role="alert">
+          <div>{erro}</div>
+        </div>
+      ) : null}
+    </Janela>
+  );
+}

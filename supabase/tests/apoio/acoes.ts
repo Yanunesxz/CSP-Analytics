@@ -139,6 +139,15 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
   },
   ap_suggest: { assinatura: 'api.ap_suggest(jsonb)', chamada: `select api.ap_suggest('{}')` },
   ap_ai_ticket: { assinatura: 'api.ap_ai_ticket(text)', chamada: `select api.ap_ai_ticket('x')` },
+  ap_check_duplicate: {
+    assinatura: 'api.ap_check_duplicate(jsonb)',
+    chamada: `select api.ap_check_duplicate('{}')`,
+  },
+  ap_ai_settings: { assinatura: 'api.ap_ai_settings()', chamada: 'select api.ap_ai_settings()' },
+  ap_set_ai_settings: {
+    assinatura: 'api.ap_set_ai_settings(jsonb)',
+    chamada: `select api.ap_set_ai_settings('{"model": "x"}')`,
+  },
   ap_mark_informed: {
     assinatura: 'api.ap_mark_informed(uuid,boolean)',
     chamada: `select api.ap_mark_informed('${ZERO}', false)`,

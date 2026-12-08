@@ -80,3 +80,53 @@ export async function sugerir(p: {
   const d = data as { category: CategoriaDeConta | null; company: EmpresaDeConta | null };
   return { categoria: d.category ?? null, empresa: d.company ?? null };
 }
+
+export interface Parecido {
+  codigo: string;
+  beneficiario: string | null;
+  valor: number | null;
+  vencimento: string | null;
+  pago: boolean;
+}
+
+export interface Repetido {
+  /** Boleto com a mesma linha ou o mesmo código de barras: não entra de novo. */
+  igual: string | null;
+  /** Mesmo beneficiário, valor e vencimento, com outra linha: a pessoa confere. */
+  parecidos: Parecido[];
+}
+
+/** Pergunta ao banco se o boleto já foi enviado, antes de subir o arquivo. Sem banco ou com erro, nulo (o banco ainda barra a linha igual). */
+export async function procurarRepetido(p: {
+  barcode: string | null;
+  digitable_line: string | null;
+  beneficiary: string | null;
+  beneficiary_doc: string | null;
+  amount_cents: number | null;
+  due_on: string | null;
+}): Promise<Repetido | null> {
+  const cliente = supabase();
+  if (!cliente) return null;
+  const { data, error } = await cliente.rpc('ap_check_duplicate', { p });
+  if (error || !data) return null;
+  const d = data as {
+    same: string | null;
+    similar: Array<{
+      code: string;
+      beneficiary: string | null;
+      amount_cents: number | null;
+      due_on: string | null;
+      payment_status: string;
+    }>;
+  };
+  return {
+    igual: d.same,
+    parecidos: d.similar.map((x) => ({
+      codigo: x.code,
+      beneficiario: x.beneficiary,
+      valor: x.amount_cents,
+      vencimento: x.due_on,
+      pago: x.payment_status === 'paid',
+    })),
+  };
+}
