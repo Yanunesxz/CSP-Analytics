@@ -7,18 +7,14 @@
  * O que não achou fica em branco ("A cadastrar"), nunca inventado.
  */
 
-import { Camera, FileText, Upload } from 'lucide-react';
+import { Camera, CircleAlert, FileText, SkipForward, TriangleAlert, Upload } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import {
-  CATEGORIAS_DE_CONTA,
   EMPRESAS_DE_CONTAS,
-  categoriaDoSegmento,
   juntarBoletoDaIa,
   lerBoletoDoTexto,
-  lerLinhaDigitavel,
   rotulo,
   type BoletoDaIa,
-  type CategoriaDeConta,
   type EmpresaDeConta,
 } from '@csp-mkt/shared';
 import {
@@ -28,41 +24,13 @@ import {
   tipoDoArquivo,
   valorNoCampo,
 } from '../../data/queries/contas';
-import { data, dinheiro } from '../../lib/format';
+import { data, dinheiro, plural } from '../../lib/format';
 import { lerComIa } from '../../lib/ia';
 import { textoDoArquivo } from '../../lib/leitura';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
-import { chamar, subirArquivo, sugerir } from './acoes';
-
-interface Campos {
-  empresa: EmpresaDeConta | '';
-  categoria: CategoriaDeConta | '';
-  beneficiario: string;
-  documento: string;
-  pagador: string;
-  descricao: string;
-  competencia: string;
-  vencimento: string;
-  valor: string;
-  linha: string;
-  codigoDeBarras: string;
-  observacoes: string;
-}
-
-const VAZIOS: Campos = {
-  empresa: '',
-  categoria: '',
-  beneficiario: '',
-  documento: '',
-  pagador: '',
-  descricao: '',
-  competencia: '',
-  vencimento: '',
-  valor: '',
-  linha: '',
-  codigoDeBarras: '',
-  observacoes: '',
-};
+import { abrirZip, eZip } from '../../lib/zip';
+import { chamar, procurarRepetido, subirArquivo, sugerir, type Gravacao, type Repetido } from './acoes';
+import { CamposDoBoleto, VAZIOS, camposComErro, type Campos } from './CamposDoBoleto';
 
 const EMPRESA_GUARDADA = 'contas-empresa';
 
@@ -91,49 +59,164 @@ export function avisoDaLeitura(
   if (leitura === 'conferir')
     return {
       tom: 'warning',
-      texto: 'Não deu para ler tudo. Abra "Corrigir dados" e complete o que ficou em branco.',
+      texto: 'Não deu para ler tudo. Complete em "Ver e mudar os dados" o que ficou em branco.',
     };
   if (leitura === 'falhou')
-    return { tom: 'warning', texto: 'Não deu para ler este arquivo. Abra "Corrigir dados" e digite.' };
+    return { tom: 'warning', texto: 'Não deu para ler este arquivo. Digite em "Ver e mudar os dados".' };
   if (leitura === 'tipo')
-    return { tom: 'warning', texto: 'Esse tipo de arquivo não entra. Envie o PDF, a foto ou o print.' };
+    return {
+      tom: 'warning',
+      texto: 'Esse tipo de arquivo não entra. Envie o PDF, a foto, o print ou um .zip.',
+    };
   return null;
 }
 
-/** O que a linha digitada diz: o valor e o vencimento que ela traz, ou por que não fecha. */
-export function avisoDaLinha(
-  linha: string,
-  hoje: Date = new Date(),
-): { tom: 'success' | 'danger'; texto: string } | null {
-  const digitos = linha.replace(/\D/g, '');
-  if (digitos.length === 0) return null;
-  const lida = lerLinhaDigitavel(digitos, hoje);
-  if (lida === 'tamanho')
-    return digitos.length < 47
-      ? null
-      : {
-          tom: 'danger',
-          texto: 'A linha digitável tem 47 números (boleto) ou 48 (conta de consumo e imposto).',
-        };
-  if (lida === 'digito')
-    return { tom: 'danger', texto: 'Os números não conferem. Confira se não trocou nenhum.' };
-  const partes = [
-    lida.valorCentavos !== null ? dinheiro(lida.valorCentavos) : null,
-    lida.vencimento ? `vence ${data(lida.vencimento)}` : null,
-  ].filter(Boolean);
-  return { tom: 'success', texto: `Linha confere${partes.length ? `: ${partes.join(', ')}` : ''}.` };
-}
-
-/** O que ainda falta para o boleto ficar completo (abre "Corrigir dados" sozinho). */
+/** O que ainda falta para o boleto ficar completo (abre "Ver e mudar os dados" sozinho). */
 function falta(c: Campos): boolean {
   return !c.valor || !c.vencimento || !c.beneficiario;
+}
+
+/** O que vai ao banco para saber se o boleto já foi enviado. */
+function paraConferir(c: Campos) {
+  return {
+    barcode: c.codigoDeBarras || null,
+    digitable_line: c.linha.replace(/\D/g, '') || null,
+    beneficiary: c.beneficiario || null,
+    beneficiary_doc: c.documento || null,
+    amount_cents: centavosDigitados(c.valor),
+    due_on: c.vencimento || null,
+  };
+}
+
+export interface BoletoLido {
+  campos: Campos;
+  /** A IA ajudou nesta leitura. */
+  comIa: boolean;
+  /** Faltou valor, vencimento ou beneficiário, ou a linha achada não fecha: a pessoa confere. */
+  incompleto: boolean;
+}
+
+/**
+ * Lê um boleto do jeito de sempre: texto do PDF ou OCR da foto, a IA só como reserva, e o que o banco já sabe
+ * (categoria do beneficiário, empresa do pagador). `empresa` fica '' quando nada a identificou. Lança se o arquivo
+ * não abre; `null` se o tipo não entra.
+ */
+export async function lerUmBoleto(
+  f: File,
+  aoChamarIa: () => void = () => undefined,
+): Promise<BoletoLido | null> {
+  const tipo = tipoDoArquivo(f);
+  if (!tipo) return null;
+  const { texto, porImagem } = await textoDoArquivo(f);
+  let lido = lerBoletoDoTexto(texto);
+  let ia: BoletoDaIa | null = null;
+  // A IA só entra quando a leitura grátis não achou o essencial, ou para a categoria que nada mais sabe.
+  const faltaEssencial =
+    !lido.linha || lido.valorCentavos === null || lido.vencimento === null || !lido.beneficiario;
+  if (faltaEssencial) {
+    aoChamarIa();
+    const imagem = porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
+    ia = await lerComIa('boleto', { imagem, texto: porImagem ? null : texto });
+    if (ia) lido = juntarBoletoDaIa(lido, ia);
+  }
+  const sugestao = await sugerir({
+    beneficiary: lido.beneficiario,
+    beneficiary_doc: lido.cnpjDoBeneficiario,
+    payer_doc: lido.cnpjDoPagador,
+  });
+  let preenchido = preencherBoleto(lido, sugestao, ia);
+  if (!preenchido.categoria && !ia && texto.trim()) {
+    ia = await lerComIa('boleto', { texto });
+    if (ia) preenchido = preencherBoleto(lido, sugestao, ia);
+  }
+  const campos: Campos = {
+    ...VAZIOS,
+    empresa: preenchido.empresa ?? '',
+    categoria: preenchido.categoria ?? '',
+    beneficiario: preenchido.beneficiario ?? '',
+    documento: preenchido.documento ?? '',
+    pagador: lido.cnpjDoPagador ?? '',
+    descricao: preenchido.descricao ?? '',
+    competencia: preenchido.competencia ?? '',
+    vencimento: preenchido.vencimento ?? '',
+    valor: valorNoCampo(preenchido.valorCentavos),
+    linha: preenchido.linha ?? '',
+    codigoDeBarras: preenchido.codigoDeBarras ?? '',
+  };
+  return { campos, comIa: ia !== null, incompleto: falta(campos) || lido.linhaInvalida };
+}
+
+/** Sobe o arquivo e grava o boleto. */
+export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Gravacao<{ code: string }>> {
+  const subida = await subirArquivo('boletos', arquivo);
+  if (!subida.ok) return subida;
+  return chamar<{ code: string }>('ap_create_bill', {
+    p: {
+      company: campos.empresa,
+      category: campos.categoria || null,
+      beneficiary: campos.beneficiario,
+      beneficiary_doc: campos.documento,
+      payer_doc: campos.pagador,
+      description: campos.descricao,
+      competence: campos.competencia,
+      due_on: campos.vencimento,
+      amount_cents: centavosDigitados(campos.valor),
+      barcode: campos.codigoDeBarras,
+      digitable_line: campos.linha.replace(/\D/g, ''),
+      notes: campos.observacoes,
+      file_path: subida.dados,
+      file_name: arquivo.name,
+    },
+  });
+}
+
+/** Abre os .zip e devolve todos os arquivos, um por boleto. */
+async function abrirTodos(arquivos: File[]): Promise<File[]> {
+  const todos: File[] = [];
+  for (const f of arquivos) {
+    if (!eZip(f)) {
+      todos.push(f);
+      continue;
+    }
+    try {
+      todos.push(...(await abrirZip(f)));
+    } catch {
+      /* .zip que não abre: fica de fora, e a tela diz que não entrou nada se for o único */
+    }
+  }
+  return todos;
 }
 
 function mesDaCompetencia(competencia: string): string {
   return competencia ? `${competencia.slice(5, 7)}/${competencia.slice(0, 4)}` : 'A cadastrar';
 }
 
-export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void }) {
+type ItemDoLote = {
+  arquivo: File;
+  estado: 'espera' | 'lendo' | 'salvando' | 'salvo' | 'conferir' | 'repetido' | 'erro';
+  texto?: string;
+};
+
+const ROTULO_DO_ITEM: Record<
+  ItemDoLote['estado'],
+  { texto: string; tom?: 'success' | 'warning' | 'danger' }
+> = {
+  espera: { texto: 'Na fila' },
+  lendo: { texto: 'Lendo' },
+  salvando: { texto: 'Salvando' },
+  salvo: { texto: 'Salvo', tom: 'success' },
+  conferir: { texto: 'Conferir', tom: 'warning' },
+  repetido: { texto: 'Repetido, não entrou', tom: 'danger' },
+  erro: { texto: 'Tipo que não entra', tom: 'danger' },
+};
+
+export function EnviarBoleto({
+  aoSalvar,
+  aoTerminarLote = () => undefined,
+}: {
+  aoSalvar: (codigo: string) => void;
+  aoTerminarLote?: () => void;
+}) {
   const id = useId();
   const campoDoArquivo = useRef<HTMLInputElement>(null);
   const leituraAtual = useRef(0);
@@ -145,6 +228,15 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [tentou, setTentou] = useState(false);
+  // O .zip: os arquivos que ainda vêm depois deste, um boleto por vez.
+  const [fila, setFila] = useState<File[]>([]);
+  const [daFila, setDaFila] = useState({ atual: 0, total: 0 });
+  // Já existe? `igual` bloqueia; `parecidos` pedem a pessoa conferir.
+  const [repetido, setRepetido] = useState<Repetido | null>(null);
+  const [naoERepetido, setNaoERepetido] = useState(false);
+  // Em massa: cada arquivo e o que aconteceu com ele.
+  const [lote, setLote] = useState<ItemDoLote[] | null>(null);
+  const [emMassa, setEmMassa] = useState(false);
 
   const mudar =
     (campo: keyof Campos) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -160,22 +252,36 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
     }
   };
 
-  /** A linha digitável preenche valor, vencimento e categoria que ainda estão em branco (nunca troca o digitado). */
-  const mudarLinha = (texto: string) => {
-    const lida = lerLinhaDigitavel(texto);
-    setCampos((c) =>
-      typeof lida === 'string'
-        ? { ...c, linha: texto, codigoDeBarras: '' }
-        : {
-            ...c,
-            linha: texto,
-            codigoDeBarras: lida.codigoDeBarras,
-            valor: c.valor || valorNoCampo(lida.valorCentavos),
-            vencimento: c.vencimento || lida.vencimento || '',
-            competencia: c.competencia || (lida.vencimento ? lida.vencimento.slice(0, 7) : ''),
-            categoria: c.categoria || categoriaDoSegmento(lida.segmento) || '',
-          },
-    );
+  /** Escolheu arquivos: um só vai para o formulário; vários (ou um .zip com vários) vão em massa. */
+  const receber = async (escolhidos: File[]) => {
+    setLote(null);
+    setFila([]);
+    setDaFila({ atual: 0, total: 0 });
+    if (escolhidos.length === 0) return;
+    const todos = await abrirTodos(escolhidos);
+    if (todos.length === 0) {
+      setArquivo(null);
+      setLeitura('tipo');
+      return;
+    }
+    if (todos.length === 1) {
+      await escolher(todos[0] ?? null);
+      return;
+    }
+    await escolher(null);
+    await enviarEmMassa(todos);
+  };
+
+  /** O próximo do .zip (depois de salvar ou ao pular este). */
+  const proximo = async () => {
+    const [seguinte, ...resto] = fila;
+    setFila(resto);
+    if (!seguinte) {
+      setDaFila({ atual: 0, total: 0 });
+      return;
+    }
+    setDaFila((d) => ({ ...d, atual: d.atual + 1 }));
+    await escolher(seguinte);
   };
 
   const escolher = async (f: File | null) => {
@@ -183,58 +289,28 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
     setArquivo(f);
     setErro(null);
     setCorrigir(false);
+    setRepetido(null);
+    setNaoERepetido(false);
     setCampos((c) => ({ ...VAZIOS, empresa: c.empresa, observacoes: c.observacoes }));
     if (!f) {
       setLeitura('nada');
       return;
     }
-    const tipo = tipoDoArquivo(f);
-    if (!tipo) {
+    if (!tipoDoArquivo(f)) {
       setArquivo(null);
       setLeitura('tipo');
       return;
     }
     setLeitura('lendo');
     try {
-      const { texto, porImagem } = await textoDoArquivo(f);
-      let lido = lerBoletoDoTexto(texto);
-      let ia: BoletoDaIa | null = null;
-      // A IA só entra quando a leitura grátis não achou o essencial, ou para a categoria que nada mais sabe.
-      const faltaEssencial = !lido.linha || lido.valorCentavos === null || lido.vencimento === null;
-      if (faltaEssencial && vez === leituraAtual.current) {
-        setLeitura('lendo-ia');
-        const imagem = porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
-        ia = await lerComIa('boleto', { imagem, texto: porImagem ? null : texto });
-        if (ia) lido = juntarBoletoDaIa(lido, ia);
-      }
-      const sugestao = await sugerir({
-        beneficiary: lido.beneficiario,
-        beneficiary_doc: lido.cnpjDoBeneficiario,
-        payer_doc: lido.cnpjDoPagador,
+      const r = await lerUmBoleto(f, () => {
+        if (vez === leituraAtual.current) setLeitura('lendo-ia');
       });
-      let preenchido = preencherBoleto(lido, sugestao, ia);
-      if (!preenchido.categoria && !ia && texto.trim()) {
-        ia = await lerComIa('boleto', { texto });
-        if (ia) preenchido = preencherBoleto(lido, sugestao, ia);
-      }
-      if (vez !== leituraAtual.current) return;
-      const novos: Campos = {
-        ...VAZIOS,
-        categoria: preenchido.categoria ?? '',
-        beneficiario: preenchido.beneficiario ?? '',
-        documento: preenchido.documento ?? '',
-        pagador: lido.cnpjDoPagador ?? '',
-        descricao: preenchido.descricao ?? '',
-        competencia: preenchido.competencia ?? '',
-        vencimento: preenchido.vencimento ?? '',
-        valor: valorNoCampo(preenchido.valorCentavos),
-        linha: preenchido.linha ?? '',
-        codigoDeBarras: preenchido.codigoDeBarras ?? '',
-      };
-      setCampos((c) => ({ ...novos, empresa: preenchido.empresa ?? c.empresa, observacoes: c.observacoes }));
-      const incompleto = falta(novos) || lido.linhaInvalida;
-      setCorrigir(incompleto);
-      setLeitura(incompleto ? 'conferir' : ia ? 'lido-ia' : 'lido');
+      if (vez !== leituraAtual.current || !r) return;
+      setCampos((c) => ({ ...r.campos, empresa: r.campos.empresa || c.empresa, observacoes: c.observacoes }));
+      setRepetido(await procurarRepetido(paraConferir(r.campos)));
+      setCorrigir(r.incompleto);
+      setLeitura(r.incompleto ? 'conferir' : r.comIa ? 'lido-ia' : 'lido');
     } catch {
       if (vez !== leituraAtual.current) return;
       setCorrigir(true);
@@ -242,54 +318,103 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
     }
   };
 
+  /**
+   * Em massa (pedido do dono: "deixa mandar em massa"): lê e salva um por um; o que ficou completo, com empresa e
+   * sem cara de repetido, entra sozinho. O resto vai para "Conferir", que abre um por vez no formulário.
+   */
+  const enviarEmMassa = async (arquivos: File[]) => {
+    setLote(arquivos.map((arquivo) => ({ arquivo, estado: 'espera' })));
+    setEmMassa(true);
+    const mudarItem = (i: number, item: ItemDoLote) =>
+      setLote((atual) => (atual ?? []).map((x, j) => (j === i ? item : x)));
+    for (const [i, arquivo] of arquivos.entries()) {
+      mudarItem(i, { arquivo, estado: 'lendo' });
+      let r: BoletoLido | null;
+      try {
+        r = await lerUmBoleto(arquivo);
+      } catch {
+        r = null;
+      }
+      if (!r) {
+        mudarItem(i, {
+          arquivo,
+          estado: tipoDoArquivo(arquivo) ? 'conferir' : 'erro',
+          texto: 'Não deu para ler',
+        });
+        continue;
+      }
+      const rep = await procurarRepetido(paraConferir(r.campos));
+      if (rep?.igual) {
+        mudarItem(i, { arquivo, estado: 'repetido', texto: `Já enviado: ${rep.igual}` });
+        continue;
+      }
+      const motivo = !r.campos.empresa
+        ? 'Sem a empresa'
+        : r.incompleto
+          ? 'Faltou dado'
+          : (rep?.parecidos.length ?? 0) > 0
+            ? `Parece com ${rep?.parecidos.map((x) => x.codigo).join(', ')}`
+            : camposComErro(r.campos)
+              ? 'Linha ou valor não confere'
+              : null;
+      if (motivo) {
+        mudarItem(i, { arquivo, estado: 'conferir', texto: motivo });
+        continue;
+      }
+      mudarItem(i, { arquivo, estado: 'salvando' });
+      const g = await gravarBoleto(arquivo, r.campos);
+      mudarItem(
+        i,
+        g.ok
+          ? { arquivo, estado: 'salvo', texto: `${g.dados.code} · ${r.campos.beneficiario}` }
+          : { arquivo, estado: 'conferir', texto: g.mensagem },
+      );
+    }
+    setEmMassa(false);
+    aoTerminarLote();
+  };
+
+  /** Os que ficaram para conferir entram na fila do formulário, um por vez. */
+  const conferirOsQueFicaram = async () => {
+    const ficaram = (lote ?? []).filter((x) => x.estado === 'conferir').map((x) => x.arquivo);
+    setLote(null);
+    setFila(ficaram.slice(1));
+    setDaFila({ atual: 1, total: ficaram.length });
+    await escolher(ficaram[0] ?? null);
+  };
+
   const soltar = (e: DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setArrastando(false);
-    void escolher(e.dataTransfer.files[0] ?? null);
+    void receber(Array.from(e.dataTransfer.files));
   };
 
-  const avisoLinha = avisoDaLinha(campos.linha);
   const lendo = leitura === 'lendo' || leitura === 'lendo-ia';
   const centavos = centavosDigitados(campos.valor);
   const faltaArquivo = tentou && !arquivo;
   const faltaEmpresa = tentou && !campos.empresa;
-  const valorInvalido = tentou && campos.valor.trim() !== '' && centavos === null;
-  const linhaRuim = tentou && avisoLinha?.tom === 'danger';
-  const linhaIncompleta = tentou && campos.linha.trim() !== '' && avisoLinha === null;
+  const precisaConferir = (repetido?.parecidos.length ?? 0) > 0 && !naoERepetido;
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     setTentou(true);
-    const linhaNaoFecha = campos.linha.trim() !== '' && avisoLinha?.tom !== 'success';
-    const valorRuim = campos.valor.trim() !== '' && centavos === null;
-    if (linhaNaoFecha || valorRuim) setCorrigir(true);
-    if (!arquivo || !campos.empresa || valorRuim || linhaNaoFecha || lendo) return;
+    const comErro = camposComErro(campos);
+    if (comErro) setCorrigir(true);
+    if (!arquivo || !campos.empresa || comErro || lendo) return;
     setSalvando(true);
     setErro(null);
-    const subida = await subirArquivo('boletos', arquivo);
-    if (!subida.ok) {
-      setErro(subida.mensagem);
+    // Confere de novo com o que está na tela agora (a pessoa pode ter mudado valor, data ou linha).
+    const agora = await procurarRepetido(paraConferir(campos));
+    setRepetido(agora);
+    if (agora?.igual) {
       setSalvando(false);
       return;
     }
-    const r = await chamar<{ code: string }>('ap_create_bill', {
-      p: {
-        company: campos.empresa,
-        category: campos.categoria || null,
-        beneficiary: campos.beneficiario,
-        beneficiary_doc: campos.documento,
-        payer_doc: campos.pagador,
-        description: campos.descricao,
-        competence: campos.competencia,
-        due_on: campos.vencimento,
-        amount_cents: centavos,
-        barcode: campos.codigoDeBarras,
-        digitable_line: campos.linha.replace(/\D/g, ''),
-        notes: campos.observacoes,
-        file_path: subida.dados,
-        file_name: arquivo.name,
-      },
-    });
+    if ((agora?.parecidos.length ?? 0) > 0 && !naoERepetido) {
+      setSalvando(false);
+      return;
+    }
+    const r = await gravarBoleto(arquivo, campos);
     setSalvando(false);
     if (!r.ok) {
       setErro(r.mensagem);
@@ -301,8 +426,12 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
     setLeitura('nada');
     setCorrigir(false);
     setTentou(false);
+    setRepetido(null);
+    setNaoERepetido(false);
     if (campoDoArquivo.current) campoDoArquivo.current.value = '';
     aoSalvar(r.dados.code);
+    if (fila.length > 0) void proximo();
+    else setDaFila({ atual: 0, total: 0 });
   };
 
   const aviso = avisoDaLeitura(leitura);
@@ -319,7 +448,8 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
       <div>
         <h2 id={`${id}-titulo`}>Enviar boleto</h2>
         <p className="yn-muted text-sm">
-          Um boleto por vez. O sistema lê sozinho e ele entra como pendente para o Wesley pagar.
+          Um boleto, vários de uma vez ou um .zip. O sistema lê sozinho e cada um entra como pendente para o
+          Wesley pagar; o que ficar em dúvida aparece para você conferir.
         </p>
       </div>
       <div className="yn-field">
@@ -343,11 +473,11 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
           ) : (
             <Upload className="yn-icon-24" strokeWidth={1.75} aria-hidden="true" />
           )}
-          <strong>{arquivo ? arquivo.name : 'Toque para escolher o boleto'}</strong>
+          <strong>{arquivo ? arquivo.name : 'Toque para escolher os boletos'}</strong>
           <span>
             {arquivo
               ? 'Toque de novo para trocar.'
-              : 'PDF, foto ou print. No celular abre a câmera ou a galeria; no computador, pode arrastar o arquivo para cá.'}
+              : 'PDF, foto da galeria, print ou .zip. Pode escolher vários. No computador, pode arrastar para cá.'}
           </span>
         </label>
         <input
@@ -355,10 +485,28 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
           id={`${id}-arquivo`}
           className="yn-sr-only"
           type="file"
+          multiple
+          disabled={emMassa}
           accept={ARQUIVOS_ACEITOS}
           aria-invalid={faltaArquivo || undefined}
           aria-describedby={faltaArquivo ? `${id}-arquivo-erro` : undefined}
-          onChange={(e) => void escolher(e.target.files?.[0] ?? null)}
+          onChange={(e) => void receber(Array.from(e.target.files ?? []))}
+        />
+        <label className="yn-btn yn-btn--secondary mkt-tirar-foto" htmlFor={`${id}-camera`}>
+          <Camera strokeWidth={1.75} aria-hidden="true" />
+          Tirar foto do boleto
+        </label>
+        <input
+          id={`${id}-camera`}
+          className="yn-sr-only"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={emMassa}
+          onChange={(e) => {
+            void receber(Array.from(e.target.files ?? []));
+            e.target.value = '';
+          }}
         />
         {faltaArquivo ? (
           <span className="yn-error" id={`${id}-arquivo-erro`}>
@@ -367,241 +515,223 @@ export function EnviarBoleto({ aoSalvar }: { aoSalvar: (codigo: string) => void 
         ) : null}
       </div>
 
-      {aviso ? (
-        <div className="yn-alert" data-tone={aviso.tom} role="status">
-          {lendo ? <span className="yn-spinner" aria-hidden="true" /> : null}
-          <div>{aviso.texto}</div>
+      {lote !== null ? (
+        <div className="mkt-stack" aria-live="polite">
+          <p className="yn-muted text-sm">
+            {emMassa
+              ? `Lendo e salvando ${lote.filter((x) => !['espera', 'lendo', 'salvando'].includes(x.estado)).length + 1} de ${lote.length}...`
+              : `${plural(lote.filter((x) => x.estado === 'salvo').length, 'salvo', 'salvos')}, ${plural(lote.filter((x) => x.estado === 'conferir').length, 'para conferir', 'para conferir')}, ${plural(lote.filter((x) => x.estado === 'repetido').length, 'repetido', 'repetidos')}.`}
+          </p>
+          <div>
+            {lote.map((item, i) => {
+              const r = ROTULO_DO_ITEM[item.estado];
+              return (
+                <div
+                  key={`${item.arquivo.name}-${i}`}
+                  className="yn-file"
+                  data-state={item.estado === 'erro' ? 'error' : undefined}
+                >
+                  {item.estado === 'lendo' || item.estado === 'salvando' ? (
+                    <span className="yn-spinner" aria-hidden="true" />
+                  ) : (
+                    <FileText strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <div>
+                    <p className="yn-file__name">{item.arquivo.name}</p>
+                    {item.texto ? <p className="yn-file__meta">{item.texto}</p> : null}
+                  </div>
+                  {r.tom ? (
+                    <span className="yn-badge" data-tone={r.tom}>
+                      {r.texto}
+                    </span>
+                  ) : (
+                    <span className="yn-file__meta">{r.texto}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {!emMassa ? (
+            <div className="mkt-actions mkt-actions--fim">
+              <button className="yn-btn yn-btn--secondary" type="button" onClick={() => setLote(null)}>
+                Enviar outros
+              </button>
+              {lote.some((x) => x.estado === 'conferir') ? (
+                <button
+                  className="yn-btn yn-btn--primary"
+                  type="button"
+                  onClick={() => void conferirOsQueFicaram()}
+                >
+                  Conferir os que ficaram
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      ) : (
+        <>
+          {aviso ? (
+            <div className="yn-alert" data-tone={aviso.tom} role="status">
+              {lendo ? <span className="yn-spinner" aria-hidden="true" /> : null}
+              <div>{aviso.texto}</div>
+            </div>
+          ) : null}
 
-      {lidoAlgo ? (
-        <dl className="yn-dl" aria-label="O que o sistema leu">
-          <div>
-            <dt>Beneficiário</dt>
-            <dd>{campos.beneficiario || 'A cadastrar'}</dd>
-          </div>
-          <div>
-            <dt>Valor</dt>
-            <dd>{centavos !== null ? dinheiro(centavos) : 'A cadastrar'}</dd>
-          </div>
-          <div>
-            <dt>Vencimento</dt>
-            <dd>{campos.vencimento ? data(campos.vencimento) : 'A cadastrar'}</dd>
-          </div>
-          <div>
-            <dt>Categoria</dt>
-            <dd>{campos.categoria ? rotulo('apCategory', campos.categoria) : 'A definir'}</dd>
-          </div>
-          <div>
-            <dt>Competência</dt>
-            <dd>{mesDaCompetencia(campos.competencia)}</dd>
-          </div>
-          <div>
-            <dt>Descrição</dt>
-            <dd>{campos.descricao || 'A cadastrar'}</dd>
-          </div>
-        </dl>
-      ) : null}
+          {daFila.total > 1 ? (
+            <div className="mkt-actions">
+              <span className="yn-muted text-sm">
+                Arquivo {daFila.atual} de {daFila.total} para conferir
+              </span>
+              {fila.length > 0 ? (
+                <button
+                  className="yn-btn yn-btn--ghost yn-btn--sm"
+                  type="button"
+                  disabled={salvando || lendo}
+                  onClick={() => void proximo()}
+                >
+                  <SkipForward strokeWidth={1.75} aria-hidden="true" />
+                  Pular este
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
-      <div className="yn-form-grid">
-        <div className="yn-field">
-          <label className="yn-label" htmlFor={`${id}-empresa`}>
-            Empresa
-          </label>
-          <select
-            id={`${id}-empresa`}
-            className="yn-input"
-            value={campos.empresa}
-            onChange={mudarEmpresa}
-            aria-invalid={faltaEmpresa || undefined}
-            aria-describedby={faltaEmpresa ? `${id}-empresa-erro` : `${id}-empresa-dica`}
-          >
-            <option value="">Escolha</option>
-            {EMPRESAS_DE_CONTAS.map((e) => (
-              <option key={e} value={e}>
-                {rotulo('apCompany', e)}
-              </option>
-            ))}
-          </select>
-          {faltaEmpresa ? (
-            <span className="yn-error" id={`${id}-empresa-erro`}>
-              Escolha a empresa que paga.
-            </span>
-          ) : (
-            <span className="yn-hint" id={`${id}-empresa-dica`}>
-              O sistema aprende pelo CNPJ do pagador e escolhe sozinho da próxima vez.
-            </span>
-          )}
-        </div>
-        <div className="yn-field yn-field--full">
-          <label className="yn-label" htmlFor={`${id}-obs`}>
-            Observações
-          </label>
-          <textarea
-            id={`${id}-obs`}
-            className="yn-input"
-            value={campos.observacoes}
-            onChange={mudar('observacoes')}
-            maxLength={500}
-          />
-        </div>
-      </div>
+          {repetido?.igual ? (
+            <div className="yn-alert" data-tone="danger" role="alert">
+              <CircleAlert strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <strong className="yn-alert__title">Este boleto já foi enviado: {repetido.igual}.</strong>
+                Tem a mesma linha digitável. Ele não entra de novo
+                {fila.length > 0 ? '; toque em "Pular este" para seguir o .zip.' : '.'}
+              </div>
+            </div>
+          ) : repetido && repetido.parecidos.length > 0 ? (
+            <div className="yn-alert" data-tone="warning" role="status">
+              <TriangleAlert strokeWidth={1.75} aria-hidden="true" />
+              <div className="mkt-stack">
+                <div>
+                  <strong className="yn-alert__title">Parece repetido. Confira antes de salvar.</strong>
+                  Mesmo beneficiário, valor e vencimento de{' '}
+                  {repetido.parecidos
+                    .map(
+                      (x) =>
+                        `${x.codigo} (${x.beneficiario ?? 'sem beneficiário'}, ${x.valor !== null ? dinheiro(x.valor) : 'sem valor'}, vence ${x.vencimento ? data(x.vencimento) : '—'}${x.pago ? ', já pago' : ''})`,
+                    )
+                    .join('; ')}
+                  .
+                </div>
+                <label className="yn-check">
+                  <input
+                    type="checkbox"
+                    checked={naoERepetido}
+                    onChange={(e) => setNaoERepetido(e.target.checked)}
+                  />
+                  Conferi: não é o mesmo boleto
+                </label>
+              </div>
+            </div>
+          ) : null}
 
-      <details
-        className="yn-accordion"
-        open={corrigir}
-        onToggle={(e) => setCorrigir((e.currentTarget as HTMLDetailsElement).open)}
-      >
-        <summary>Corrigir dados</summary>
-        <div className="yn-form-grid">
-          <div className="yn-field yn-field--full">
-            <label className="yn-label" htmlFor={`${id}-linha`}>
-              Linha digitável
-            </label>
-            <input
-              id={`${id}-linha`}
-              className="yn-input"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="Os números embaixo do código de barras"
-              value={campos.linha}
-              onChange={(e) => mudarLinha(e.target.value)}
-              aria-invalid={linhaRuim || linhaIncompleta || undefined}
-              aria-describedby={`${id}-linha-aviso`}
-            />
-            {avisoLinha ? (
-              <span
-                id={`${id}-linha-aviso`}
-                className={avisoLinha.tom === 'danger' ? 'yn-error' : 'yn-hint'}
-                style={avisoLinha.tom === 'success' ? { color: 'var(--color-success)' } : undefined}
+          {lidoAlgo ? (
+            <dl className="yn-dl" aria-label="O que o sistema leu">
+              <div>
+                <dt>Beneficiário</dt>
+                <dd>{campos.beneficiario || 'A cadastrar'}</dd>
+              </div>
+              <div>
+                <dt>Valor</dt>
+                <dd>{centavos !== null ? dinheiro(centavos) : 'A cadastrar'}</dd>
+              </div>
+              <div>
+                <dt>Vencimento</dt>
+                <dd>{campos.vencimento ? data(campos.vencimento) : 'A cadastrar'}</dd>
+              </div>
+              <div>
+                <dt>Categoria</dt>
+                <dd>{campos.categoria ? rotulo('apCategory', campos.categoria) : 'A definir'}</dd>
+              </div>
+              <div>
+                <dt>Competência</dt>
+                <dd>{mesDaCompetencia(campos.competencia)}</dd>
+              </div>
+              <div>
+                <dt>Descrição</dt>
+                <dd>{campos.descricao || 'A cadastrar'}</dd>
+              </div>
+            </dl>
+          ) : null}
+
+          <div className="yn-form-grid">
+            <div className="yn-field">
+              <label className="yn-label" htmlFor={`${id}-empresa`}>
+                Empresa
+              </label>
+              <select
+                id={`${id}-empresa`}
+                className="yn-input"
+                value={campos.empresa}
+                onChange={mudarEmpresa}
+                aria-invalid={faltaEmpresa || undefined}
+                aria-describedby={faltaEmpresa ? `${id}-empresa-erro` : `${id}-empresa-dica`}
               >
-                {avisoLinha.texto}
-              </span>
-            ) : (
-              <span id={`${id}-linha-aviso`} className={linhaIncompleta ? 'yn-error' : 'yn-hint'}>
-                {linhaIncompleta
-                  ? 'Faltam números: a linha tem 47 ou 48.'
-                  : 'Pode colar com pontos e espaços. Evita lançar o mesmo boleto duas vezes.'}
-              </span>
-            )}
+                <option value="">Escolha</option>
+                {EMPRESAS_DE_CONTAS.map((e) => (
+                  <option key={e} value={e}>
+                    {rotulo('apCompany', e)}
+                  </option>
+                ))}
+              </select>
+              {faltaEmpresa ? (
+                <span className="yn-error" id={`${id}-empresa-erro`}>
+                  Escolha a empresa que paga.
+                </span>
+              ) : (
+                <span className="yn-hint" id={`${id}-empresa-dica`}>
+                  O sistema aprende pelo CNPJ do pagador e escolhe sozinho da próxima vez.
+                </span>
+              )}
+            </div>
+            <div className="yn-field yn-field--full">
+              <label className="yn-label" htmlFor={`${id}-obs`}>
+                Observações
+              </label>
+              <textarea
+                id={`${id}-obs`}
+                className="yn-input"
+                value={campos.observacoes}
+                onChange={mudar('observacoes')}
+                maxLength={500}
+              />
+            </div>
           </div>
-          <div className="yn-field yn-field--full">
-            <label className="yn-label" htmlFor={`${id}-beneficiario`}>
-              Beneficiário
-            </label>
-            <input
-              id={`${id}-beneficiario`}
-              className="yn-input"
-              value={campos.beneficiario}
-              onChange={mudar('beneficiario')}
-              maxLength={120}
-            />
-          </div>
-          <div className="yn-field">
-            <label className="yn-label" htmlFor={`${id}-valor`}>
-              Valor do boleto
-            </label>
-            <input
-              id={`${id}-valor`}
-              className="yn-input"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={campos.valor}
-              onChange={mudar('valor')}
-              aria-invalid={valorInvalido || undefined}
-              aria-describedby={valorInvalido ? `${id}-valor-erro` : undefined}
-            />
-            {valorInvalido ? (
-              <span className="yn-error" id={`${id}-valor-erro`}>
-                Use o formato 1.234,56.
-              </span>
-            ) : null}
-          </div>
-          <div className="yn-field">
-            <label className="yn-label" htmlFor={`${id}-vencimento`}>
-              Vencimento
-            </label>
-            <input
-              id={`${id}-vencimento`}
-              className="yn-input"
-              type="date"
-              value={campos.vencimento}
-              onChange={mudar('vencimento')}
-            />
-          </div>
-          <div className="yn-field">
-            <label className="yn-label" htmlFor={`${id}-categoria`}>
-              Categoria
-            </label>
-            <select
-              id={`${id}-categoria`}
-              className="yn-input"
-              value={campos.categoria}
-              onChange={mudar('categoria')}
+
+          <details
+            className="yn-accordion"
+            open={corrigir}
+            onToggle={(e) => setCorrigir((e.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary>Ver e mudar os dados</summary>
+            <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
+          </details>
+
+          {erro ? (
+            <div className="yn-alert" data-tone="danger" role="alert">
+              <div>{erro}</div>
+            </div>
+          ) : null}
+
+          <div className="mkt-actions mkt-actions--fim">
+            <button
+              className="yn-btn yn-btn--primary"
+              type="submit"
+              disabled={salvando || lendo || Boolean(repetido?.igual) || precisaConferir}
+              aria-busy={salvando}
             >
-              <option value="">A definir</option>
-              {CATEGORIAS_DE_CONTA.map((c) => (
-                <option key={c} value={c}>
-                  {rotulo('apCategory', c)}
-                </option>
-              ))}
-            </select>
+              {salvando ? 'Salvando' : 'Salvar boleto'}
+            </button>
           </div>
-          <div className="yn-field">
-            <label className="yn-label" htmlFor={`${id}-competencia`}>
-              Competência
-            </label>
-            <input
-              id={`${id}-competencia`}
-              className="yn-input"
-              type="month"
-              value={campos.competencia}
-              onChange={mudar('competencia')}
-            />
-          </div>
-          <div className="yn-field">
-            <label className="yn-label" htmlFor={`${id}-documento`}>
-              CNPJ ou CPF do beneficiário
-            </label>
-            <input
-              id={`${id}-documento`}
-              className="yn-input"
-              inputMode="numeric"
-              value={campos.documento}
-              onChange={mudar('documento')}
-            />
-          </div>
-          <div className="yn-field yn-field--full">
-            <label className="yn-label" htmlFor={`${id}-descricao`}>
-              Descrição
-            </label>
-            <input
-              id={`${id}-descricao`}
-              className="yn-input"
-              value={campos.descricao}
-              onChange={mudar('descricao')}
-              maxLength={200}
-            />
-          </div>
-        </div>
-      </details>
-
-      {erro ? (
-        <div className="yn-alert" data-tone="danger" role="alert">
-          <div>{erro}</div>
-        </div>
-      ) : null}
-
-      <div className="mkt-actions mkt-actions--fim">
-        <button
-          className="yn-btn yn-btn--primary"
-          type="submit"
-          disabled={salvando || lendo}
-          aria-busy={salvando}
-        >
-          {salvando ? 'Salvando' : 'Salvar boleto'}
-        </button>
-      </div>
+        </>
+      )}
     </form>
   );
 }

@@ -293,9 +293,12 @@ const POR_NOME: Record<string, Extensao> = {
   heif: 'heic',
 };
 
-/** O `accept` do campo de arquivo: o PDF, a foto do celular e o print. */
-export const ARQUIVOS_ACEITOS =
+/** O `accept` do campo de um arquivo só: o PDF, a foto do celular e o print. */
+export const ARQUIVO_ACEITO =
   'application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic';
+
+/** O `accept` de onde entra lote: o mesmo, mais o .zip com vários deles. */
+export const ARQUIVOS_ACEITOS = `${ARQUIVO_ACEITO},application/zip,.zip`;
 
 /**
  * PDF ou foto, pelo tipo do arquivo e, quando o navegador não diz (HEIC no Windows), pela extensão do nome. Outro
@@ -411,7 +414,7 @@ export function preencherBoleto(
     ([categoria ? rotulo('apCategory', categoria) : null, lido.beneficiario].filter(Boolean).join(' · ') ||
       null);
   return {
-    empresa: sugestao?.empresa ?? null,
+    empresa: sugestao?.empresa ?? lido.empresaDoPagador,
     categoria,
     beneficiario: lido.beneficiario,
     documento: lido.cnpjDoBeneficiario,

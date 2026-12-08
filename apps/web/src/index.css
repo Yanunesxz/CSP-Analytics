@@ -272,6 +272,19 @@
   max-width: var(--content-narrow);
 }
 
+/* "Tirar foto": abre a câmera direto no celular (no computador, a escolha de imagem) */
+.mkt-tirar-foto {
+  justify-self: start;
+  margin-top: var(--space-2);
+  cursor: pointer;
+}
+
+@container (max-width: 560px) {
+  .mkt-tirar-foto {
+    justify-self: stretch;
+  }
+}
+
 .mkt-completar {
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
@@ -534,4 +547,11 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* Título de card com ícone ao lado (Leitura pela IA) */
+.mkt-titulo-com-icone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }

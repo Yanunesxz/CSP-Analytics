@@ -139,6 +139,78 @@ describe('boletos', () => {
   });
 });
 
+describe('boleto repetido e edição depois de salvo (decisão 0058)', () => {
+  const CODIGO = '34191166500001523901090000012345678901234567';
+
+  it('mesma linha bloqueia; mesmo beneficiário, valor e vencimento só avisa', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const b = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Enel Distribuição',
+        beneficiary_doc: '61.695.227/0001-93',
+        due_on: '2026-12-19',
+        amount_cents: 152390,
+        barcode: CODIGO,
+      });
+      const igual = await s.valor<{ same: string | null }>(`select api.ap_check_duplicate($1)`, [
+        JSON.stringify({ barcode: CODIGO }),
+      ]);
+      expect(igual.same).toBe(b.code);
+      const parecido = await s.valor<{ same: string | null; similar: Array<{ code: string }> }>(
+        `select api.ap_check_duplicate($1)`,
+        [JSON.stringify({ beneficiary: 'ENEL DISTRIBUICAO', amount_cents: 152390, due_on: '2026-12-19' })],
+      );
+      expect([parecido.same, parecido.similar.map((x) => x.code)]).toEqual([null, [b.code]]);
+      // Outro CNPJ, outro valor ou outra data: não é parecido.
+      for (const p of [
+        { beneficiary_doc: '11.222.333/0001-81', amount_cents: 152390, due_on: '2026-12-19' },
+        { beneficiary: 'Enel', amount_cents: 152391, due_on: '2026-12-19' },
+        { beneficiary: 'Enel Distribuição', amount_cents: 152390, due_on: '2026-12-20' },
+      ]) {
+        expect(await s.valor(`select api.ap_check_duplicate($1) -> 'similar'`, [JSON.stringify(p)])).toEqual(
+          [],
+        );
+      }
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_check_duplicate('{}')`);
+    });
+  });
+
+  it('edita tudo depois de salvo, até a linha, mas não a linha de outro boleto', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const a = await boleto(s, { file_path: ARQ('boletos', 1), amount_cents: 1000, barcode: CODIGO });
+      const b = await boleto(s, { file_path: ARQ('boletos', 2), beneficiary: ')', amount_cents: 2000 });
+      const lido = await s.valor<string>(`select updated_at::text from mkt.ap_bills where id = $1`, [b.id]);
+      const dup = await s.erro('PT409', `select api.ap_update_bill($1, $2, $3)`, [
+        b.id,
+        JSON.stringify({ barcode: CODIGO }),
+        lido,
+      ]);
+      expect(dup.detail).toBe(a.code);
+      await s.valor(`select api.ap_update_bill($1, $2, $3)`, [
+        b.id,
+        JSON.stringify({
+          company: 'plumene',
+          beneficiary: 'Sabesp',
+          amount_cents: 2500,
+          due_on: '2026-12-30',
+        }),
+        lido,
+      ]);
+      expect(
+        await s.valor(
+          `select company || ' ' || beneficiary || ' ' || amount_cents from mkt.ap_bills where id = $1`,
+          [b.id],
+        ),
+      ).toBe('plumene Sabesp 2500');
+    });
+  });
+});
+
 describe('comprovantes e vínculo', () => {
   it('mesmo valor e mesmo beneficiário, um candidato só: liga sozinho e dá baixa', async () => {
     await caso(db, postgres, async (s) => {
@@ -347,6 +419,24 @@ describe('comprovantes e vínculo', () => {
       );
       await s.como(usuario(DONO));
       await s.erro('PT429', `select api.ap_ai_ticket('comprovante')`);
+    });
+  });
+
+  it('o dono troca o modelo e o teto do dia; o financeiro não (decisão 0058)', async () => {
+    await caso(db, postgres, async (s) => {
+      await s.como(usuario(DONO));
+      expect(await s.valor(`select api.ap_ai_settings() ->> 'model'`)).toBe('claude-sonnet-5-5');
+      const r = await s.valor<{ model: string; daily_cap: number }>(`select api.ap_set_ai_settings($1)`, [
+        JSON.stringify({ model: 'claude-haiku-5-5', daily_cap: 1 }),
+      ]);
+      expect([r.model, r.daily_cap]).toEqual(['claude-haiku-5-5', 1]);
+      await s.erro('PT422', `select api.ap_set_ai_settings('{"model": "gpt"}')`);
+      await s.erro('PT422', `select api.ap_set_ai_settings('{"daily_cap": -1}')`);
+      expect(await s.valor(`select api.ap_ai_ticket('boleto') ->> 'model'`)).toBe('claude-haiku-5-5');
+      await s.erro('PT429', `select api.ap_ai_ticket('boleto')`);
+      await s.como(usuario(FINANCEIRO));
+      await s.erro('PT403', `select api.ap_ai_settings()`);
+      await s.erro('PT403', `select api.ap_set_ai_settings('{"daily_cap": 2000}')`);
     });
   });
 

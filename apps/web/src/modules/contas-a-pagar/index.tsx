@@ -8,7 +8,7 @@
  * O financeiro não vê número de marketing; só o dono confere o vínculo duvidoso. Pago só com comprovante.
  */
 
-import { FileText, Inbox, Paperclip, Receipt, Upload } from 'lucide-react';
+import { FileText, Inbox, Paperclip, Pencil, Receipt, Upload } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -42,7 +42,9 @@ import { codigoDoErro, supabase } from '../../lib/supabase';
 import { useFiltros } from '../../lib/url-state';
 import { nomeDoMes } from '../vendas-do-mes/textos';
 import { abrirArquivo, chamar } from './acoes';
+import { EditarBoleto } from './EditarBoleto';
 import { EnviarBoleto } from './EnviarBoleto';
+import { LeituraPelaIa } from './LeituraPelaIa';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -160,7 +162,7 @@ export default function ContasAPagar() {
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
   const { aba, empresa, mes, definir } = useParametros(padrao);
   const irPara = (destino: Aba) => definir('aba', destino === padrao ? null : destino);
-  const [janela, setJanela] = useState<'comprovantes' | { anexar: Boleto } | null>(null);
+  const [janela, setJanela] = useState<'comprovantes' | { anexar: Boleto } | { editar: Boleto } | null>(null);
 
   const tab = ABAS.find((a) => a.codigo === aba)?.tab ?? null;
   const filtrosDaLista = useMemo(() => {
@@ -288,6 +290,7 @@ export default function ContasAPagar() {
               avisar(`Boleto ${codigo} salvo como pendente. Pode mandar o próximo.`);
               recarregarTudo();
             }}
+            aoTerminarLote={recarregarTudo}
           />
         ) : (
           <Vazio
@@ -319,6 +322,7 @@ export default function ContasAPagar() {
                 podeEditar={podeEditar}
                 podeConferir={podeConferir}
                 aoAnexar={(b) => setJanela({ anexar: b })}
+                aoEditar={(b) => setJanela({ editar: b })}
                 aoMudar={recarregarTudo}
               />
             )
@@ -334,6 +338,8 @@ export default function ContasAPagar() {
         </Tela>
       )}
 
+      {aba === 'resumo' && podeConferir && DO_BANCO ? <LeituraPelaIa /> : null}
+
       {janela === 'comprovantes' ? (
         <EnviarComprovantes
           aoFechar={() => setJanela(null)}
@@ -344,7 +350,18 @@ export default function ContasAPagar() {
           }}
         />
       ) : null}
-      {janela !== null && janela !== 'comprovantes' ? (
+      {janela !== null && janela !== 'comprovantes' && 'editar' in janela ? (
+        <EditarBoleto
+          boleto={janela.editar}
+          aoFechar={() => setJanela(null)}
+          aoSalvar={(codigo) => {
+            setJanela(null);
+            avisar(`Boleto ${codigo} atualizado.`);
+            recarregarTudo();
+          }}
+        />
+      ) : null}
+      {janela !== null && janela !== 'comprovantes' && 'anexar' in janela ? (
         <AnexarComprovante
           boleto={janela.anexar}
           aoFechar={() => setJanela(null)}
@@ -391,6 +408,7 @@ function Boletos({
   podeEditar,
   podeConferir,
   aoAnexar,
+  aoEditar,
   aoMudar,
 }: {
   boletos: Boleto[];
@@ -400,6 +418,7 @@ function Boletos({
   podeEditar: boolean;
   podeConferir: boolean;
   aoAnexar: (b: Boleto) => void;
+  aoEditar: (b: Boleto) => void;
   aoMudar: () => void;
 }) {
   const editar = useEditarBoleto(aoMudar);
@@ -489,6 +508,17 @@ function Boletos({
       render: (b) => (
         <span className="mkt-actions">
           <BotaoArquivo caminho={b.arquivo} rotulo="Boleto" />
+          {podeEditar ? (
+            <button
+              className="yn-btn yn-btn--ghost yn-btn--sm"
+              type="button"
+              aria-label={`Editar ${b.codigo}`}
+              onClick={() => aoEditar(b)}
+            >
+              <Pencil strokeWidth={1.75} aria-hidden="true" />
+              Editar
+            </button>
+          ) : null}
           {b.arquivoDoComprovante ? (
             <BotaoArquivo caminho={b.arquivoDoComprovante} rotulo={b.comprovante ?? 'Comprovante'} />
           ) : null}

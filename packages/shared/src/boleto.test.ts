@@ -8,6 +8,8 @@ import {
   lerBoletoDoTexto,
   lerComprovanteDoTexto,
   lerLinhaDigitavel,
+  empresaPeloNome,
+  nomeValido,
   linhaDoCodigoBancario,
   linhaDoCodigoDeArrecadacao,
   modulo10,
@@ -126,6 +128,7 @@ describe('texto do PDF do boleto', () => {
       beneficiario: 'AVIAMENTOS SAO JOSE LTDA',
       cnpjDoBeneficiario: '12345678000190',
       cnpjDoPagador: null,
+      empresaDoPagador: null,
       vencimento: '2026-12-19',
       valorCentavos: 152390,
     });
@@ -136,6 +139,7 @@ describe('texto do PDF do boleto', () => {
     const lido = lerBoletoDoTexto(texto, HOJE);
     expect(lido.linha?.linha).toBe(linha);
     expect(lido.cnpjDoPagador).toBe('11222333000181');
+    expect(lido.empresaDoPagador).toBe('cs');
   });
 
   it('sem linha, usa o vencimento e o valor do texto', () => {
@@ -155,9 +159,22 @@ describe('texto do PDF do boleto', () => {
       beneficiario: null,
       cnpjDoBeneficiario: null,
       cnpjDoPagador: null,
+      empresaDoPagador: null,
       vencimento: null,
       valorCentavos: null,
     });
+  });
+
+  it('lixo da leitura não vira beneficiário: pula para a linha de baixo ou fica em branco', () => {
+    expect(
+      lerBoletoDoTexto('Nome do Beneficiário/CPF/CNPJ)\n)\nENEL DISTRIBUICAO SAO PAULO', HOJE).beneficiario,
+    ).toBe('ENEL DISTRIBUICAO SAO PAULO');
+    expect(lerBoletoDoTexto('Beneficiário )\n12.345.678/0001-90', HOJE).beneficiario).toBeNull();
+  });
+
+  it('a empresa vem do pagador pelo nome', () => {
+    const texto = 'Beneficiário: Aviamentos Sao Jose LTDA\nPagador\nPLUMENE INDUSTRIA E COMERCIO LTDA\nRua X';
+    expect(lerBoletoDoTexto(texto, HOJE).empresaDoPagador).toBe('plumene');
   });
 
   it('linha com dígito errado avisa', () => {
@@ -230,6 +247,7 @@ describe('leitura da IA como reserva', () => {
     beneficiario: '  Enel   Distribuição ',
     cnpj_beneficiario: '61.695.227/0001-93',
     cnpj_pagador: '123',
+    pagador: 'Corpo Sensual Confeccoes Ltda',
     categoria: 'electricity' as const,
     descricao: 'Conta de luz',
   };
@@ -243,7 +261,12 @@ describe('leitura da IA como reserva', () => {
       beneficiario: 'Enel Distribuição',
       cnpjDoBeneficiario: '61695227000193',
       cnpjDoPagador: null,
+      empresaDoPagador: 'cs',
     });
+  });
+
+  it('beneficiário sem letra que a IA mandou fica em branco', () => {
+    expect(juntarBoletoDaIa(vazio, { ...ia, beneficiario: ')' }, HOJE).beneficiario).toBeNull();
   });
 
   it('linha errada não entra; fica o valor e a data da IA, para conferir', () => {
@@ -279,5 +302,21 @@ describe('leitura da IA como reserva', () => {
       idPix: 'E12345678202612071234abcdefghijk',
       agendado: true,
     });
+  });
+});
+
+describe('nomes', () => {
+  it('nomeValido exige letras e tira rótulo e pontuação das pontas', () => {
+    expect(nomeValido(')')).toBeNull();
+    expect(nomeValido('/CNPJ')).toBeNull();
+    expect(nomeValido('Nome / CNPJ')).toBeNull();
+    expect(nomeValido(' - Sabesp, ')).toBe('Sabesp');
+  });
+
+  it('empresaPeloNome reconhece as 4 empresas e não chuta quando aparece mais de uma', () => {
+    expect(empresaPeloNome('CORPO NATURAL COSMETICOS')).toBe('corpo_natural');
+    expect(empresaPeloNome('Alune Moda Ltda')).toBe('alune');
+    expect(empresaPeloNome('Plumene e Corpo Sensual')).toBeNull();
+    expect(empresaPeloNome(null)).toBeNull();
   });
 });

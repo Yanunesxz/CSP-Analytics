@@ -8,7 +8,7 @@
  * Pago só com comprovante: não existe mais "pago sem comprovante".
  */
 
-import { CircleAlert, CircleCheck, FileText, Upload } from 'lucide-react';
+import { Camera, CircleAlert, CircleCheck, FileText, Upload } from 'lucide-react';
 import { useId, useState, type ChangeEvent } from 'react';
 import {
   juntarComprovanteDaIa,
@@ -18,6 +18,7 @@ import {
   type SituacaoDoVinculo,
 } from '@csp-mkt/shared';
 import {
+  ARQUIVO_ACEITO,
   ARQUIVOS_ACEITOS,
   centavosDigitados,
   tipoDoArquivo,
@@ -27,6 +28,7 @@ import {
 import { data, dinheiro } from '../../lib/format';
 import { lerComIa } from '../../lib/ia';
 import { textoDoArquivo } from '../../lib/leitura';
+import { abrirZip, eZip } from '../../lib/zip';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar, subirArquivo } from './acoes';
@@ -92,14 +94,28 @@ export function EnviarComprovantes({
   const [enviando, setEnviando] = useState(false);
   const [tentou, setTentou] = useState(false);
 
-  const escolher = (e: ChangeEvent<HTMLInputElement>) => {
-    const novos = Array.from(e.target.files ?? []).map((arquivo): Item => {
+  const escolher = async (e: ChangeEvent<HTMLInputElement>) => {
+    const escolhidos = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    // O .zip vira os arquivos de dentro, um envio cada.
+    const abertos: File[] = [];
+    for (const f of escolhidos) {
+      if (!eZip(f)) {
+        abertos.push(f);
+        continue;
+      }
+      try {
+        abertos.push(...(await abrirZip(f)));
+      } catch {
+        abertos.push(f);
+      }
+    }
+    const novos = abertos.map((arquivo): Item => {
       if (!tipoDoArquivo(arquivo))
         return { estado: 'erro', arquivo, texto: 'Tipo de arquivo que não entra. Envie PDF, foto ou print.' };
       return { estado: 'espera', arquivo };
     });
     setItens((atuais) => [...atuais.filter((i) => i.estado !== 'espera'), ...novos]);
-    e.target.value = '';
   };
 
   const mudar = (indice: number, item: Item) =>
@@ -185,7 +201,8 @@ export function EnviarComprovantes({
           <Upload className="yn-icon-24" strokeWidth={1.75} aria-hidden="true" />
           <strong>Toque para escolher os comprovantes</strong>
           <span>
-            Pode escolher vários de uma vez: PDF, foto do papel ou print. O sistema acha o boleto de cada um.
+            Pode escolher vários de uma vez: PDF, foto do papel, print ou um .zip com todos. O sistema acha o
+            boleto de cada um.
           </span>
         </label>
         <input
@@ -196,8 +213,21 @@ export function EnviarComprovantes({
           accept={ARQUIVOS_ACEITOS}
           data-foco-inicial
           disabled={enviando}
-          onChange={escolher}
+          onChange={(e) => void escolher(e)}
           aria-describedby={tentou && itens.length === 0 ? `${id}-erro` : undefined}
+        />
+        <label className="yn-btn yn-btn--secondary mkt-tirar-foto" htmlFor={`${id}-camera`}>
+          <Camera strokeWidth={1.75} aria-hidden="true" />
+          Tirar foto do comprovante
+        </label>
+        <input
+          id={`${id}-camera`}
+          className="yn-sr-only"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={enviando}
+          onChange={(e) => void escolher(e)}
         />
         {tentou && itens.length === 0 ? (
           <span className="yn-error" id={`${id}-erro`}>
@@ -415,7 +445,7 @@ export function AnexarComprovante({
           id={`${id}-arquivo`}
           className="yn-sr-only"
           type="file"
-          accept={ARQUIVOS_ACEITOS}
+          accept={ARQUIVO_ACEITO}
           data-foco-inicial
           aria-invalid={faltaArquivo || undefined}
           aria-describedby={faltaArquivo ? `${id}-arquivo-erro` : undefined}

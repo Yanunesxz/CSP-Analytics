@@ -10,12 +10,16 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { EsquemaDoBoleto, EsquemaDoComprovante, INSTRUCOES, lerPedido, type Pedido } from './_ia';
+import {
+  EsquemaDoBoleto,
+  EsquemaDoComprovante,
+  INSTRUCOES,
+  lerPedido,
+  modeloDaLeitura,
+  type Pedido,
+} from './_ia';
 
 export const config = { maxDuration: 60 };
-
-/** O Haiku mais novo: barato e bom para ler documento. Dá para trocar sem deploy pela variável ANTHROPIC_MODEL. */
-const MODELO_PADRAO = 'claude-haiku-5-5';
 
 function resposta(status: number, corpo: Record<string, unknown>): Response {
   return new Response(JSON.stringify(corpo), {
@@ -24,11 +28,14 @@ function resposta(status: number, corpo: Record<string, unknown>): Response {
   });
 }
 
-/** Pergunta ao banco, com o login de quem chamou, se pode ler (papel e teto do dia). */
-async function licenca(autorizacao: string, tipo: Pedido['tipo']): Promise<number> {
+/** Pergunta ao banco, com o login de quem chamou, se pode ler (papel e teto do dia) e com qual modelo. */
+async function licenca(
+  autorizacao: string,
+  tipo: Pedido['tipo'],
+): Promise<{ status: number; modelo?: unknown }> {
   const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
   const chave = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !chave) return 503;
+  if (!url || !chave) return { status: 503 };
   const r = await fetch(`${url}/rest/v1/rpc/ap_ai_ticket`, {
     method: 'POST',
     headers: {
@@ -39,9 +46,12 @@ async function licenca(autorizacao: string, tipo: Pedido['tipo']): Promise<numbe
     },
     body: JSON.stringify({ p_kind: tipo }),
   });
-  if (r.ok) return 200;
-  if (r.status === 429) return 429;
-  return r.status === 401 ? 401 : 403;
+  if (r.ok) {
+    const corpo = (await r.json().catch(() => null)) as { model?: unknown } | null;
+    return { status: 200, modelo: corpo?.model };
+  }
+  if (r.status === 429) return { status: 429 };
+  return { status: r.status === 401 ? 401 : 403 };
 }
 
 function conteudo(pedido: Pedido): Anthropic.ContentBlockParam[] {
@@ -76,12 +86,13 @@ export async function POST(request: Request): Promise<Response> {
   if (!pedido) return resposta(422, { error: 'Pedido fora do formato', code: 'CAP-422' });
 
   const pode = await licenca(autorizacao, pedido.tipo);
-  if (pode !== 200) return resposta(pode, { error: 'Sem licença para ler', code: `CAP-${pode}` });
+  if (pode.status !== 200)
+    return resposta(pode.status, { error: 'Sem licença para ler', code: `CAP-${pode.status}` });
 
   const cliente = new Anthropic({ apiKey: chaveDaIa, maxRetries: 1, timeout: 45_000 });
   try {
     const comum = {
-      model: process.env.ANTHROPIC_MODEL || MODELO_PADRAO,
+      model: modeloDaLeitura(pode.modelo, process.env.ANTHROPIC_MODEL),
       max_tokens: 4000,
       system: INSTRUCOES,
       messages: [{ role: 'user' as const, content: conteudo(pedido) }],

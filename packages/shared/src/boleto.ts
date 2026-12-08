@@ -335,6 +335,47 @@ function depoisDe(texto: string, rotulos: RegExp): string | null {
   return null;
 }
 
+/** Palavras de rótulo que aparecem coladas no campo e não são nome de ninguém. */
+const SO_ROTULO =
+  /^(nome|raz[aã]o social|cnpj|cpf|endere[cç]o|ag[eê]ncia|c[oó]digo|benefici[aá]rio|cedente|sacador|avalista|\/|\s)+$/i;
+
+/**
+ * Nome de gente ou empresa: limpa CNPJ e pontuação das pontas e exige pelo menos 3 letras. Lixo da leitura (")",
+ * "/CNPJ", "-") vira nulo, para a IA ou a pessoa completar, nunca vai salvo como nome.
+ */
+export function nomeValido(texto: string | null | undefined): string | null {
+  const t = (texto ?? '')
+    .replace(CNPJ, '')
+    .replace(/\b(CNPJ|CPF)\b[:\s]*/gi, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s()[\]{}:;,./\\|–-]+|[\s()[\]{}:;,./\\|–-]+$/g, '')
+    .trim()
+    .slice(0, 120);
+  const letras = t.match(/\p{L}/gu)?.length ?? 0;
+  if (letras < 3 || SO_ROTULO.test(t)) return null;
+  return t;
+}
+
+/** O primeiro nome válido depois do rótulo: no resto da linha ou nas duas linhas de baixo, em cada vez que ele aparece. */
+function nomeDepoisDe(texto: string, rotulos: RegExp): { bruto: string; nome: string } | null {
+  const linhas = texto.split(/\r?\n/).map((l) => l.trim());
+  for (let i = 0; i < linhas.length; i += 1) {
+    const linha = linhas[i] ?? '';
+    const m = rotulos.exec(linha);
+    if (!m) continue;
+    const resto = linha.slice(m.index + m[0].length);
+    const seguintes = linhas
+      .slice(i + 1)
+      .filter((l) => l.length > 0)
+      .slice(0, 2);
+    for (const bruto of [resto, ...seguintes]) {
+      const nome = nomeValido(bruto);
+      if (nome) return { bruto, nome };
+    }
+  }
+  return null;
+}
+
 export interface BoletoDoPdf {
   linha: LinhaLida | null;
   /** Havia algo com cara de linha digitável, mas os dígitos não fecharam: a pessoa confere. */
@@ -343,8 +384,32 @@ export interface BoletoDoPdf {
   cnpjDoBeneficiario: string | null;
   /** CNPJ de quem paga (o "Pagador"): diz de qual das empresas é o boleto. */
   cnpjDoPagador: string | null;
+  /** A empresa do grupo pelo nome do pagador (ou, sem rótulo, a única das quatro que aparece no boleto). */
+  empresaDoPagador: EmpresaDeConta | null;
   vencimento: string | null;
   valorCentavos: number | null;
+}
+
+const EMPRESA_POR_NOME: readonly (readonly [RegExp, EmpresaDeConta])[] = [
+  [/corpo\s*natural/i, 'corpo_natural'],
+  [/corpo\s*sensual/i, 'cs'],
+  [/plumene/i, 'plumene'],
+  [/\balune\b/i, 'alune'],
+];
+
+/** Qual das quatro empresas o texto nomeia; `null` se nenhuma ou mais de uma. */
+export function empresaPeloNome(texto: string | null | undefined): EmpresaDeConta | null {
+  if (!texto) return null;
+  const achadas = new Set(EMPRESA_POR_NOME.filter(([padrao]) => padrao.test(texto)).map(([, e]) => e));
+  return achadas.size === 1 ? ([...achadas][0] ?? null) : null;
+}
+
+/** O trecho do pagador: a linha do rótulo e a seguinte (o nome às vezes vem embaixo). */
+function trechoDoPagador(texto: string): string | null {
+  const linhas = texto.split(/\r?\n/).map((l) => l.trim());
+  const i = linhas.findIndex((l) => /\b(pagador|sacado)\b/i.test(l));
+  if (i < 0) return null;
+  return linhas.slice(i, i + 3).join(' ');
 }
 
 /** Tira do texto do PDF o que der; o que não achar fica `null` ("A cadastrar" na tela, nunca inventado). */
@@ -352,22 +417,20 @@ export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): Boleto
   const achada = procurarLinha(texto, hoje);
   const linha = achada.linha;
   const linhaInvalida = achada.invalida;
-  const beneficiarioBruto = depoisDe(texto, /benefici[aá]rio|cedente/i);
+  const achado = nomeDepoisDe(texto, /benefici[aá]rio|cedente/i);
+  const beneficiarioBruto = achado?.bruto ?? null;
   const cnpjNaLinha = beneficiarioBruto ? CNPJ.exec(beneficiarioBruto) : null;
-  const beneficiario = beneficiarioBruto
-    ? beneficiarioBruto
-        .replace(CNPJ, '')
-        .replace(/\b(CNPJ|CPF)\b[:\s]*/gi, '')
-        .replace(/[\s,–-]+$/, '')
-        .trim()
-        .slice(0, 120) || null
-    : null;
+  const beneficiario = achado?.nome ?? null;
   const cnpjDepois = depoisDe(texto, /CNPJ/i);
   const cnpj = cnpjNaLinha?.[0] ?? (cnpjDepois ? CNPJ.exec(cnpjDepois)?.[0] : undefined) ?? null;
   const vencTexto = depoisDe(texto, /vencimento/i);
   const valorTexto = depoisDe(texto, /valor (do documento|cobrado|a pagar|total)/i);
   const pagadorBruto = depoisDe(texto, /\b(pagador|sacado)\b/i);
   const cnpjDoPagador = pagadorBruto ? (CNPJ.exec(pagadorBruto)?.[0] ?? null) : null;
+  // Pelo trecho do pagador; sem ele, pelo texto todo tirando a linha do beneficiário (o fornecedor pode ser do grupo).
+  const empresaDoPagador =
+    empresaPeloNome(trechoDoPagador(texto)) ??
+    empresaPeloNome(beneficiarioBruto ? texto.replace(beneficiarioBruto, '') : texto);
   const valorM = valorTexto ? (VALOR.exec(valorTexto) ?? /([\d.]{1,15},\d{2})/.exec(valorTexto)) : null;
   return {
     linha,
@@ -375,6 +438,7 @@ export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): Boleto
     beneficiario,
     cnpjDoBeneficiario: cnpj ? soDigitos(cnpj) : null,
     cnpjDoPagador: cnpjDoPagador ? soDigitos(cnpjDoPagador) : null,
+    empresaDoPagador,
     vencimento: linha?.vencimento ?? dataIso(vencTexto ? DATA.exec(vencTexto) : null),
     valorCentavos: linha?.valorCentavos ?? (valorM?.[1] ? centavosDoTexto(valorM[1]) : null),
   };
@@ -407,12 +471,13 @@ export function lerComprovanteDoTexto(texto: string, hoje: Date = new Date()): C
     texto,
     /data (do pagamento|da transa[cç][aã]o|de pagamento|do d[eé]bito|de d[eé]bito|e hora|da opera[cç][aã]o)|pago em|realizado em|debitado em/i,
   );
-  const recebedor = depoisDe(texto, /\b(para|destino|recebedor|favorecido|benefici[aá]rio)\b/i);
+  const recebedor =
+    nomeDepoisDe(texto, /\b(para|destino|recebedor|favorecido|benefici[aá]rio)\b/i)?.nome ?? null;
   return {
     idPix: pix?.[0] ?? null,
     valorCentavos: valorM?.[1] ? centavosDoTexto(valorM[1]) : null,
     pagoEm: dataIso(dataTexto ? DATA.exec(dataTexto) : DATA.exec(texto)),
-    recebedor: recebedor ? recebedor.replace(CNPJ, '').trim().slice(0, 120) || null : null,
+    recebedor,
     linha,
     agendado: /\bagendad[oa]\b|\bagendamento\b/i.test(texto),
   };
@@ -430,6 +495,8 @@ export interface BoletoDaIa {
   beneficiario: string | null;
   cnpj_beneficiario: string | null;
   cnpj_pagador: string | null;
+  /** O nome de quem paga, como está escrito (a empresa sai dele por empresaPeloNome). */
+  pagador: string | null;
   categoria: CategoriaDeConta | null;
   descricao: string | null;
 }
@@ -459,8 +526,7 @@ function documentoDaIa(texto: string | null): string | null {
 }
 
 function nomeDaIa(texto: string | null): string | null {
-  const t = (texto ?? '').replace(/\s+/g, ' ').trim();
-  return t ? t.slice(0, 120) : null;
+  return nomeValido(texto);
 }
 
 /** Completa a leitura grátis com a da IA, só onde ela ficou em branco; a linha que fecha manda no valor e na data. */
@@ -473,6 +539,7 @@ export function juntarBoletoDaIa(lido: BoletoDoPdf, ia: BoletoDaIa, hoje: Date =
     beneficiario: lido.beneficiario ?? nomeDaIa(ia.beneficiario),
     cnpjDoBeneficiario: lido.cnpjDoBeneficiario ?? documentoDaIa(ia.cnpj_beneficiario),
     cnpjDoPagador: lido.cnpjDoPagador ?? documentoDaIa(ia.cnpj_pagador),
+    empresaDoPagador: lido.empresaDoPagador ?? empresaPeloNome(ia.pagador),
     vencimento: lido.vencimento ?? linha?.vencimento ?? dataDaIa(ia.vencimento),
     valorCentavos: lido.valorCentavos ?? linha?.valorCentavos ?? centavosDaIa(ia.valor_centavos),
   };
