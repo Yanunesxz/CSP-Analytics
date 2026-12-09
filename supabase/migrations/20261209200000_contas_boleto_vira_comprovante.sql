@@ -32,6 +32,10 @@ begin
   if atual.payment_status = 'paid' or exists (select 1 from mkt.ap_receipts x where x.bill_id = p_id) then
     raise sqlstate 'PT409' using message = 'CAP-409', detail = 'cannot_delete';
   end if;
+  -- Pix lançado à mão sem foto não tem arquivo para virar comprovante.
+  if atual.file_path is null then
+    raise sqlstate 'PT422' using message = 'CAP-422', detail = 'file_path';
+  end if;
   -- O mesmo Pix já lançado: não duplica (o boleto fica, a pessoa apaga se quiser).
   if v_pix is not null and exists (select 1 from mkt.ap_receipts x where x.pix_id = v_pix) then
     raise sqlstate 'PT409' using message = 'CAP-409',

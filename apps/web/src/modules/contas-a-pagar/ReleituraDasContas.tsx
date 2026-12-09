@@ -25,6 +25,7 @@ import {
 
 /** Lê uma conta de novo e grava o que mudou. */
 export async function relerUmaConta(b: Boleto): Promise<Omit<ItemDaReleitura, 'boleto'>> {
+  if (!b.arquivo) return { estado: 'igual', texto: 'Lançado à mão, sem foto' };
   const arquivo = await baixarArquivo(b.arquivo, b.nomeDoArquivo);
   if (!arquivo) return { estado: 'erro', texto: 'O arquivo não abriu' };
   const r = await lerUmBoleto(arquivo);

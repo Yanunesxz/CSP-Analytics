@@ -156,6 +156,15 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.ap_bill_to_receipt(uuid,jsonb)',
     chamada: `select api.ap_bill_to_receipt('${ZERO}', '{}')`,
   },
+  ap_create_pix: { assinatura: 'api.ap_create_pix(jsonb)', chamada: `select api.ap_create_pix('{}')` },
+  ap_bill_files: {
+    assinatura: 'api.ap_bill_files(uuid)',
+    chamada: `select api.ap_bill_files('${ZERO}')`,
+  },
+  ap_add_bill_file: {
+    assinatura: 'api.ap_add_bill_file(uuid,jsonb)',
+    chamada: `select api.ap_add_bill_file('${ZERO}', '{}')`,
+  },
   ap_set_payment: {
     assinatura: 'api.ap_set_payment(uuid,jsonb)',
     chamada: `select api.ap_set_payment('${ZERO}', '{}')`,

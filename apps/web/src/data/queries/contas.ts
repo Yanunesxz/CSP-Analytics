@@ -30,7 +30,8 @@ export interface Boleto {
   vencimento: string | null;
   valor: number | null;
   linha: string | null;
-  arquivo: string;
+  /** Pix lançado à mão pode não ter foto (decisão 0066). */
+  arquivo: string | null;
   nomeDoArquivo: string | null;
   pagamento: SituacaoDoPagamento;
   pagoEm: string | null;
@@ -121,7 +122,8 @@ interface LinhaBoleto {
   due_on: string | null;
   amount_cents: number | null;
   digitable_line: string | null;
-  file_path: string;
+  /** Pix lançado à mão pode não ter foto (decisão 0066). */
+  file_path: string | null;
   file_name: string | null;
   payment_status: SituacaoDoPagamento;
   paid_on: string | null;

@@ -507,6 +507,61 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
+  it('lançar Pix à mão: sem foto ou com várias, observação e chave; mais uma foto depois', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 3);
+      await s.como(usuario(FINANCEIRO));
+      const semFoto = await s.valor<{ id: string; code: string }>(`select api.ap_create_pix($1)`, [
+        JSON.stringify({
+          company: 'cs',
+          beneficiary: 'Linhas Paraná',
+          pix_code: 'financeiro@linhas.example.com',
+          amount_cents: 35000,
+          due_on: '2026-12-12',
+          category: 'trims',
+          notes: 'Linha preta, pedido 88',
+        }),
+      ]);
+      const comFotos = await s.valor<{ id: string; code: string }>(`select api.ap_create_pix($1)`, [
+        JSON.stringify({
+          company: 'cs',
+          beneficiary: 'Linhas Paraná',
+          amount_cents: 12000,
+          files: [
+            { file_path: ARQ('boletos', 1), file_name: 'pix.jpg' },
+            { file_path: ARQ('boletos', 2), file_name: 'nota.jpg' },
+          ],
+        }),
+      ]);
+      await s.como(postgres);
+      expect(
+        await s.valor(
+          `select payment_method || '|' || pix_code || '|' || notes from mkt.ap_bills where id = $1`,
+          [semFoto.id],
+        ),
+      ).toBe('pix|financeiro@linhas.example.com|Linha preta, pedido 88');
+      await s.como(usuario(FINANCEIRO));
+      expect(
+        (await s.valor<{ file_name: string }[]>(`select api.ap_bill_files($1)`, [comFotos.id])).map(
+          (f) => f.file_name,
+        ),
+      ).toEqual(['pix.jpg', 'nota.jpg']);
+      // A primeira foto de uma conta sem foto vira o arquivo dela.
+      await s.valor(`select api.ap_add_bill_file($1, $2)`, [
+        semFoto.id,
+        JSON.stringify({ file_path: ARQ('boletos', 3), file_name: 'pedido.jpg' }),
+      ]);
+      expect((await s.valor<unknown[]>(`select api.ap_bill_files($1)`, [semFoto.id])).length).toBe(1);
+      await s.erro('PT422', `select api.ap_add_bill_file($1, '{"file_path": "boletos/nao-existe.pdf"}')`, [
+        semFoto.id,
+      ]);
+      await s.erro('PT422', `select api.ap_create_pix('{"beneficiary": "Sem empresa"}')`);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_create_pix('{"company": "cs"}')`);
+      await s.erro('PT403', `select api.ap_bill_files($1)`, [semFoto.id]);
+    });
+  });
+
   it('nomes conhecidos: um por CNPJ, com a grafia mais usada', async () => {
     await caso(db, postgres, async (s) => {
       await arquivos(s, 4);
