@@ -73,14 +73,18 @@ async function expandir(consulta: Consulta, comando: string, domains: string[]):
   return [comando];
 }
 
-/** O "create or replace function" de `funcao` como a migração `nome` o criou, até o "end $$;". */
+/**
+ * O "create or replace function" de `funcao` como a migração `nome` o criou, até o "$$;" que fecha o corpo aberto
+ * pelo "as $$" (vale para plpgsql, que fecha com "end $$;", e para language sql, que fecha só com "$$;").
+ */
 function funcaoDaMigracao(nome: string, funcao: string): string {
   const m = migracoes.find((x) => x.nome === nome);
   if (!m) throw new Error(`reaplicar: a migração ${nome} não existe`);
   const inicio = m.sql.indexOf(`create or replace function ${funcao}(`);
-  const fim = m.sql.indexOf('\nend $$;', inicio);
+  const abre = inicio < 0 ? -1 : m.sql.indexOf('$$', inicio);
+  const fim = abre < 0 ? -1 : m.sql.indexOf('$$;', abre + 2);
   if (inicio < 0 || fim < 0) throw new Error(`reaplicar: ${funcao} não está em ${nome}`);
-  return m.sql.slice(inicio, fim + '\nend $$;'.length);
+  return m.sql.slice(inicio, fim + '$$;'.length);
 }
 
 /** Os domains que aparecem no retrato depois da migração e não estavam no de antes dela. */

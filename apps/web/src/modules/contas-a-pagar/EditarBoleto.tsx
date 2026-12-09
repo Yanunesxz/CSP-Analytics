@@ -9,6 +9,7 @@ import { useId, useState } from 'react';
 import { rotulo, type EmpresaDeConta } from '@csp-mkt/shared';
 import { empresasPermitidas } from './empresas';
 import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
+import { dinheiro } from '../../lib/format';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar } from './acoes';
 import { CamposDoBoleto, VAZIOS, camposComErro, formaDosCampos, type Campos } from './CamposDoBoleto';
@@ -97,11 +98,18 @@ export function EditarBoleto({
   };
   const p = mudancas(antes, campos);
   const forma = mudancaDaForma(antes, campos);
-  const sujo = Object.keys(p).length > 0 || forma !== null;
+  // Desconto (decisão 0067): o valor do documento fica; o desconto vai à parte.
+  const [desconto, setDesconto] = useState(() => (boleto.desconto ? valorNoCampo(boleto.desconto) : ''));
+  const descontoCentavos = desconto.trim() ? centavosDigitados(desconto) : 0;
+  const valorCentavos = centavosDigitados(campos.valor);
+  const descontoRuim =
+    descontoCentavos === null || (valorCentavos !== null && descontoCentavos > valorCentavos);
+  const descontoMudou = !descontoRuim && descontoCentavos !== boleto.desconto;
+  const sujo = Object.keys(p).length > 0 || forma !== null || descontoMudou;
 
   const salvar = async () => {
     setTentou(true);
-    if (camposComErro(campos) || !campos.empresa) return;
+    if (camposComErro(campos) || !campos.empresa || descontoRuim) return;
     if (!sujo) {
       aoFechar();
       return;
@@ -126,6 +134,14 @@ export function EditarBoleto({
       if (!f.ok) {
         setSalvando(false);
         setErro(f.mensagem);
+        return;
+      }
+    }
+    if (descontoMudou) {
+      const d = await chamar('ap_set_discount', { p_id: boleto.id, p: { discount_cents: descontoCentavos } });
+      if (!d.ok) {
+        setSalvando(false);
+        setErro(d.mensagem);
         return;
       }
     }
@@ -167,6 +183,27 @@ export function EditarBoleto({
         </div>
       </div>
       <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
+      <div className="yn-field">
+        <label className="yn-label" htmlFor={`${id}-desconto`}>
+          Desconto (R$)
+        </label>
+        <input
+          id={`${id}-desconto`}
+          className="yn-input"
+          inputMode="decimal"
+          value={desconto}
+          onChange={(e) => setDesconto(e.target.value)}
+          aria-invalid={descontoRuim || undefined}
+          aria-describedby={`${id}-desconto-dica`}
+        />
+        <span id={`${id}-desconto-dica`} className={descontoRuim ? 'yn-error' : 'yn-hint'}>
+          {descontoRuim
+            ? 'O desconto não pode passar do valor. Escreva como 50,00.'
+            : valorCentavos !== null && descontoCentavos
+              ? `O valor fica ${dinheiro(valorCentavos)}; a pagar: ${dinheiro(valorCentavos - descontoCentavos)}.`
+              : 'O valor do documento não muda; o comprovante com o valor descontado também liga.'}
+        </span>
+      </div>
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-obs`}>
           Observações

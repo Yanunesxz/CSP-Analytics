@@ -31,6 +31,7 @@ function boleto(x: Partial<Boleto>): Boleto {
     agendadoEm: null,
     forma: 'boleto',
     codigoPix: null,
+    desconto: 0,
     ...x,
   };
 }
@@ -128,6 +129,14 @@ describe('ligar todos os comprovantes (decisão 0065)', () => {
       motivo: 'valor',
     });
     expect(boletoParaOComprovante(c({ valor: 12300 }), abertos)).toBeNull();
+  });
+
+  it('comprovante com o valor já descontado acha a conta (decisão 0067)', () => {
+    const comDesconto = [boleto({ id: 'z', beneficiario: 'Linhas Sul', valor: 10000, desconto: 500 })];
+    expect(boletoParaOComprovante(c({ valor: 9500 }), comDesconto)).toMatchObject({
+      boleto: { id: 'z' },
+      motivo: 'valor',
+    });
   });
 
   it('mesmo valor em dois boletos: o de vencimento mais perto do pagamento', () => {

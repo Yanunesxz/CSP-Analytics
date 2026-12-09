@@ -12,7 +12,9 @@ import {
   CalendarCheck,
   Copy,
   FileText,
+  Images,
   Inbox,
+  QrCode,
   Link2,
   Paperclip,
   Pencil,
@@ -38,6 +40,7 @@ import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../compone
 import {
   boletoParaOComprovante,
   centavosDigitados,
+  valorAPagar,
   listaDaApi,
   valorNoCampo,
   resumoDaApi,
@@ -62,6 +65,8 @@ import { EnviarBoleto } from './EnviarBoleto';
 import { terminados, useLote } from './lote';
 import { LeituraPelaIa } from './LeituraPelaIa';
 import { ReleituraDasContas } from './ReleituraDasContas';
+import { LancarPix } from './LancarPix';
+import { FotosDaConta } from './FotosDaConta';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -188,7 +193,9 @@ export default function ContasAPagar() {
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
   const { aba, empresa, mes, agendado, forma, definir } = useParametros(padrao);
   const irPara = (destino: Aba) => definir('aba', destino === padrao ? null : destino);
-  const [janela, setJanela] = useState<'comprovantes' | { anexar: Boleto } | { editar: Boleto } | null>(null);
+  const [janela, setJanela] = useState<
+    'comprovantes' | 'pix' | { anexar: Boleto } | { editar: Boleto } | { fotos: Boleto } | null
+  >(null);
 
   const tab = ABAS.find((a) => a.codigo === aba)?.tab ?? null;
   const filtrosDaLista = useMemo(() => {
@@ -233,13 +240,21 @@ export default function ContasAPagar() {
     resumo.recarregar();
   };
 
-  const acao =
-    podeEditar && aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
-      <button className="yn-btn yn-btn--primary" type="button" onClick={() => irPara('enviar')}>
-        <Upload strokeWidth={1.75} aria-hidden="true" />
-        Enviar boleto
+  // "Lançar Pix" (decisão 0066) fica à vista para quem envia, inclusive na tela de enviar boleto.
+  const acao = podeEditar ? (
+    <span className="mkt-actions">
+      <button className="yn-btn yn-btn--secondary" type="button" onClick={() => setJanela('pix')}>
+        <QrCode strokeWidth={1.75} aria-hidden="true" />
+        Lançar Pix
       </button>
-    ) : undefined;
+      {aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
+        <button className="yn-btn yn-btn--primary" type="button" onClick={() => irPara('enviar')}>
+          <Upload strokeWidth={1.75} aria-hidden="true" />
+          Enviar boleto
+        </button>
+      ) : null}
+    </span>
+  ) : undefined;
 
   const contagens = lista.resultado.dados?.contagens;
   // O lote de boletos segue lendo em segundo plano: fora da aba de enviar, um aviso mostra o andamento.
@@ -400,6 +415,7 @@ export default function ContasAPagar() {
                 podeConferir={podeConferir}
                 aoAnexar={(b) => setJanela({ anexar: b })}
                 aoEditar={(b) => setJanela({ editar: b })}
+                aoFotos={(b) => setJanela({ fotos: b })}
                 aoMudar={recarregarTudo}
               />
             )
@@ -430,7 +446,25 @@ export default function ContasAPagar() {
           }}
         />
       ) : null}
-      {janela !== null && janela !== 'comprovantes' && 'editar' in janela ? (
+      {janela === 'pix' ? (
+        <LancarPix
+          aoFechar={() => setJanela(null)}
+          aoSalvar={(codigo) => {
+            setJanela(null);
+            avisar(`Pix ${codigo} lançado. Está em Pendentes, no filtro Pix.`);
+            recarregarTudo();
+          }}
+        />
+      ) : null}
+      {janela !== null && typeof janela === 'object' && 'fotos' in janela ? (
+        <FotosDaConta
+          boleto={janela.fotos}
+          podeEditar={podeEditar}
+          aoFechar={() => setJanela(null)}
+          aoMudar={recarregarTudo}
+        />
+      ) : null}
+      {janela !== null && janela !== 'comprovantes' && janela !== 'pix' && 'editar' in janela ? (
         <EditarBoleto
           boleto={janela.editar}
           aoFechar={() => setJanela(null)}
@@ -446,7 +480,7 @@ export default function ContasAPagar() {
           }}
         />
       ) : null}
-      {janela !== null && janela !== 'comprovantes' && 'anexar' in janela ? (
+      {janela !== null && typeof janela === 'object' && 'anexar' in janela ? (
         <AnexarComprovante
           boleto={janela.anexar}
           aoFechar={() => setJanela(null)}
@@ -499,6 +533,7 @@ function Boletos({
   podeConferir,
   aoAnexar,
   aoEditar,
+  aoFotos,
   aoMudar,
 }: {
   boletos: Boleto[];
@@ -514,6 +549,8 @@ function Boletos({
   podeConferir: boolean;
   aoAnexar: (b: Boleto) => void;
   aoEditar: (b: Boleto) => void;
+  /** Fotos da conta (decisão 0066): o arquivo e as fotos a mais. */
+  aoFotos: (b: Boleto) => void;
   aoMudar: () => void;
 }) {
   const editar = useEditarBoleto(aoMudar);
@@ -598,7 +635,21 @@ function Boletos({
       titulo: pagos ? 'Valor pago' : 'Valor',
       numerica: true,
       valor: (b) => (pagos ? b.valorPago : b.valor),
-      render: (b) => (pagos ? dinheiro(b.valorPago) : b.valor === null ? 'A cadastrar' : dinheiro(b.valor)),
+      render: (b) =>
+        pagos ? (
+          dinheiro(b.valorPago)
+        ) : b.valor === null ? (
+          'A cadastrar'
+        ) : b.desconto > 0 ? (
+          <span>
+            {dinheiro(valorAPagar(b))}
+            <span className="yn-muted text-sm" style={{ display: 'block' }}>
+              {dinheiro(b.valor)} com {dinheiro(b.desconto)} de desconto
+            </span>
+          </span>
+        ) : (
+          dinheiro(b.valor)
+        ),
     },
     {
       chave: 'categoria',
@@ -686,7 +737,18 @@ function Boletos({
               {b.agendadoEm ? 'Desmarcar agendado' : 'Marcar agendado'}
             </button>
           ) : null}
-          <BotaoArquivo caminho={b.arquivo} rotulo="Boleto" />
+          {b.arquivo ? (
+            <BotaoArquivo caminho={b.arquivo} rotulo={b.forma === 'pix' ? 'Arquivo' : 'Boleto'} />
+          ) : null}
+          <button
+            className="yn-btn yn-btn--ghost yn-btn--sm"
+            type="button"
+            aria-label={`Fotos do ${b.codigo}`}
+            onClick={() => aoFotos(b)}
+          >
+            <Images strokeWidth={1.75} aria-hidden="true" />
+            Fotos
+          </button>
           {podeEditar ? (
             <button
               className="yn-btn yn-btn--ghost yn-btn--sm"
