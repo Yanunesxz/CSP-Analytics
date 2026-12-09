@@ -254,6 +254,14 @@
   justify-content: flex-end;
 }
 
+/* Contas a Pagar: ações da linha numa linha só no computador (pedido do dono: "tela pequena, tem que usar muito
+   afastado no PC"). O texto fica só em Copiar e Anexar; o resto é ícone com dica. */
+.mkt-acoes-da-linha {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 /* Contas a Pagar: a área grande de escolher o boleto ou os comprovantes (toque no celular abre câmera ou arquivos) */
 .mkt-dropzone-grande {
   min-height: 180px;

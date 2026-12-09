@@ -955,7 +955,7 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 
-  it('o agendamento com um único boleto do mesmo valor liga sozinho, mesmo com outro nome', async () => {
+  it('o agendamento só com o mesmo valor, de outro nome, fica para conferir (decisão 0071)', async () => {
     await caso(db, usuario(FINANCEIRO), async (s) => {
       await arquivos(s, 2);
       await s.como(usuario(FINANCEIRO));
@@ -970,8 +970,9 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
         payee: 'Banco Itau',
         is_scheduled: true,
       });
-      expect(ag.bill_code).toBe(b.code);
-      // O pagamento com o mesmo dado incerto continua para conferir.
+      expect(ag.link_status).toBe('to_review');
+      expect(await s.valor(`select scheduled_at is null from mkt.ap_bills where id = $1`, [b.id])).toBe(true);
+      // O pagamento com o mesmo dado incerto também fica para conferir.
       const pg = await comprovante(s, {
         file_path: ARQ('comprovantes', 2),
         paid_on: '2026-12-09',

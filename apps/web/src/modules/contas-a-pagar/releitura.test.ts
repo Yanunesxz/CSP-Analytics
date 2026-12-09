@@ -69,7 +69,7 @@ describe('reler uma conta (decisão 0065)', () => {
   });
 });
 
-describe('ligar todos os comprovantes (decisão 0065)', () => {
+describe('ligar todos os comprovantes (decisões 0065 e 0071)', () => {
   const abertos = [
     boleto({
       id: 'a',
@@ -94,60 +94,74 @@ describe('ligar todos os comprovantes (decisão 0065)', () => {
     }),
     boleto({ id: 'd', codigo: 'BOL-4', beneficiario: 'Luz Paulista', valor: 12300, pagamento: 'paid' }),
   ];
-  const c = (x: { recebedor?: string | null; valor?: number | null; pagoEm?: string | null }) => ({
+  type Cand = { id: string; nota: number };
+  const c = (x: {
+    recebedor?: string | null;
+    valor?: number | null;
+    pagoEm?: string | null;
+    candidatos?: Cand[];
+  }) => ({
     recebedor: null,
     valor: null,
     pagoEm: null,
-    candidatos: [],
     ...x,
+    candidatos: (x.candidatos ?? []).map((k) => ({
+      ...k,
+      codigo: k.id,
+      empresa: 'cs' as const,
+      beneficiario: null,
+      vencimento: null,
+      valor: null,
+    })),
   });
 
-  it('nome e valor primeiro, com o nome cortado do banco', () => {
+  it('primeiro o código de pagamento (decisão 0071)', () => {
+    expect(
+      boletoParaOComprovante(
+        c({ recebedor: 'Outro nome', valor: 1, candidatos: [{ id: 'c', nota: 3 }] }),
+        abertos,
+      ),
+    ).toMatchObject({ boleto: { id: 'c' }, motivo: 'código' });
+  });
+
+  it('depois valor e nome juntos, com o nome cortado do banco', () => {
     expect(boletoParaOComprovante(c({ recebedor: 'AVIAMENTOS SAO', valor: 7000 }), abertos)).toMatchObject({
       boleto: { id: 'b' },
-      motivo: 'nome e valor',
+      motivo: 'valor e nome',
     });
   });
 
-  it('só o nome: o de valor mais perto, até 20%', () => {
+  it('só o valor ou só o nome não liga (pedido do dono)', () => {
+    expect(boletoParaOComprovante(c({ recebedor: 'Fulano', valor: 9900 }), abertos)).toBeNull();
+    expect(boletoParaOComprovante(c({ valor: 9900 }), abertos)).toBeNull();
+    expect(boletoParaOComprovante(c({ recebedor: 'Transportes Rapido' }), abertos)).toBeNull();
+    expect(boletoParaOComprovante(c({ recebedor: 'Aviamentos Sao Jose', valor: 5200 }), abertos)).toBeNull();
+    // O único candidato do banco só pelo valor também não.
     expect(
-      boletoParaOComprovante(c({ recebedor: 'Aviamentos Sao Jose', valor: 5200 }), abertos),
-    ).toMatchObject({
-      boleto: { id: 'a' },
-      motivo: 'nome',
-    });
-    expect(boletoParaOComprovante(c({ recebedor: 'Transportes Rapido' }), abertos)).toMatchObject({
-      boleto: { id: 'c' },
-      motivo: 'nome',
-    });
-    // Dois do mesmo nome e nenhum valor perto: fica para a pessoa.
-    expect(boletoParaOComprovante(c({ recebedor: 'Aviamentos Sao Jose', valor: 100 }), abertos)).toBeNull();
+      boletoParaOComprovante(c({ valor: 9900, candidatos: [{ id: 'c', nota: 1 }] }), abertos),
+    ).toBeNull();
   });
 
-  it('sem nome, pelo valor; boleto pago não entra', () => {
-    expect(boletoParaOComprovante(c({ recebedor: 'Fulano', valor: 9900 }), abertos)).toMatchObject({
-      boleto: { id: 'c' },
-      motivo: 'valor',
-    });
-    expect(boletoParaOComprovante(c({ valor: 12300 }), abertos)).toBeNull();
+  it('boleto pago não entra', () => {
+    expect(boletoParaOComprovante(c({ recebedor: 'Luz Paulista', valor: 12300 }), abertos)).toBeNull();
   });
 
   it('comprovante com o valor já descontado acha a conta (decisão 0067)', () => {
     const comDesconto = [boleto({ id: 'z', beneficiario: 'Linhas Sul', valor: 10000, desconto: 500 })];
-    expect(boletoParaOComprovante(c({ valor: 9500 }), comDesconto)).toMatchObject({
+    expect(boletoParaOComprovante(c({ recebedor: 'LINHAS SUL', valor: 9500 }), comDesconto)).toMatchObject({
       boleto: { id: 'z' },
-      motivo: 'valor',
+      motivo: 'valor e nome',
     });
   });
 
-  it('mesmo valor em dois boletos: o de vencimento mais perto do pagamento', () => {
+  it('mesmo valor e nome em dois boletos: o de vencimento mais perto do pagamento', () => {
     const dois = [
-      boleto({ id: 'x', valor: 3000, vencimento: '2026-11-10' }),
-      boleto({ id: 'y', valor: 3000, vencimento: '2026-12-10' }),
+      boleto({ id: 'x', beneficiario: 'Enel', valor: 3000, vencimento: '2026-11-10' }),
+      boleto({ id: 'y', beneficiario: 'Enel', valor: 3000, vencimento: '2026-12-10' }),
     ];
-    expect(boletoParaOComprovante(c({ valor: 3000, pagoEm: '2026-12-09' }), dois)).toMatchObject({
-      boleto: { id: 'y' },
-    });
-    expect(boletoParaOComprovante(c({ valor: 3000 }), dois)).toBeNull();
+    expect(
+      boletoParaOComprovante(c({ recebedor: 'ENEL', valor: 3000, pagoEm: '2026-12-09' }), dois),
+    ).toMatchObject({ boleto: { id: 'y' } });
+    expect(boletoParaOComprovante(c({ recebedor: 'ENEL', valor: 3000 }), dois)).toBeNull();
   });
 });

@@ -8,9 +8,12 @@ describe('pedido de leitura pela IA', () => {
   });
 
   it('aceita imagem ou texto, e só os tipos que a IA lê', () => {
+    expect(lerPedido({ tipo: 'comprovante', pdf: 'JVBERi0=' })?.pdf).toBe('JVBERi0=');
+    expect(lerPedido({ tipo: 'comprovante', pdf: 'não é base64' })).toBeNull();
     expect(lerPedido({ tipo: 'boleto', imagem: { tipo: 'image/jpeg', dados: 'QUJD' } })).toEqual({
       tipo: 'boleto',
       imagem: { tipo: 'image/jpeg', dados: 'QUJD' },
+      pdf: null,
       texto: null,
     });
     expect(lerPedido({ tipo: 'comprovante', texto: ' Pix ' })?.texto).toBe('Pix');

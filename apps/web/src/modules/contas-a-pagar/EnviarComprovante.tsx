@@ -24,6 +24,7 @@ import {
   tipoDoArquivo,
   valorNoCampo,
   type Boleto,
+  type Comprovante,
 } from '../../data/queries/contas';
 import { data, dinheiro } from '../../lib/format';
 import { lerComIa } from '../../lib/ia';
@@ -60,16 +61,54 @@ export function textoDoResultado(r: Resultado): string {
   return `${r.codigo} ${rotulo('apLinkStatus', r.vinculo).toLowerCase()}: nenhum boleto em aberto bate com ele.`;
 }
 
-/** Lê o comprovante de qualquer jeito que vier; a IA só entra quando falta valor ou data. */
+/**
+ * Lê o comprovante de qualquer jeito que vier (PDF, print, foto, de qualquer banco); a IA entra quando falta valor ou
+ * data. Se a leitura no navegador falhar (PDF que não abre, OCR que não roda), a IA recebe o próprio arquivo: o PDF
+ * inteiro ou a foto (pedido do dono em 09/12: "mandou um monte de PDF e não leu nenhum").
+ */
 export async function lerComprovante(arquivo: File): Promise<{ lido: ComprovanteDoPdf; comIa: boolean }> {
   const tipo = tipoDoArquivo(arquivo);
-  const { texto, porImagem } = await textoDoArquivo(arquivo);
+  let texto = '';
+  let porImagem = Boolean(tipo?.foto);
+  try {
+    ({ texto, porImagem } = await textoDoArquivo(arquivo));
+  } catch {
+    // Segue sem o texto: a IA lê o arquivo.
+  }
   let lido = lerComprovanteDoTexto(texto);
   if (lido.valorCentavos !== null && lido.pagoEm !== null) return { lido, comIa: false };
-  const imagem = porImagem ? (tipo?.foto ? arquivo : await imagemDaPrimeiraPagina(arquivo)) : null;
-  const ia = await lerComIa('comprovante', { imagem, texto: porImagem ? null : texto });
+  // PDF pequeno vai inteiro; grande demais para o pedido, vai a imagem da primeira página.
+  const pdfInteiro = Boolean(tipo && !tipo.foto) && arquivo.size <= 2_500_000;
+  const imagem = tipo?.foto
+    ? arquivo
+    : pdfInteiro
+      ? null
+      : await imagemDaPrimeiraPagina(arquivo).catch(() => null);
+  const ia = await lerComIa('comprovante', {
+    imagem,
+    pdf: pdfInteiro ? arquivo : null,
+    texto: porImagem ? null : texto,
+  });
   if (ia) lido = juntarComprovanteDaIa(lido, ia);
   return { lido, comIa: ia !== null };
+}
+
+/**
+ * "Reler os comprovantes" (decisão 0071, pedido do dono: "e depois vou clicar pra sincronizar"): o que a leitura nova
+ * achou e o comprovante ainda não tem, para api.ap_update_receipt. Só preenche o que está em branco; `null` quando não
+ * achou nada novo.
+ */
+export function ajusteDoComprovante(
+  c: Pick<Comprovante, 'valor' | 'pagoEm' | 'recebedor' | 'agendado'>,
+  lido: ComprovanteDoPdf,
+): Record<string, string | number | boolean> | null {
+  const p: Record<string, string | number | boolean> = {};
+  if (c.valor === null && lido.valorCentavos !== null) p.amount_cents = lido.valorCentavos;
+  if (c.pagoEm === null && lido.pagoEm) p.paid_on = lido.pagoEm;
+  if (!c.recebedor && lido.recebedor) p.payee = lido.recebedor;
+  if (lido.linha) p.digitable_line = lido.linha;
+  if (!c.agendado && lido.agendado) p.is_scheduled = true;
+  return Object.keys(p).length ? p : null;
 }
 
 export function dadosDoComprovante(lido: ComprovanteDoPdf) {

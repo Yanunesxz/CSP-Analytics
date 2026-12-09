@@ -74,6 +74,8 @@ export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';
 export interface Pedido {
   tipo: Tipo;
   imagem: { tipo: TipoDeImagem; dados: string } | null;
+  /** O PDF inteiro em base64, quando a leitura no navegador não deu conta (pedido do dono: "qualquer modelo"). */
+  pdf: string | null;
   texto: string | null;
 }
 
@@ -94,13 +96,19 @@ export function lerPedido(corpo: unknown): Pedido | null {
     if (!/^[A-Za-z0-9+/]+=*$/.test(i.dados)) return null;
     imagem = { tipo: i.tipo, dados: i.dados };
   }
+  let pdf: string | null = null;
+  if (c.pdf !== undefined && c.pdf !== null) {
+    if (typeof c.pdf !== 'string' || c.pdf.length === 0 || c.pdf.length > MAXIMO_DA_IMAGEM) return null;
+    if (!/^[A-Za-z0-9+/]+=*$/.test(c.pdf)) return null;
+    pdf = c.pdf;
+  }
   let texto: string | null = null;
   if (c.texto !== undefined && c.texto !== null) {
     if (typeof c.texto !== 'string' || c.texto.length > MAXIMO_DO_TEXTO) return null;
     texto = c.texto.trim() || null;
   }
-  if (!imagem && !texto) return null;
-  return { tipo: c.tipo, imagem, texto };
+  if (!imagem && !pdf && !texto) return null;
+  return { tipo: c.tipo, imagem, pdf, texto };
 }
 
 /**
