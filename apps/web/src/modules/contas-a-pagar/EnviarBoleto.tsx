@@ -14,6 +14,7 @@ import {
   juntarBoletoDaIa,
   lerBoletoDoTexto,
   nomeValido,
+  pareceComprovante,
   rotulo,
   type BoletoDaIa,
   type BoletoDoPdf,
@@ -54,6 +55,7 @@ import {
 } from './lote';
 import { CamposDoBoleto, VAZIOS, camposComErro, semErros, type Campos } from './CamposDoBoleto';
 import { VerArquivo } from './VerArquivo';
+import { gravarComprovante } from './EnviarComprovante';
 
 const EMPRESA_GUARDADA = 'contas-empresa';
 
@@ -119,6 +121,8 @@ export interface BoletoLido {
   comIa: boolean;
   /** Faltou valor, vencimento ou beneficiário, ou a linha achada não fecha: a pessoa confere. */
   incompleto: boolean;
+  /** O arquivo é um comprovante de pagamento, não uma conta (decisão 0065): vai para os comprovantes. */
+  comprovante: boolean;
 }
 
 /**
@@ -140,6 +144,9 @@ export async function lerUmBoleto(
     iaDaFoto = await lerComIa('boleto', { imagem: f });
   }
   const { texto, porImagem } = iaDaFoto ? { texto: '', porImagem: true } : await textoDoArquivo(f);
+  // Comprovante enviado como boleto (decisão 0065): não lê como conta, vai para os comprovantes.
+  if (iaDaFoto?.tipo_documento === 'comprovante' || pareceComprovante(texto))
+    return { campos: { ...VAZIOS }, comIa: iaDaFoto !== null, incompleto: true, comprovante: true };
   const conhecidos = await nomesConhecidos();
   // O nome que já existe vence o lido: o mesmo CNPJ, ou o nome cortado ou quase igual.
   const comNomeConhecido = (b: BoletoDoPdf): BoletoDoPdf => {
@@ -165,6 +172,8 @@ export async function lerUmBoleto(
     aoChamarIa();
     const imagem = porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
     ia = await lerComIa('boleto', { imagem, texto: porImagem ? null : texto });
+    if (ia?.tipo_documento === 'comprovante')
+      return { campos: { ...VAZIOS }, comIa: true, incompleto: true, comprovante: true };
     if (ia) {
       const junto = juntarBoletoDaIa(lido, ia);
       // Nome que não bateu com nenhum já usado: vale o da IA, que lê o documento inteiro.
@@ -197,7 +206,7 @@ export async function lerUmBoleto(
     codigoDeBarras: preenchido.codigoDeBarras ?? '',
     codigoPix: preenchido.linha ? '' : (lido.codigoPix ?? ''),
   };
-  return { campos, comIa: ia !== null, incompleto: falta(campos) || lido.linhaInvalida };
+  return { campos, comIa: ia !== null, incompleto: falta(campos) || lido.linhaInvalida, comprovante: false };
 }
 
 /** Sobe o arquivo e grava o boleto. */
@@ -286,6 +295,17 @@ async function lerESalvarDoLote(i: number, arquivo: File): Promise<void> {
     });
     return;
   }
+  if (r.comprovante) {
+    mudarItemDoLote(i, { arquivo, estado: 'salvando' });
+    const c = await gravarComprovante(arquivo);
+    mudarItemDoLote(
+      i,
+      c.ok
+        ? { arquivo, estado: 'salvo', texto: `Era comprovante: ${c.dados.texto}` }
+        : { arquivo, estado: 'erro', texto: `Era comprovante e não entrou: ${c.mensagem}` },
+    );
+    return;
+  }
   const rep = await procurarRepetido(paraConferir(r.campos));
   if (rep?.igual) {
     mudarItemDoLote(i, { arquivo, estado: 'repetido', texto: `Já enviado: ${rep.igual}` });
@@ -317,9 +337,12 @@ async function lerESalvarDoLote(i: number, arquivo: File): Promise<void> {
 export function EnviarBoleto({
   aoSalvar,
   aoTerminarLote = () => undefined,
+  aoSalvarComprovante = () => undefined,
 }: {
   aoSalvar: (codigo: string) => void;
   aoTerminarLote?: () => void;
+  /** O arquivo era comprovante e foi para os comprovantes (decisão 0065): o que dizer. */
+  aoSalvarComprovante?: (texto: string) => void;
 }) {
   const id = useId();
   const campoDoArquivo = useRef<HTMLInputElement>(null);
@@ -418,6 +441,22 @@ export function EnviarBoleto({
         if (vez === leituraAtual.current) setLeitura('lendo-ia');
       });
       if (vez !== leituraAtual.current || !r) return;
+      if (r.comprovante) {
+        // Comprovante enviado como boleto (decisão 0065): vai direto para os comprovantes.
+        const c = await gravarComprovante(f);
+        if (vez !== leituraAtual.current) return;
+        if (!c.ok) {
+          setErro(`Este arquivo é um comprovante e não entrou: ${c.mensagem}`);
+          setLeitura('falhou');
+          return;
+        }
+        setArquivo(null);
+        setLeitura('nada');
+        if (campoDoArquivo.current) campoDoArquivo.current.value = '';
+        aoSalvarComprovante(`Era comprovante, foi para os comprovantes: ${c.dados.texto}`);
+        if (fila.length > 0) void proximo();
+        return;
+      }
       setCampos((c) => ({ ...r.campos, empresa: r.campos.empresa || c.empresa, observacoes: c.observacoes }));
       setRepetido(await procurarRepetido(paraConferir(r.campos)));
       setCorrigir(r.incompleto);

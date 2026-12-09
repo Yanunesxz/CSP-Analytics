@@ -7,9 +7,12 @@ import type { CategoriaDeConta, EmpresaDeConta } from '@csp-mkt/shared';
 import {
   BUCKET_DAS_CONTAS,
   caminhoDoArquivo,
+  listaDaApi,
   mensagemDoErro,
   tipoDoArquivo,
+  type ListaDeContas,
   type NomeConhecido,
+  type RespostaDaLista,
   type Sugestao,
 } from '../../data/queries/contas';
 import { codigoDoErro, supabase } from '../../lib/supabase';
@@ -178,4 +181,31 @@ export async function procurarRepetido(p: {
       pago: x.payment_status === 'paid',
     })),
   };
+}
+
+/** Baixa o arquivo guardado (para reler, decisão 0065). Nulo se não der. */
+export async function baixarArquivo(caminho: string, nome: string | null): Promise<File | null> {
+  const cliente = supabase();
+  if (!cliente) return null;
+  const { data, error } = await cliente.storage.from(BUCKET_DAS_CONTAS).download(caminho);
+  if (error || !data) return null;
+  const extensao = caminho.split('.').pop() ?? '';
+  const tipo =
+    data.type ||
+    ({
+      pdf: 'application/pdf',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+      heic: 'image/heic',
+    }[extensao.toLowerCase()] ??
+      '');
+  return new File([data], nome || caminho.split('/').pop() || 'arquivo', { type: tipo });
+}
+
+/** A lista inteira de uma aba, sem os filtros da tela (Reler todos, Ligar todos). */
+export async function listarContas(tab: 'pending' | 'all'): Promise<Gravacao<ListaDeContas>> {
+  const r = await chamar<RespostaDaLista>('ap_list', { p_filters: { tab } });
+  return r.ok ? { ok: true, dados: listaDaApi(r.dados) } : r;
 }

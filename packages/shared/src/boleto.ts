@@ -495,6 +495,28 @@ export interface ComprovanteDoPdf {
 
 const ID_PIX = /E\d{20}[A-Za-z0-9]{11}/;
 
+/**
+ * O texto é de um comprovante, não de uma conta a pagar (decisão 0065: "oq é comprovante vai pro comprovante")?
+ * Boleto de verdade ("Pagável em qualquer banco", "Ficha de compensação", "Local de pagamento") nunca é. Comprovante:
+ * a palavra "comprovante" junto do id do Pix, de "pagamento/transferência/pix realizado", de "valor pago" ou de "data
+ * do pagamento/débito"; ou o id do Pix junto de "pix enviado/realizado".
+ */
+export function pareceComprovante(texto: string | null | undefined): boolean {
+  if (!texto) return false;
+  const t = texto.replace(/\s+/g, ' ');
+  if (/pag[aá]vel (em|preferencial)|ficha de compensa[cç][aã]o|local de pagamento/i.test(t)) return false;
+  const temId = ID_PIX.test(t) || ID_PIX.test(t.replace(/\s+/g, ''));
+  const feito =
+    /\b(pagamento|transfer[eê]ncia|pix|pagto|ted|doc)\s+(realizad[oa]|efetuad[oa]|enviad[oa]|conclu[ií]d[oa]|agendad[oa])\b/i.test(
+      t,
+    );
+  const pago = /\bvalor pago\b|\bdata d[oa] (pagamento|d[eé]bito|transfer[eê]ncia)\b|\bdebitado em\b/i.test(
+    t,
+  );
+  if (/\bcomprovante\b/i.test(t) && (temId || feito || pago)) return true;
+  return temId && feito;
+}
+
 export function lerComprovanteDoTexto(texto: string, hoje: Date = new Date()): ComprovanteDoPdf {
   // O id às vezes quebra de linha no PDF: tenta no texto e, sem achar, no texto sem espaços.
   const pix = ID_PIX.exec(texto) ?? ID_PIX.exec(texto.replace(/\s+/g, ''));
@@ -537,6 +559,8 @@ export interface BoletoDaIa {
   descricao: string | null;
   /** Área de Pix: o copia e cola ou a chave Pix, como está escrito. Opcional para leituras antigas. */
   codigo_pix?: string | null;
+  /** O que o documento é (decisão 0065): comprovante de pagamento enviado como boleto vai para os comprovantes. */
+  tipo_documento?: 'boleto' | 'pix' | 'comprovante' | 'outro' | null;
 }
 
 export interface ComprovanteDaIa {

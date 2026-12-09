@@ -13,6 +13,7 @@ import {
   Copy,
   FileText,
   Inbox,
+  Link2,
   Paperclip,
   Pencil,
   Receipt,
@@ -35,6 +36,7 @@ import { empresasPermitidas } from './empresas';
 import { PageHeader } from '../../components/layout/pagina';
 import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../components/ui';
 import {
+  boletoParaOComprovante,
   centavosDigitados,
   listaDaApi,
   valorNoCampo,
@@ -54,11 +56,12 @@ import { data, dinheiro, plural, VAZIO } from '../../lib/format';
 import { codigoDoErro, supabase } from '../../lib/supabase';
 import { useFiltros } from '../../lib/url-state';
 import { nomeDoMes } from '../vendas-do-mes/textos';
-import { abrirArquivo, chamar } from './acoes';
+import { abrirArquivo, chamar, listarContas } from './acoes';
 import { EditarBoleto } from './EditarBoleto';
 import { EnviarBoleto } from './EnviarBoleto';
 import { terminados, useLote } from './lote';
 import { LeituraPelaIa } from './LeituraPelaIa';
+import { ReleituraDasContas } from './ReleituraDasContas';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -356,6 +359,10 @@ export default function ContasAPagar() {
               recarregarTudo();
             }}
             aoTerminarLote={recarregarTudo}
+            aoSalvarComprovante={(texto) => {
+              avisar(texto);
+              recarregarTudo();
+            }}
           />
         ) : (
           <Vazio
@@ -409,6 +416,9 @@ export default function ContasAPagar() {
       )}
 
       {aba === 'resumo' && podeConferir && DO_BANCO ? <LeituraPelaIa /> : null}
+      {aba === 'resumo' && podeConferir && DO_BANCO ? (
+        <ReleituraDasContas aoTerminar={recarregarTudo} />
+      ) : null}
 
       {janela === 'comprovantes' ? (
         <EnviarComprovantes
@@ -818,6 +828,43 @@ function Comprovantes({
     aoMudar();
   };
 
+  /**
+   * "Ligar todos" (decisão 0065, pedido do dono: "botão pra atrelar os comprovantes em massa"): para cada comprovante,
+   * o boleto em aberto pelo nome e valor, depois só o nome, depois só o valor, depois o único candidato. Um por vez,
+   * sem dar o mesmo boleto a dois. O que ficou em dúvida segue aqui para escolher à mão.
+   */
+  const [emMassa, setEmMassa] = useState(false);
+  const ligarTodos = async () => {
+    setEmMassa(true);
+    const lista = await listarContas('pending');
+    if (!lista.ok) {
+      setEmMassa(false);
+      avisar(lista.mensagem);
+      return;
+    }
+    let abertos = lista.dados.boletos;
+    let ligados = 0;
+    let falhas = 0;
+    for (const c of comprovantes) {
+      const escolha = boletoParaOComprovante(c, abertos);
+      if (!escolha) continue;
+      const r = await chamar('ap_link_receipt', { p_receipt: c.id, p_bill: escolha.boleto.id });
+      if (r.ok) {
+        ligados++;
+        // Agendamento não paga: o boleto segue em aberto, mas já tem dono.
+        abertos = abertos.filter((b) => b.id !== escolha.boleto.id);
+      } else falhas++;
+    }
+    setEmMassa(false);
+    const ficaram = comprovantes.length - ligados - falhas;
+    avisar(
+      `${plural(ligados, 'comprovante ligado', 'comprovantes ligados')}.` +
+        (ficaram > 0 ? ` ${plural(ficaram, 'ficou', 'ficaram')} para escolher à mão.` : '') +
+        (falhas > 0 ? ` ${plural(falhas, 'não ligou', 'não ligaram')}.` : ''),
+    );
+    aoMudar();
+  };
+
   const ligar = async (c: Comprovante, boleto: { id: string; codigo: string }) => {
     setGravando(c.id);
     const r = await chamar('ap_link_receipt', { p_receipt: c.id, p_bill: boleto.id });
@@ -844,6 +891,24 @@ function Comprovantes({
 
   return (
     <section className="mkt-stack" aria-label="Comprovantes a conferir">
+      {podeConferir && DO_BANCO ? (
+        <div className="mkt-actions">
+          <button
+            className="yn-btn yn-btn--secondary"
+            type="button"
+            disabled={emMassa || gravando !== null}
+            aria-busy={emMassa}
+            onClick={() => void ligarTodos()}
+          >
+            <Link2 strokeWidth={1.75} aria-hidden="true" />
+            {emMassa ? 'Ligando' : 'Ligar todos'}
+          </button>
+          <span className="yn-muted text-sm">
+            Liga cada um ao boleto em aberto pelo nome e valor, depois só pelo nome, depois só pelo valor. O
+            que ficar em dúvida continua aqui.
+          </span>
+        </div>
+      ) : null}
       {comprovantes.map((c) => (
         <article key={c.id} className="yn-decision">
           <div className="yn-decision__head">

@@ -32,6 +32,7 @@ export const EsquemaDoBoleto = z.object({
   categoria: z.enum(CATEGORIAS).nullable(),
   descricao: z.string().nullable(),
   codigo_pix: z.string().nullable(),
+  tipo_documento: z.enum(['boleto', 'pix', 'comprovante', 'outro']).nullable(),
 });
 
 export const EsquemaDoComprovante = z.object({
@@ -62,6 +63,9 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - descricao: até 60 caracteres dizendo o que é a conta, sem nome de pessoa nem documento (ex.: "Conta de luz da fábrica").
 - codigo_pix: se a conta é para pagar por Pix (sem linha digitável), o código copia e cola completo (começa com 000201)
   ou a chave Pix (CNPJ, CPF, e-mail, telefone ou chave aleatória), como está escrito. Boleto: null.
+- tipo_documento: boleto (tem linha digitável ou código de barras), pix (cobrança para pagar por Pix ou outra conta
+  sem linha), comprovante (prova de pagamento já feito ou agendado: comprovante, recibo de Pix ou transferência),
+  outro. Na dúvida, null.
 - agendado: true se o comprovante é de agendamento, não de pagamento feito.`;
 
 export type Tipo = 'boleto' | 'comprovante';

@@ -500,6 +500,18 @@ export function chaveDoNome(texto: string | null | undefined): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/**
+ * O nome do comprovante e o do boleto são do mesmo beneficiário? Igual, um contido no outro (o banco corta o nome
+ * no comprovante) ou quase igual.
+ */
+export function nomesBatem(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = chaveDoNome(a);
+  const y = chaveDoNome(b);
+  if (x.length < 4 || y.length < 4) return false;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  return Math.min(x.length, y.length) >= 6 && parecenca(x, y) >= 0.8;
+}
+
 /** Quão parecidas são duas chaves, de 0 a 1 (1 - distância de edição / tamanho da maior). */
 function parecenca(a: string, b: string): number {
   if (a === b) return 1;
@@ -556,4 +568,59 @@ export function nomeConhecido(
     } else if (n === nota && melhor && chaveDoNome(melhor.nome) !== k) empate = true;
   }
   return empate ? null : melhor;
+}
+
+export type MotivoDaEscolha = 'nome e valor' | 'nome' | 'valor' | 'único candidato';
+
+function diasEntre(a: string | null, b: string | null): number {
+  if (!a || !b) return Number.MAX_SAFE_INTEGER;
+  return Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+}
+
+/** O de vencimento mais perto do pagamento, se for um só; senão nulo (empate fica para a pessoa). */
+function maisPerto(boletos: Boleto[], pagoEm: string | null): Boleto | null {
+  if (boletos.length === 1) return boletos[0] ?? null;
+  const ordem = [...boletos].sort(
+    (a, b) => diasEntre(a.vencimento, pagoEm) - diasEntre(b.vencimento, pagoEm),
+  );
+  const [primeiro, segundo] = ordem;
+  if (!primeiro || !segundo) return primeiro ?? null;
+  return diasEntre(primeiro.vencimento, pagoEm) < diasEntre(segundo.vencimento, pagoEm) ? primeiro : null;
+}
+
+/**
+ * "Ligar todos" (decisão 0065, pedido do dono: "olhar o nome, se não for nome fazer pelo valor, se não for valor oq
+ * tiver"): o boleto em aberto para este comprovante. Primeiro nome e valor juntos; depois só o nome (o de valor mais
+ * perto, até 20% de diferença); depois só o valor; por fim, o único candidato que o banco achou. Empate fica nulo:
+ * a pessoa escolhe.
+ */
+export function boletoParaOComprovante(
+  c: Pick<Comprovante, 'recebedor' | 'valor' | 'pagoEm' | 'candidatos'>,
+  abertos: readonly Boleto[],
+): { boleto: Boleto; motivo: MotivoDaEscolha } | null {
+  const emAberto = abertos.filter((b) => b.pagamento !== 'paid');
+  const peloNome = emAberto.filter((b) => nomesBatem(c.recebedor, b.beneficiario));
+  const valorIgual = (b: Boleto) => c.valor !== null && b.valor === c.valor;
+  const nomeEValor = maisPerto(peloNome.filter(valorIgual), c.pagoEm);
+  if (nomeEValor) return { boleto: nomeEValor, motivo: 'nome e valor' };
+  if (peloNome.filter(valorIgual).length > 1) return null;
+  if (peloNome.length === 1 && peloNome[0]) return { boleto: peloNome[0], motivo: 'nome' };
+  if (peloNome.length > 1 && c.valor !== null) {
+    const valor = c.valor;
+    const perto = peloNome
+      .filter((b) => b.valor !== null && Math.abs(b.valor - valor) <= b.valor / 5)
+      .sort((a, b) => Math.abs((a.valor ?? 0) - valor) - Math.abs((b.valor ?? 0) - valor));
+    const [a, b] = perto;
+    if (a && (!b || Math.abs((a.valor ?? 0) - valor) < Math.abs((b.valor ?? 0) - valor)))
+      return { boleto: a, motivo: 'nome' };
+  }
+  if (peloNome.length > 1) return null;
+  const peloValor = maisPerto(emAberto.filter(valorIgual), c.pagoEm);
+  if (peloValor) return { boleto: peloValor, motivo: 'valor' };
+  if (emAberto.filter(valorIgual).length > 1) return null;
+  if (c.candidatos.length === 1) {
+    const unico = emAberto.find((b) => b.id === c.candidatos[0]?.id);
+    if (unico) return { boleto: unico, motivo: 'único candidato' };
+  }
+  return null;
 }

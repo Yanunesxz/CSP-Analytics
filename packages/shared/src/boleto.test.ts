@@ -15,6 +15,7 @@ import {
   linhaDoCodigoDeArrecadacao,
   modulo10,
   modulo11,
+  pareceComprovante,
   vencimentoDoFator,
 } from './boleto';
 
@@ -355,5 +356,27 @@ describe('Pix do documento (área de Pix)', () => {
   it('sem Pix, nulo; boleto com linha não leva código Pix', () => {
     expect(codigoPixDoTexto('Chave de acesso da NF 3519 1234')).toBeNull();
     expect(codigoPixDoTexto('')).toBeNull();
+  });
+});
+
+describe('pareceComprovante (decisão 0065)', () => {
+  it('comprovante de Pix, de transferência e de boleto pago', () => {
+    expect(pareceComprovante('Comprovante de Pix\nValor R$ 10,00\nID E60701190202612181322abcDEF12345')).toBe(
+      true,
+    );
+    expect(pareceComprovante('Pix enviado\nE60701190202612181322abcDEF12345')).toBe(true);
+    expect(pareceComprovante('COMPROVANTE DE PAGAMENTO DE TITULOS\nVALOR PAGO: 1.523,90')).toBe(true);
+    expect(pareceComprovante('Comprovante\nTransferência realizada com sucesso')).toBe(true);
+  });
+
+  it('boleto e cobrança Pix não são comprovante', () => {
+    expect(
+      pareceComprovante('Pagável em qualquer banco\nRecibo do pagador\nComprovante de entrega\nValor pago'),
+    ).toBe(false);
+    expect(pareceComprovante('Pague com Pix\nChave Pix: financeiro@exemplo.com\nValor R$ 100,00')).toBe(
+      false,
+    );
+    expect(pareceComprovante('')).toBe(false);
+    expect(pareceComprovante(null)).toBe(false);
   });
 });

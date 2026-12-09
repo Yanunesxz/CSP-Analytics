@@ -467,6 +467,46 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
+  it('boleto que era comprovante vira comprovante, com o mesmo arquivo, e liga sozinho', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const conta = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Tecidos Silva',
+        amount_cents: 48731,
+        due_on: '2026-12-15',
+        barcode: '34191166500001523901090000012345678901234567',
+      });
+      const engano = await boleto(s, {
+        file_path: ARQ('boletos', 2),
+        beneficiary: 'Tecidos Silva',
+        amount_cents: 48731,
+      });
+      const r = await s.valor<{
+        bill_code: string;
+        code: string;
+        link_status: string;
+        linked_bill_code: string | null;
+      }>(`select api.ap_bill_to_receipt($1, $2)`, [
+        engano.id,
+        JSON.stringify({ paid_on: '2026-12-10', payee: 'TECIDOS SILVA LTDA' }),
+      ]);
+      expect(r.bill_code).toBe(engano.code);
+      expect(r.code).toMatch(/^COMP-/);
+      expect(r.linked_bill_code).toBe(conta.code);
+      await s.erro('PT404', `select api.ap_bill_to_receipt($1, '{}')`, [engano.id]);
+      // O que ficou pago (ligado) não vira comprovante.
+      await s.erro('PT409', `select api.ap_bill_to_receipt($1, '{}')`, [conta.id]);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_bill_to_receipt($1, '{}')`, [conta.id]);
+      await s.como(postgres);
+      expect(
+        await s.valor(`select count(*)::int from mkt.ap_deleted_bills where code = $1`, [engano.code]),
+      ).toBe(1);
+    });
+  });
+
   it('nomes conhecidos: um por CNPJ, com a grafia mais usada', async () => {
     await caso(db, postgres, async (s) => {
       await arquivos(s, 4);
