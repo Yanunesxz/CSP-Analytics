@@ -177,6 +177,14 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.ap_set_discount(uuid,jsonb)',
     chamada: `select api.ap_set_discount('${ZERO}', '{}')`,
   },
+  ap_paid_receipts: {
+    assinatura: 'api.ap_paid_receipts(text)',
+    chamada: `select api.ap_paid_receipts('2026-12')`,
+  },
+  ap_set_paid: {
+    assinatura: 'api.ap_set_paid(uuid,jsonb)',
+    chamada: `select api.ap_set_paid('${ZERO}', '{"paid_cents": 1}')`,
+  },
   ap_set_payment: {
     assinatura: 'api.ap_set_payment(uuid,jsonb)',
     chamada: `select api.ap_set_payment('${ZERO}', '{}')`,

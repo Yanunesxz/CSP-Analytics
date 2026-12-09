@@ -410,12 +410,37 @@ describe('comprovantes e vínculo', () => {
       );
       expect(r.link_status).toBe('auto_linked');
       expect(r.bill_code).toBe(b.code);
-      // Ligado não muda mais por aqui.
-      const ligado = await s.erro('PT409', `select api.ap_update_receipt($1, $2)`, [
-        metade.id,
-        '{"amount_cents": 1}',
+      // Ligado (decisão 0072): corrigir o valor para o líquido corrige o pago e o abatimento vira desconto.
+      const corrigido = await s.valor<{ link_status: string; bill_code: string }>(
+        `select api.ap_update_receipt($1, $2)`,
+        [metade.id, '{"amount_cents": 40000, "is_scheduled": true}'],
+      );
+      expect(corrigido).toMatchObject({ link_status: 'auto_linked', bill_code: b.code });
+      expect(
+        await s.valor(
+          `select payment_status::text || ':' || paid_cents || ':' || discount_cents || ':' || discount_note
+             from mkt.ap_bills where id = $1`,
+          [b.id],
+        ),
+      ).toBe('paid:40000:8731:Abatimento no pagamento');
+      expect(await s.valor(`select is_scheduled from mkt.ap_receipts where id = $1`, [metade.id])).toBe(
+        false,
+      );
+      // A lista para reler mostra o ligado do mês; o valor pago também muda à mão.
+      const lista = await s.valor<Array<{ code: string; amount_cents: number; bill_code: string }>>(
+        `select api.ap_paid_receipts('2026-12')`,
+      );
+      expect(lista).toEqual([
+        expect.objectContaining({ code: metade.code, amount_cents: 40000, bill_code: b.code }),
       ]);
-      expect(ligado.detail).toBe('linked');
+      expect(await s.valor(`select api.ap_paid_receipts('2026-11')`)).toEqual([]);
+      await s.erro('PT400', `select api.ap_paid_receipts('x')`);
+      const pago = await s.valor<{ paid_cents: number; discount_cents: number }>(
+        `select api.ap_set_paid($1, '{"paid_cents": 41000}')`,
+        [b.id],
+      );
+      expect(pago).toMatchObject({ paid_cents: 41000, discount_cents: 8731 });
+      await s.erro('PT422', `select api.ap_set_paid($1, '{"paid_cents": 0}')`, [b.id]);
       await s.como(usuario(GESTOR));
       await s.erro('PT403', `select api.ap_update_receipt($1, '{}')`, [metade.id]);
     });

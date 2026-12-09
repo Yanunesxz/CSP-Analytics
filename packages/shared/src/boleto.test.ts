@@ -223,6 +223,27 @@ describe('texto do comprovante Pix', () => {
     expect(lerComprovanteDoTexto(`Autenticacao\n${'1'.repeat(44)}`, HOJE).linha).toBeNull();
   });
 
+  it('Sicredi: pega o "Valor a Pagar", não o valor do título (abatimento)', () => {
+    const texto = [
+      'Pagamentos',
+      'Data de Vencimento: 11/12/2026',
+      'Data de Pagamento: 09/12/2026',
+      'Valor do Título: R$ 1.021,42',
+      'Valor do Desconto: R$ 0,00',
+      'Valor dos Juros/Mora: R$ 0,00',
+      'Valor da Multa: R$ 0,00',
+      'Valor do Abatimento: R$ 167,10',
+      'Valor a Pagar: R$ 854,32',
+    ].join('\n');
+    expect(lerComprovanteDoTexto(texto, HOJE)).toMatchObject({ valorCentavos: 85432, pagoEm: '2026-12-09' });
+    // Tudo numa linha só, como o PDF às vezes junta.
+    expect(lerComprovanteDoTexto(texto.replace(/\n/g, ' '), HOJE).valorCentavos).toBe(85432);
+    // Sem "a pagar", o valor do título não vence outro "Valor".
+    expect(lerComprovanteDoTexto('Valor do documento: R$ 100,00\nValor: R$ 90,00', HOJE).valorCentavos).toBe(
+      9000,
+    );
+  });
+
   it('agendamento não é pagamento', () => {
     expect(lerComprovanteDoTexto('Pix agendado para 20/12/2026\nValor R$ 10,00', HOJE).agendado).toBe(true);
   });

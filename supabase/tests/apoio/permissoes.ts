@@ -173,6 +173,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
     NINGUEM,
     [
       'private.action_progress(uuid,mkt.action_status)',
+      'private.ap_bills_discount_from_paid()',
       'private.ap_bills_only_brand()',
       'private.ap_bills_payment_method()',
       'private.append_only()',
