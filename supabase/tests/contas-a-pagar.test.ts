@@ -282,7 +282,9 @@ describe('comprovantes e vínculo', () => {
       expect(lista.receipts.find((r) => r.code === igual.code)?.candidates).toHaveLength(2);
       expect(lista.counts.receipts_to_review).toBe(3);
 
-      // O financeiro não confere; o dono sim. Agendamento liga, mas não dá baixa: o boleto fica agendado.
+      // O gestor de tráfego não liga; o dono, o sócio e o Financeiro (decisão 0068) sim. Agendamento liga, mas não
+      // dá baixa: o boleto fica agendado.
+      await s.como(usuario(GESTOR));
       expect((await s.erro('PT403', `select api.ap_link_receipt($1, $2)`, [igual.id, b1.id])).message).toBe(
         'CAP-403',
       );
@@ -331,7 +333,8 @@ describe('comprovantes e vínculo', () => {
       );
       const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
       const print = { file_path: foto, paid_on: '2026-12-10', amount_cents: 48900, payee: 'Wesley' };
-      // Só quem confere anexa no boleto.
+      // Só quem liga anexa no boleto (o gestor de tráfego não).
+      await s.como(usuario(GESTOR));
       expect(
         (await s.erro('PT403', `select api.ap_attach_receipt($1, $2)`, [b.id, JSON.stringify(print)]))
           .message,
@@ -574,13 +577,19 @@ describe('comprovantes e vínculo', () => {
       });
       await s.erro('PT422', `select api.ap_set_discount($1, '{"discount_cents": 100001}')`, [conta.id]);
       await s.erro('PT422', `select api.ap_set_discount($1, '{"discount_cents": -1}')`, [conta.id]);
+      await s.valor(
+        `select api.ap_set_discount($1, '{"discount_cents": 5000, "discount_note": "  Pagamento à vista "}')`,
+        [conta.id],
+      );
+      // Pedido sem a observação mantém a que estava (decisão 0069).
       await s.valor(`select api.ap_set_discount($1, '{"discount_cents": 5000}')`, [conta.id]);
       const lista = await s.valor<{
-        bills: { code: string; amount_cents: number; discount_cents: number }[];
+        bills: { code: string; amount_cents: number; discount_cents: number; discount_note: string | null }[];
       }>(`select api.ap_list('{"tab": "pending"}')`);
       expect(lista.bills.find((b) => b.code === conta.code)).toMatchObject({
         amount_cents: 100000,
         discount_cents: 5000,
+        discount_note: 'Pagamento à vista',
       });
       const r = await comprovante(s, {
         file_path: ARQ('comprovantes', 1),

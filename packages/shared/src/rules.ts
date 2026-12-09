@@ -132,7 +132,9 @@ export type Acao =
   /* CSP Contas a Pagar (decisão 0056) */
   | 'ver_contas'
   | 'editar_contas'
-  | 'conferir_contas';
+  | 'conferir_contas'
+  /* Ligar comprovante a boleto e anexar comprovante (decisão 0068): também o Financeiro. */
+  | 'ligar_contas';
 
 const PERMISSOES: Record<Role, readonly Acao[]> = {
   owner: [
@@ -152,6 +154,7 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
     'ver_contas',
     'editar_contas',
     'conferir_contas',
+    'ligar_contas',
   ],
   traffic_manager: [
     'ver_numeros',
@@ -166,9 +169,17 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
   // api.kpi_months pede; aqui a tela só abre o Resumo e as Configurações.
   viewer: ['ver_numeros', 'editar_configuracoes'],
   // Financeiro, o escritório (decisão 0056): só o Contas a Pagar e as Configurações, sem número de marketing.
-  finance: ['ver_contas', 'editar_contas', 'editar_configuracoes'],
+  // Liga comprovante a boleto desde a decisão 0068 ("Coloca botão de ligar pra Paola").
+  finance: ['ver_contas', 'editar_contas', 'editar_configuracoes', 'ligar_contas'],
   // Sócio (decisão 0060, o Wesley): o Resumo simples, como o Visualizador, e o Contas a Pagar inteiro.
-  partner: ['ver_numeros', 'editar_configuracoes', 'ver_contas', 'editar_contas', 'conferir_contas'],
+  partner: [
+    'ver_numeros',
+    'editar_configuracoes',
+    'ver_contas',
+    'editar_contas',
+    'conferir_contas',
+    'ligar_contas',
+  ],
 };
 
 /** Lista de ações permitidas ao papel. Papel desconhecido não pode nada. */

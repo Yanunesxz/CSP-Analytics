@@ -45,7 +45,8 @@ export const ROTULO_DA_ACAO: Readonly<Record<Acao, string>> = {
   dar_apelido_ao_vendedor: 'Dar nome aos códigos de vendedor',
   ver_contas: 'Ver as contas a pagar',
   editar_contas: 'Enviar boletos e comprovantes',
-  conferir_contas: 'Ligar comprovante a boleto e dar baixa sem comprovante',
+  conferir_contas: 'Conferir comprovantes, excluir comprovante e a leitura pela IA',
+  ligar_contas: 'Ligar comprovante a boleto e anexar comprovante no boleto',
 };
 
 /** Todas as ações, na ordem da tela. */

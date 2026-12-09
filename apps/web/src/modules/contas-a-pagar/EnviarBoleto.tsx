@@ -7,7 +7,7 @@
  * O que não achou fica em branco ("A cadastrar"), nunca inventado.
  */
 
-import { Camera, CircleAlert, FileText, SkipForward, TriangleAlert, Upload } from 'lucide-react';
+import { Camera, CircleAlert, FileText, SkipForward, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import {
   EMPRESAS_DE_CONTAS,
@@ -404,6 +404,18 @@ export function EnviarBoleto({
     }
     await escolher(null);
     await enviarEmMassa(todos);
+  };
+
+  /**
+   * "Descartar" (pedido do dono: "quando eu leio o boleto ele não entende, não tenho opção de excluir, só lançar
+   * mesmo com erro"): nada é gravado; o arquivo sai da tela e, se houver fila, vem o próximo.
+   */
+  const descartar = async () => {
+    if (fila.length > 0) await proximo();
+    else {
+      setDaFila({ atual: 0, total: 0 });
+      await escolher(null);
+    }
   };
 
   /** O próximo do .zip (depois de salvar ou ao pular este). */
@@ -899,6 +911,15 @@ export function EnviarBoleto({
             </p>
           ) : null}
           <div className="mkt-actions mkt-actions--fim">
+            <button
+              className="yn-btn yn-btn--ghost"
+              type="button"
+              disabled={salvando}
+              onClick={() => void descartar()}
+            >
+              <Trash2 strokeWidth={1.75} aria-hidden="true" />
+              Descartar
+            </button>
             {travado ? (
               <button
                 className="yn-btn yn-btn--secondary"
