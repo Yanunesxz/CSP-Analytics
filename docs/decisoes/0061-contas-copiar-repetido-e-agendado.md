@@ -18,3 +18,14 @@
   Todos · A agendar · Pagamento agendado nos Pendentes (`?agendado=sim|nao`). Agendado continua pendente até chegar
   o comprovante.
 - Migração `20261209130000_contas_repetido_e_agendado.sql`.
+
+## Complemento de 2026-12-09 (pedido do dono: "os a conferir ja ta certo ... ja deixa eles atrelados e fala que ta com pagamento agendado")
+
+- O **comprovante de agendamento** liga ao boleto como os outros, mas não dá baixa: o boleto fica em aberto com
+  "Pagamento agendado". Liga sozinho quando um único boleto em aberto tem a melhor nota (o mesmo valor já basta);
+  pagamento continua só com certeza (linha igual, ou valor e nome iguais). Desligar o agendamento tira o agendado.
+- A linha e o Pix só contam como repetidos entre comprovantes do mesmo tipo: o comprovante do pagamento de um boleto
+  agendado traz a mesma linha do agendamento e precisa entrar.
+- Limpeza única dos repetidos já enviados (sem boleto, mesma linha, ou mesmo nome de arquivo e valor, ou mesmo dia,
+  valor e recebedor; fica o ligado ou o mais antigo), com cópia em `mkt.ap_deleted_receipts`. Os agendamentos
+  parados em "A conferir" passam pela ligação de novo. Migração `20261209150000_contas_agendamento_e_limpeza.sql`.

@@ -728,7 +728,13 @@ function Comprovantes({
     setGravando(c.id);
     const r = await chamar('ap_link_receipt', { p_receipt: c.id, p_bill: boleto.id });
     setGravando(null);
-    avisar(r.ok ? `${c.codigo} ligado ao ${boleto.codigo}. O boleto ficou pago.` : r.mensagem);
+    avisar(
+      r.ok
+        ? c.agendado
+          ? `${c.codigo} ligado ao ${boleto.codigo}. O boleto ficou com pagamento agendado.`
+          : `${c.codigo} ligado ao ${boleto.codigo}. O boleto ficou pago.`
+        : r.mensagem,
+    );
     aoMudar();
   };
 
@@ -753,7 +759,7 @@ function Comprovantes({
               </p>
               <p className="yn-muted text-sm">
                 {c.agendado
-                  ? 'Agendamento: ainda não é pagamento'
+                  ? 'Agendamento: ligue ao boleto e ele fica com pagamento agendado'
                   : c.pagoEm
                     ? `Pago em ${data(c.pagoEm)}`
                     : 'Data a cadastrar'}
@@ -776,7 +782,7 @@ function Comprovantes({
                   <dd>
                     <span className="mkt-actions">
                       {dinheiro(b.valor)}
-                      {podeConferir && !c.agendado ? (
+                      {podeConferir ? (
                         <button
                           className="yn-btn yn-btn--secondary yn-btn--sm"
                           type="button"
@@ -942,7 +948,12 @@ function CompletarComprovante({
     setGravando(false);
     avisar(
       r.ok
-        ? textoDoResultado({ codigo: r.dados.code, vinculo: r.dados.link_status, boleto: r.dados.bill_code })
+        ? textoDoResultado({
+            codigo: r.dados.code,
+            vinculo: r.dados.link_status,
+            boleto: r.dados.bill_code,
+            agendado: c.agendado,
+          })
         : r.mensagem,
     );
     if (r.ok) aoMudar();
