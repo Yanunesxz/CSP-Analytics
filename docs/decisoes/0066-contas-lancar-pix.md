@@ -15,7 +15,7 @@
   ficam em `mkt.ap_bill_files`.
 - Botão **"Fotos"** em toda conta da lista: mostra o arquivo e as fotos a mais (`api.ap_bill_files`) e, para quem
   envia, "Adicionar foto" (`api.ap_add_bill_file`, até 10 a mais). Num Pix sem foto, a primeira vira o arquivo dele.
-- Conta sem foto não vira comprovante na releitura (não há arquivo).
+- Conta sem foto não vira comprovante na releitura (não há arquivo; o banco já recusa, CAP-422).
 - Migração `20261209210000_contas_lancar_pix.sql`.
 
 ## Consequências
