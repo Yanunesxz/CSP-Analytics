@@ -282,13 +282,25 @@ describe('comprovantes e vínculo', () => {
       expect(lista.receipts.find((r) => r.code === igual.code)?.candidates).toHaveLength(2);
       expect(lista.counts.receipts_to_review).toBe(3);
 
-      // O financeiro não confere; o dono sim. Agendamento não dá baixa.
+      // O financeiro não confere; o dono sim. Agendamento liga, mas não dá baixa: o boleto fica agendado.
       expect((await s.erro('PT403', `select api.ap_link_receipt($1, $2)`, [igual.id, b1.id])).message).toBe(
         'CAP-403',
       );
       await s.como(usuario(DONO));
-      const naoPagamento = await s.erro('PT422', `select api.ap_link_receipt($1, $2)`, [agendado.id, b1.id]);
-      expect(naoPagamento.detail).toBe('not_a_payment');
+      expect(
+        await s.valor(`select api.ap_link_receipt($1, $2) ->> 'link_status'`, [agendado.id, b1.id]),
+      ).toBe('confirmed');
+      expect(
+        await s.valor(
+          `select payment_status::text || ':' || (scheduled_at is not null) from mkt.ap_bills where id = $1`,
+          [b1.id],
+        ),
+      ).toBe('pending:true');
+      // Desligar o agendamento tira o agendado.
+      await s.valor(`select api.ap_link_receipt($1, null)`, [agendado.id]);
+      expect(await s.valor(`select scheduled_at is null from mkt.ap_bills where id = $1`, [b1.id])).toBe(
+        true,
+      );
       expect(await s.valor(`select api.ap_link_receipt($1, $2) ->> 'link_status'`, [igual.id, b1.id])).toBe(
         'confirmed',
       );
@@ -305,7 +317,7 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
-  it('foto e print sobem; o comprovante anexado no boleto liga na hora, e o agendamento não grava nada', async () => {
+  it('foto e print sobem; o comprovante anexado no boleto liga na hora, e o agendamento deixa o boleto agendado', async () => {
     await caso(db, postgres, async (s) => {
       await arquivos(s, 1);
       const foto = 'comprovantes/2026/12/00000000-0000-4000-8000-0000000000f1.jpg';
@@ -326,12 +338,22 @@ describe('comprovantes e vínculo', () => {
       ).toBe('CAP-403');
 
       await s.como(usuario(DONO));
-      const agendado = await s.erro('PT422', `select api.ap_attach_receipt($1, $2)`, [
+      // O comprovante de agendamento anexado deixa o boleto agendado, ainda em aberto.
+      const fotoAgendada = 'comprovantes/2026/12/00000000-0000-4000-8000-0000000000f4.jpg';
+      await s.exec(
+        `insert into storage.objects (bucket_id, name) values ('contas-a-pagar', '${fotoAgendada}')`,
+      );
+      const agendado = await s.valor<{ link_status: string }>(`select api.ap_attach_receipt($1, $2)`, [
         b.id,
-        JSON.stringify({ ...print, is_scheduled: true }),
+        JSON.stringify({ ...print, file_path: fotoAgendada, is_scheduled: true }),
       ]);
-      expect(agendado.detail).toBe('not_a_payment');
-      expect(await s.valor(`select count(*)::int from mkt.ap_receipts`)).toBe(0);
+      expect(agendado.link_status).toBe('confirmed');
+      expect(
+        await s.valor(
+          `select payment_status::text || ':' || (scheduled_at is not null) from mkt.ap_bills where id = $1`,
+          [b.id],
+        ),
+      ).toBe('pending:true');
 
       // Valor diferente do boleto (juros) e nome diferente: liga porque a pessoa escolheu o boleto.
       const r = await s.valor<{ code: string; link_status: string; bill_code: string }>(
@@ -661,6 +683,124 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
       expect((await s.erro('PT400', `select api.ap_list('{"scheduled": "talvez"}')`)).message).toBe(
         'CAP-400',
       );
+    });
+  });
+
+  it('o agendamento liga sozinho e deixa o boleto agendado; o pagamento depois, com a mesma linha, dá baixa', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 3);
+      await s.como(usuario(FINANCEIRO));
+      const LINHA = '34191090000012345678901234567890116650000152390';
+      const b = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Sabesp',
+        amount_cents: 15239,
+        digitable_line: LINHA,
+      });
+      const ag = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        paid_on: '2026-12-15',
+        amount_cents: 15239,
+        payee: 'Sabesp',
+        digitable_line: LINHA,
+        is_scheduled: true,
+      });
+      expect(ag.link_status).toBe('auto_linked');
+      expect(ag.bill_code).toBe(b.code);
+      expect(
+        await s.valor(
+          `select payment_status::text || ':' || (scheduled_at is not null) from mkt.ap_bills where id = $1`,
+          [b.id],
+        ),
+      ).toBe('pending:true');
+      // O mesmo agendamento de novo é repetido.
+      const rep = await s.erro('PT409', `select api.ap_add_receipt($1)`, [
+        JSON.stringify({ file_path: ARQ('comprovantes', 2), digitable_line: LINHA, is_scheduled: true }),
+      ]);
+      expect(rep.detail).toBe(ag.code);
+      // O comprovante do pagamento, com a mesma linha, entra e dá baixa.
+      const pago = await comprovante(s, {
+        file_path: ARQ('comprovantes', 3),
+        paid_on: '2026-12-15',
+        amount_cents: 15239,
+        payee: 'Sabesp',
+        digitable_line: LINHA,
+      });
+      expect(pago.link_status).toBe('auto_linked');
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'paid',
+      );
+    });
+  });
+
+  it('o agendamento com um único boleto do mesmo valor liga sozinho, mesmo com outro nome', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const b = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Tecidos Ltda',
+        amount_cents: 32100,
+      });
+      const ag = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        amount_cents: 32100,
+        payee: 'Banco Itau',
+        is_scheduled: true,
+      });
+      expect(ag.bill_code).toBe(b.code);
+      // O pagamento com o mesmo dado incerto continua para conferir.
+      const pg = await comprovante(s, {
+        file_path: ARQ('comprovantes', 2),
+        paid_on: '2026-12-09',
+        amount_cents: 32100,
+        payee: 'Banco Itau',
+      });
+      expect(pg.link_status).toBe('to_review');
+    });
+  });
+
+  it('a limpeza da migração apaga os repetidos sem boleto, guarda a cópia e mantém o ligado', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(
+      new URL('../migrations/20261209150000_contas_agendamento_e_limpeza.sql', import.meta.url),
+      'utf8',
+    );
+    const limpeza = sql.slice(sql.indexOf('with chaves as'));
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 6);
+      await s.como(usuario(DONO));
+      const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
+      await s.como(postgres);
+      const ins = (n: number, extra: string) =>
+        s.valor<string>(
+          `insert into mkt.ap_receipts (file_path, file_name, paid_on, amount_cents, payee, is_scheduled, created_at)
+           values ('${ARQ('comprovantes', n)}', ${extra}) returning code`,
+        );
+      const ligado = await ins(1, `'a.jpg', '2026-12-08', 48731, 'Enel', false, now() - interval '3 hours'`);
+      await s.exec(
+        `update mkt.ap_receipts set bill_id = '${b.id}', link_status = 'confirmed' where code = '${ligado}'`,
+      );
+      const copiaDoLigado = await ins(
+        2,
+        `'a.jpg', '2026-12-08', 48731, 'ENEL', false, now() - interval '2 hours'`,
+      );
+      const solto = await ins(3, `'b.jpg', '2026-12-08', 900, 'Fulano', false, now() - interval '2 hours'`);
+      const copiaDoSolto = await ins(4, `'b.jpg', null, 900, null, false, now() - interval '1 hour'`);
+      const agendamento = await ins(5, `'a.jpg', '2026-12-08', 48731, 'Enel', true, now()`);
+      const outro = await ins(6, `'c.jpg', '2026-12-08', 1234, 'Sabesp', false, now()`);
+      await s.exec(limpeza);
+      const ficaram = await s.valor<string[]>(
+        `select coalesce(jsonb_agg(code order by code), '[]') from mkt.ap_receipts`,
+      );
+      expect(ficaram).toEqual([ligado, solto, agendamento, outro].sort());
+      const apagados = await s.valor<string[]>(
+        `select coalesce(jsonb_agg(code || '>' || kept_code order by code), '[]') from mkt.ap_deleted_receipts`,
+      );
+      expect(apagados).toEqual([`${copiaDoLigado}>${ligado}`, `${copiaDoSolto}>${solto}`].sort());
+      // Rodar de novo não muda nada.
+      await s.exec(limpeza);
+      expect(await s.valor(`select count(*)::int from mkt.ap_receipts`)).toBe(4);
     });
   });
 });

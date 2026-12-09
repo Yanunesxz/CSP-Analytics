@@ -37,6 +37,8 @@ export interface Resultado {
   codigo: string;
   vinculo: SituacaoDoVinculo;
   boleto: string | null;
+  /** Comprovante de agendamento: liga ao boleto sem dar baixa. */
+  agendado?: boolean;
 }
 
 /** O que dizer depois de salvar: ligado a qual boleto, ou o que falta. */
@@ -51,6 +53,8 @@ export async function hashDoArquivo(arquivo: Blob): Promise<string | null> {
 }
 
 export function textoDoResultado(r: Resultado): string {
+  if (r.boleto && r.agendado)
+    return `${r.codigo} ligado ao ${r.boleto}. O boleto ficou com pagamento agendado.`;
   if (r.boleto) return `${r.codigo} ligado ao ${r.boleto}. O boleto ficou pago.`;
   if (r.vinculo === 'to_review') return `${r.codigo} ficou em "A conferir": o dono escolhe o boleto.`;
   return `${r.codigo} ${rotulo('apLinkStatus', r.vinculo).toLowerCase()}: nenhum boleto em aberto bate com ele.`;
@@ -162,22 +166,29 @@ export function EnviarComprovantes({
         mudar(indice, { estado: 'erro', arquivo, texto: subida.mensagem });
         continue;
       }
-      const r = await chamar<{ code: string; link_status: SituacaoDoVinculo; bill_code: string | null }>(
-        'ap_add_receipt',
-        {
-          p: {
-            ...dadosDoComprovante(lido),
-            file_path: subida.dados,
-            file_name: arquivo.name,
-            file_hash: hash,
-          },
+      const r = await chamar<{
+        code: string;
+        link_status: SituacaoDoVinculo;
+        bill_code: string | null;
+        scheduled?: boolean;
+      }>('ap_add_receipt', {
+        p: {
+          ...dadosDoComprovante(lido),
+          file_path: subida.dados,
+          file_name: arquivo.name,
+          file_hash: hash,
         },
-      );
+      });
       if (!r.ok) {
         mudar(indice, { estado: 'erro', arquivo, texto: r.mensagem });
         continue;
       }
-      const resultado = { codigo: r.dados.code, vinculo: r.dados.link_status, boleto: r.dados.bill_code };
+      const resultado = {
+        codigo: r.dados.code,
+        vinculo: r.dados.link_status,
+        boleto: r.dados.bill_code,
+        agendado: r.dados.scheduled ?? lido.agendado,
+      };
       const lidos = [
         lido.valorCentavos !== null ? dinheiro(lido.valorCentavos) : null,
         lido.pagoEm ? data(lido.pagoEm) : null,
@@ -454,7 +465,12 @@ export function AnexarComprovante({
       setErro(r.mensagem);
       return;
     }
-    aoSalvar({ codigo: r.dados.code, vinculo: r.dados.link_status, boleto: r.dados.bill_code });
+    aoSalvar({
+      codigo: r.dados.code,
+      vinculo: r.dados.link_status,
+      boleto: r.dados.bill_code,
+      agendado: campos.agendado,
+    });
   };
 
   return (
