@@ -35,6 +35,7 @@ export const PODE: Readonly<Record<Papel, readonly string[]>> = {
     'view_payables',
     'edit_payables',
     'review_payables',
+    'link_payables',
   ],
   traffic_manager: [
     'view_numbers',
@@ -46,7 +47,8 @@ export const PODE: Readonly<Record<Papel, readonly string[]>> = {
   ],
   viewer: ['view_numbers', 'view_leads', 'view_traffic', 'view_connectors', 'edit_settings'],
   // Financeiro (decisão 0056): só o Contas a Pagar, sem número de marketing.
-  finance: ['view_payables', 'edit_payables', 'edit_settings'],
+  // Liga comprovante a boleto desde a decisão 0068.
+  finance: ['view_payables', 'edit_payables', 'edit_settings', 'link_payables'],
   // Sócio (decisão 0060): o Resumo simples e o Contas a Pagar inteiro.
   partner: [
     'view_numbers',
@@ -57,6 +59,7 @@ export const PODE: Readonly<Record<Papel, readonly string[]>> = {
     'view_payables',
     'edit_payables',
     'review_payables',
+    'link_payables',
   ],
 };
 

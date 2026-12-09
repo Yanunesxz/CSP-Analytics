@@ -18,6 +18,7 @@ import {
   Link2,
   Paperclip,
   Pencil,
+  Percent,
   Receipt,
   Upload,
   Trash2,
@@ -66,6 +67,7 @@ import { terminados, useLote } from './lote';
 import { LeituraPelaIa } from './LeituraPelaIa';
 import { ReleituraDasContas } from './ReleituraDasContas';
 import { LancarPix } from './LancarPix';
+import { AdicionarDesconto } from './AdicionarDesconto';
 import { FotosDaConta } from './FotosDaConta';
 import {
   AnexarComprovante,
@@ -189,12 +191,20 @@ export default function ContasAPagar() {
   const { avisar } = useToast();
   const podeEditar = pode(perfil?.role, 'editar_contas');
   const podeConferir = pode(perfil?.role, 'conferir_contas');
+  // Ligar e anexar comprovante: também o Financeiro (decisão 0068).
+  const podeLigar = pode(perfil?.role, 'ligar_contas');
   // Quem só envia (o escritório) abre na tela de enviar; quem confere, nos pendentes.
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
   const { aba, empresa, mes, agendado, forma, definir } = useParametros(padrao);
   const irPara = (destino: Aba) => definir('aba', destino === padrao ? null : destino);
   const [janela, setJanela] = useState<
-    'comprovantes' | 'pix' | { anexar: Boleto } | { editar: Boleto } | { fotos: Boleto } | null
+    | 'comprovantes'
+    | 'pix'
+    | { anexar: Boleto }
+    | { editar: Boleto }
+    | { fotos: Boleto }
+    | { desconto: Boleto }
+    | null
   >(null);
 
   const tab = ABAS.find((a) => a.codigo === aba)?.tab ?? null;
@@ -397,6 +407,7 @@ export default function ContasAPagar() {
               <Comprovantes
                 comprovantes={d.comprovantes}
                 podeConferir={podeConferir}
+                podeLigar={podeLigar}
                 podeEditar={podeEditar}
                 aoMudar={recarregarTudo}
               />
@@ -412,10 +423,11 @@ export default function ContasAPagar() {
                 mes={d.mes}
                 contagens={d.contagens}
                 podeEditar={podeEditar}
-                podeConferir={podeConferir}
+                podeLigar={podeLigar}
                 aoAnexar={(b) => setJanela({ anexar: b })}
                 aoEditar={(b) => setJanela({ editar: b })}
                 aoFotos={(b) => setJanela({ fotos: b })}
+                aoDesconto={(b) => setJanela({ desconto: b })}
                 aoMudar={recarregarTudo}
               />
             )
@@ -452,6 +464,17 @@ export default function ContasAPagar() {
           aoSalvar={(codigo) => {
             setJanela(null);
             avisar(`Pix ${codigo} lançado. Está em Pendentes, no filtro Pix.`);
+            recarregarTudo();
+          }}
+        />
+      ) : null}
+      {janela !== null && typeof janela === 'object' && 'desconto' in janela ? (
+        <AdicionarDesconto
+          boleto={janela.desconto}
+          aoFechar={() => setJanela(null)}
+          aoSalvar={(texto) => {
+            setJanela(null);
+            avisar(texto);
             recarregarTudo();
           }}
         />
@@ -530,10 +553,11 @@ function Boletos({
   mes,
   contagens,
   podeEditar,
-  podeConferir,
+  podeLigar,
   aoAnexar,
   aoEditar,
   aoFotos,
+  aoDesconto,
   aoMudar,
 }: {
   boletos: Boleto[];
@@ -546,11 +570,13 @@ function Boletos({
   mes: string;
   contagens: ListaDeContas['contagens'];
   podeEditar: boolean;
-  podeConferir: boolean;
+  podeLigar: boolean;
   aoAnexar: (b: Boleto) => void;
   aoEditar: (b: Boleto) => void;
   /** Fotos da conta (decisão 0066): o arquivo e as fotos a mais. */
   aoFotos: (b: Boleto) => void;
+  /** "Adicionar desconto" na linha (decisão 0069). */
+  aoDesconto: (b: Boleto) => void;
   aoMudar: () => void;
 }) {
   const editar = useEditarBoleto(aoMudar);
@@ -645,6 +671,7 @@ function Boletos({
             {dinheiro(valorAPagar(b))}
             <span className="yn-muted text-sm" style={{ display: 'block' }}>
               {dinheiro(b.valor)} com {dinheiro(b.desconto)} de desconto
+              {b.obsDoDesconto ? ` · ${b.obsDoDesconto}` : ''}
             </span>
           </span>
         ) : (
@@ -749,6 +776,17 @@ function Boletos({
             <Images strokeWidth={1.75} aria-hidden="true" />
             Fotos
           </button>
+          {podeEditar && !pagos ? (
+            <button
+              className="yn-btn yn-btn--ghost yn-btn--sm"
+              type="button"
+              aria-label={`${b.desconto > 0 ? 'Mudar desconto' : 'Adicionar desconto'} no ${b.codigo}`}
+              onClick={() => aoDesconto(b)}
+            >
+              <Percent strokeWidth={1.75} aria-hidden="true" />
+              {b.desconto > 0 ? 'Desconto' : 'Adicionar desconto'}
+            </button>
+          ) : null}
           {podeEditar ? (
             <button
               className="yn-btn yn-btn--ghost yn-btn--sm"
@@ -763,7 +801,7 @@ function Boletos({
           {b.arquivoDoComprovante ? (
             <BotaoArquivo caminho={b.arquivoDoComprovante} rotulo={b.comprovante ?? 'Comprovante'} />
           ) : null}
-          {podeConferir && b.pagamento !== 'paid' ? (
+          {podeLigar && b.pagamento !== 'paid' ? (
             <button className="yn-btn yn-btn--secondary yn-btn--sm" type="button" onClick={() => aoAnexar(b)}>
               <Paperclip strokeWidth={1.75} aria-hidden="true" />
               Anexar comprovante
@@ -869,11 +907,14 @@ function Boletos({
 function Comprovantes({
   comprovantes,
   podeConferir,
+  podeLigar,
   podeEditar,
   aoMudar,
 }: {
   comprovantes: Comprovante[];
   podeConferir: boolean;
+  /** Ligar comprovante ao boleto (decisão 0068): dono, sócio e o escritório. */
+  podeLigar: boolean;
   podeEditar: boolean;
   aoMudar: () => void;
 }) {
@@ -953,7 +994,7 @@ function Comprovantes({
 
   return (
     <section className="mkt-stack" aria-label="Comprovantes a conferir">
-      {podeConferir && DO_BANCO ? (
+      {podeLigar && DO_BANCO ? (
         <div className="mkt-actions">
           <button
             className="yn-btn yn-btn--secondary"
@@ -1003,7 +1044,7 @@ function Comprovantes({
                   <dd>
                     <span className="mkt-actions">
                       {dinheiro(b.valor)}
-                      {podeConferir ? (
+                      {podeLigar ? (
                         <button
                           className="yn-btn yn-btn--secondary yn-btn--sm"
                           type="button"
@@ -1058,9 +1099,7 @@ function Comprovantes({
                 </button>
               )
             ) : null}
-            {!podeConferir ? (
-              <span className="yn-muted text-sm">O dono confere e escolhe o boleto.</span>
-            ) : null}
+            {!podeLigar ? <span className="yn-muted text-sm">O dono confere e escolhe o boleto.</span> : null}
           </div>
         </article>
       ))}

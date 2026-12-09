@@ -99,6 +99,9 @@ describe('permissoes', () => {
     expect(pode('finance', 'editar_contas')).toBe(true);
     expect(pode('finance', 'conferir_contas')).toBe(false);
     expect(pode('owner', 'conferir_contas')).toBe(true);
+    // Decisão 0068: o Financeiro liga comprovante a boleto, mas não confere o resto.
+    expect(pode('finance', 'ligar_contas')).toBe(true);
+    expect(pode('traffic_manager', 'ligar_contas')).toBe(false);
     expect(pode('traffic_manager', 'ver_contas')).toBe(false);
   });
 

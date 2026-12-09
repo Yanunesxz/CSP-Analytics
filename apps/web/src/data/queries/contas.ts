@@ -52,6 +52,8 @@ export interface Boleto {
   codigoPix: string | null;
   /** Desconto em centavos (decisão 0067): o valor do documento fica; a pagar = valor - desconto. */
   desconto: number;
+  /** Motivo do desconto, opcional (decisão 0069). */
+  obsDoDesconto: string | null;
 }
 
 /** O que pagar de fato: o valor menos o desconto; nulo sem valor. */
@@ -146,6 +148,7 @@ interface LinhaBoleto {
   payment_method?: FormaDePagamento;
   pix_code?: string | null;
   discount_cents?: number;
+  discount_note?: string | null;
 }
 
 interface LinhaComprovante {
@@ -218,6 +221,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       forma: b.payment_method ?? (b.digitable_line ? 'boleto' : 'pix'),
       codigoPix: b.pix_code ?? null,
       desconto: b.discount_cents ?? 0,
+      obsDoDesconto: b.discount_note ?? null,
     })),
     comprovantes: r.receipts.map((c) => ({
       id: c.id,

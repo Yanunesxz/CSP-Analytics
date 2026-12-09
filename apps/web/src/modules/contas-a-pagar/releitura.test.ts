@@ -32,6 +32,7 @@ function boleto(x: Partial<Boleto>): Boleto {
     forma: 'boleto',
     codigoPix: null,
     desconto: 0,
+    obsDoDesconto: null,
     ...x,
   };
 }
