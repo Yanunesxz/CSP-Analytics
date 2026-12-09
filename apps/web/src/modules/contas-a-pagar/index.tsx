@@ -69,6 +69,7 @@ import { ReleituraDasContas } from './ReleituraDasContas';
 import { LancarPix } from './LancarPix';
 import { AdicionarDesconto } from './AdicionarDesconto';
 import { FotosDaConta } from './FotosDaConta';
+import { Lixeira } from './Lixeira';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -88,6 +89,7 @@ export const ABAS = [
   { codigo: 'pagos', rotulo: 'Pagos', tab: 'paid' },
   { codigo: 'comprovantes', rotulo: 'Comprovantes a conferir', tab: 'receipts' },
   { codigo: 'resumo', rotulo: 'Resumo do mês', tab: null },
+  { codigo: 'lixeira', rotulo: 'Lixeira', tab: null },
 ] as const;
 type Aba = (typeof ABAS)[number]['codigo'];
 
@@ -341,7 +343,7 @@ export default function ContasAPagar() {
       ) : null}
 
       <div className="yn-tabs" role="tablist" aria-label="Contas">
-        {ABAS.map((a) => (
+        {ABAS.filter((a) => a.codigo !== 'lixeira' || (podeConferir && DO_BANCO)).map((a) => (
           <button
             key={a.codigo}
             className="yn-tab"
@@ -394,6 +396,16 @@ export default function ContasAPagar() {
             icone={Inbox}
             titulo="Seu papel não envia boletos"
             texto="Quem envia é o escritório. Veja os boletos em Pendentes."
+          />
+        )
+      ) : aba === 'lixeira' ? (
+        podeConferir && DO_BANCO ? (
+          <Lixeira aoMudar={recarregarTudo} />
+        ) : (
+          <Vazio
+            icone={Inbox}
+            titulo="A lixeira é de quem confere"
+            texto="O dono e o sócio veem e restauram o que foi excluído."
           />
         )
       ) : tab !== null ? (

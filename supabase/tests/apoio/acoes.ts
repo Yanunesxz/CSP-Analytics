@@ -165,6 +165,14 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.ap_add_bill_file(uuid,jsonb)',
     chamada: `select api.ap_add_bill_file('${ZERO}', '{}')`,
   },
+  ap_trash: {
+    assinatura: 'api.ap_trash()',
+    chamada: `select api.ap_trash()`,
+  },
+  ap_restore: {
+    assinatura: 'api.ap_restore(text,uuid)',
+    chamada: `select api.ap_restore('bill', '${ZERO}')`,
+  },
   ap_set_discount: {
     assinatura: 'api.ap_set_discount(uuid,jsonb)',
     chamada: `select api.ap_set_discount('${ZERO}', '{}')`,

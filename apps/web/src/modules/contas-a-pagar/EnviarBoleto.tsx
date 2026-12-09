@@ -210,7 +210,11 @@ export async function lerUmBoleto(
 }
 
 /** Sobe o arquivo e grava o boleto. */
-export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Gravacao<{ code: string }>> {
+export async function gravarBoleto(
+  arquivo: File,
+  campos: Campos,
+  mesmoRepetido = false,
+): Promise<Gravacao<{ code: string }>> {
   const subida = await subirArquivo('boletos', arquivo);
   if (!subida.ok) return subida;
   const gravado = await chamar<{ id: string; code: string }>('ap_create_bill', {
@@ -229,6 +233,8 @@ export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Grava
       notes: campos.observacoes,
       file_path: subida.dados,
       file_name: arquivo.name,
+      // "Lançar mesmo assim" (decisão 0070): o banco aceita o mesmo código de barras e anota na observação.
+      ...(mesmoRepetido ? { allow_duplicate: true } : {}),
     },
   });
   if (gravado.ok) {
@@ -308,7 +314,8 @@ async function lerESalvarDoLote(i: number, arquivo: File): Promise<void> {
   }
   const rep = await procurarRepetido(paraConferir(r.campos));
   if (rep?.igual) {
-    mudarItemDoLote(i, { arquivo, estado: 'repetido', texto: `Já enviado: ${rep.igual}` });
+    // Vai para conferir (decisão 0070): lá dá para "Lançar mesmo assim" ou "Descartar".
+    mudarItemDoLote(i, { arquivo, estado: 'conferir', texto: `Já enviado: ${rep.igual}`, campos: r.campos });
     return;
   }
   const motivo = !r.campos.empresa
@@ -360,6 +367,8 @@ export function EnviarBoleto({
   const [daFila, setDaFila] = useState({ atual: 0, total: 0 });
   // Já existe? `igual` bloqueia; `parecidos` pedem a pessoa conferir.
   const [repetido, setRepetido] = useState<Repetido | null>(null);
+  // "Lançar mesmo assim" o boleto que já existe (decisão 0070).
+  const [mesmoRepetido, setMesmoRepetido] = useState(false);
   const [naoERepetido, setNaoERepetido] = useState(false);
   // Em massa: cada arquivo e o que aconteceu com ele, numa fila fora da tela (segue lendo ao trocar de aba).
   const { lote, rodando: emMassa } = useLote();
@@ -437,6 +446,7 @@ export function EnviarBoleto({
     setCorrigir(false);
     setRepetido(null);
     setNaoERepetido(false);
+    setMesmoRepetido(false);
     setCampos((c) => ({ ...VAZIOS, empresa: c.empresa, observacoes: c.observacoes }));
     if (!f) {
       setLeitura('nada');
@@ -531,7 +541,8 @@ export function EnviarBoleto({
   const centavos = centavosDigitados(campos.valor);
   const faltaArquivo = tentou && !arquivo;
   const faltaEmpresa = tentou && !campos.empresa;
-  const precisaConferir = (repetido?.parecidos.length ?? 0) > 0 && !naoERepetido;
+  const precisaConferir = (repetido?.parecidos.length ?? 0) > 0 && !naoERepetido && !mesmoRepetido;
+  const bloqueadoPorRepetido = Boolean(repetido?.igual) && !mesmoRepetido;
   // Travado por linha que não fecha, valor que não se entende ou cara de repetido: dá para mandar mesmo assim.
   const travado = !lendo && arquivo !== null && (camposComErro(campos) || precisaConferir);
   const vaiComPendencia = !lendo && arquivo !== null && !travado && falta(campos);
@@ -548,15 +559,15 @@ export function EnviarBoleto({
     // Confere de novo com o que está na tela agora (a pessoa pode ter mudado valor, data ou linha).
     const agora = await procurarRepetido(paraConferir(aGravar));
     setRepetido(agora);
-    if (agora?.igual) {
+    if (agora?.igual && !mesmoRepetido) {
       setSalvando(false);
       return;
     }
-    if ((agora?.parecidos.length ?? 0) > 0 && !naoERepetido && !comPendencia) {
+    if ((agora?.parecidos.length ?? 0) > 0 && !naoERepetido && !mesmoRepetido && !comPendencia) {
       setSalvando(false);
       return;
     }
-    const r = await gravarBoleto(arquivo, aGravar);
+    const r = await gravarBoleto(arquivo, aGravar, mesmoRepetido && Boolean(agora?.igual));
     setSalvando(false);
     if (!r.ok) {
       setErro(r.mensagem);
@@ -570,6 +581,7 @@ export function EnviarBoleto({
     setTentou(false);
     setRepetido(null);
     setNaoERepetido(false);
+    setMesmoRepetido(false);
     if (campoDoArquivo.current) campoDoArquivo.current.value = '';
     aoSalvar(r.dados.code);
     if (fila.length > 0) void proximo();
@@ -777,10 +789,20 @@ export function EnviarBoleto({
           {repetido?.igual ? (
             <div className="yn-alert" data-tone="danger" role="alert">
               <CircleAlert strokeWidth={1.75} aria-hidden="true" />
-              <div>
-                <strong className="yn-alert__title">Este boleto já foi enviado: {repetido.igual}.</strong>
-                Tem a mesma linha digitável. Ele não entra de novo
-                {fila.length > 0 ? '; toque em "Pular este" para seguir o .zip.' : '.'}
+              <div className="mkt-stack">
+                <div>
+                  <strong className="yn-alert__title">Este boleto já foi enviado: {repetido.igual}.</strong>
+                  Tem a mesma linha digitável. Descarte este ou, se for mesmo outra conta, lance mesmo assim:
+                  ele entra com o aviso e fica em "Com pendência".
+                </div>
+                <label className="yn-check">
+                  <input
+                    type="checkbox"
+                    checked={mesmoRepetido}
+                    onChange={(e) => setMesmoRepetido(e.target.checked)}
+                  />
+                  Lançar mesmo assim
+                </label>
               </div>
             </div>
           ) : repetido && repetido.parecidos.length > 0 ? (
@@ -924,7 +946,7 @@ export function EnviarBoleto({
               <button
                 className="yn-btn yn-btn--secondary"
                 type="button"
-                disabled={salvando || Boolean(repetido?.igual)}
+                disabled={salvando || bloqueadoPorRepetido}
                 onClick={() => void salvar(null, true)}
               >
                 Salvar mesmo com pendência
@@ -933,7 +955,7 @@ export function EnviarBoleto({
             <button
               className="yn-btn yn-btn--primary"
               type="submit"
-              disabled={salvando || lendo || Boolean(repetido?.igual) || precisaConferir}
+              disabled={salvando || lendo || bloqueadoPorRepetido || precisaConferir}
               aria-busy={salvando}
             >
               {salvando ? 'Salvando' : vaiComPendencia ? 'Salvar com pendência' : 'Salvar boleto'}
