@@ -13,7 +13,12 @@ import {
   type CategoriaDeConta,
   type EmpresaDeConta,
 } from '@csp-mkt/shared';
-import { centavosDigitados, valorNoCampo, type NomeConhecido } from '../../data/queries/contas';
+import {
+  centavosDigitados,
+  valorNoCampo,
+  type FormaDePagamento,
+  type NomeConhecido,
+} from '../../data/queries/contas';
 import { nomesConhecidos } from './acoes';
 import { data, dinheiro } from '../../lib/format';
 
@@ -30,6 +35,15 @@ export interface Campos {
   linha: string;
   codigoDeBarras: string;
   observacoes: string;
+  /** Área de Pix: '' = pela linha (com linha é boleto, sem é Pix); a pessoa pode escolher. */
+  forma: FormaDePagamento | '';
+  /** Chave Pix ou código copia e cola. */
+  codigoPix: string;
+}
+
+/** A forma que vale: a escolhida, ou pela linha. */
+export function formaDosCampos(c: Campos): FormaDePagamento {
+  return c.forma || (c.linha.replace(/\D/g, '') ? 'boleto' : 'pix');
 }
 
 export const VAZIOS: Campos = {
@@ -45,6 +59,8 @@ export const VAZIOS: Campos = {
   linha: '',
   codigoDeBarras: '',
   observacoes: '',
+  forma: '',
+  codigoPix: '',
 };
 
 /** O que a linha digitada diz: o valor e o vencimento que ela traz, ou por que não fecha. */
@@ -210,6 +226,39 @@ export function CamposDoBoleto({
         </datalist>
         <span className="yn-hint">Comece a digitar e escolha um nome já usado.</span>
       </div>
+      <div className="yn-field">
+        <label className="yn-label" htmlFor={`${id}-forma`}>
+          Forma de pagamento
+        </label>
+        <select
+          id={`${id}-forma`}
+          className="yn-input"
+          value={formaDosCampos(campos)}
+          onChange={(e) => setCampos((c) => ({ ...c, forma: e.target.value as FormaDePagamento }))}
+        >
+          <option value="boleto">Boleto</option>
+          <option value="pix">Pix</option>
+        </select>
+        <span className="yn-hint">Sem linha digitável, entra como Pix.</span>
+      </div>
+      {formaDosCampos(campos) === 'pix' ? (
+        <div className="yn-field yn-field--full">
+          <label className="yn-label" htmlFor={`${id}-pix`}>
+            Chave ou código Pix
+          </label>
+          <input
+            id={`${id}-pix`}
+            className="yn-input"
+            value={campos.codigoPix}
+            onChange={mudar('codigoPix')}
+            maxLength={512}
+            autoComplete="off"
+          />
+          <span className="yn-hint">
+            O copia e cola ou a chave (CNPJ, e-mail, telefone). Vira o "Copiar Pix".
+          </span>
+        </div>
+      ) : null}
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-valor`}>
           Valor do boleto

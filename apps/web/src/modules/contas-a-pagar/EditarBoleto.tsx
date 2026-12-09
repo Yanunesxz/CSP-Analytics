@@ -11,7 +11,7 @@ import { empresasPermitidas } from './empresas';
 import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar } from './acoes';
-import { CamposDoBoleto, VAZIOS, camposComErro, type Campos } from './CamposDoBoleto';
+import { CamposDoBoleto, VAZIOS, camposComErro, formaDosCampos, type Campos } from './CamposDoBoleto';
 
 export function camposDoBoleto(b: Boleto): Campos {
   return {
@@ -26,7 +26,18 @@ export function camposDoBoleto(b: Boleto): Campos {
     valor: valorNoCampo(b.valor),
     linha: b.linha ?? '',
     observacoes: b.observacoes ?? '',
+    // Igual à regra da linha fica '' (automática); diferente, foi escolhida à mão.
+    forma: b.forma === (b.linha ? 'boleto' : 'pix') ? '' : b.forma,
+    codigoPix: b.codigoPix ?? '',
   };
+}
+
+/** Forma e código Pix vão por api.ap_set_payment; `null` quando nada mudou. */
+export function mudancaDaForma(antes: Campos, depois: Campos): Record<string, string | null> | null {
+  const p: Record<string, string | null> = {};
+  if (formaDosCampos(depois) !== formaDosCampos(antes)) p.method = formaDosCampos(depois);
+  if (depois.codigoPix.trim() !== antes.codigoPix.trim()) p.pix_code = depois.codigoPix.trim() || null;
+  return Object.keys(p).length ? p : null;
 }
 
 /** Só o que mudou vai ao banco; a linha, com o código de barras que ela gera (ou os dois em branco). */
@@ -85,7 +96,8 @@ export function EditarBoleto({
     aoExcluir?.(r.dados.code);
   };
   const p = mudancas(antes, campos);
-  const sujo = Object.keys(p).length > 0;
+  const forma = mudancaDaForma(antes, campos);
+  const sujo = Object.keys(p).length > 0 || forma !== null;
 
   const salvar = async () => {
     setTentou(true);
@@ -96,17 +108,29 @@ export function EditarBoleto({
     }
     setSalvando(true);
     setErro(null);
-    const r = await chamar<{ code: string }>('ap_update_bill', {
-      p_id: boleto.id,
-      p,
-      p_updated_at: boleto.atualizadoEm,
-    });
-    setSalvando(false);
-    if (!r.ok) {
-      setErro(r.mensagem);
-      return;
+    if (Object.keys(p).length > 0) {
+      const r = await chamar<{ code: string }>('ap_update_bill', {
+        p_id: boleto.id,
+        p,
+        p_updated_at: boleto.atualizadoEm,
+      });
+      if (!r.ok) {
+        setSalvando(false);
+        setErro(r.mensagem);
+        return;
+      }
     }
-    aoSalvar(r.dados.code);
+    // Depois da linha: ganhar a linha volta para boleto; a escolha da pessoa vale por último.
+    if (forma) {
+      const f = await chamar('ap_set_payment', { p_id: boleto.id, p: forma });
+      if (!f.ok) {
+        setSalvando(false);
+        setErro(f.mensagem);
+        return;
+      }
+    }
+    setSalvando(false);
+    aoSalvar(boleto.codigo);
   };
 
   return (

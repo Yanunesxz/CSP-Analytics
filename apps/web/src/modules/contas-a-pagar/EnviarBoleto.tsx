@@ -13,6 +13,7 @@ import {
   EMPRESAS_DE_CONTAS,
   juntarBoletoDaIa,
   lerBoletoDoTexto,
+  nomeValido,
   rotulo,
   type BoletoDaIa,
   type BoletoDoPdf,
@@ -30,7 +31,7 @@ import {
 } from '../../data/queries/contas';
 import { data, dinheiro, plural } from '../../lib/format';
 import { lerComIa } from '../../lib/ia';
-import { textoDoArquivo } from '../../lib/leitura';
+import { pixDoQr, textoDoArquivo } from '../../lib/leitura';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { abrirZip, eZip } from '../../lib/zip';
 import {
@@ -42,6 +43,15 @@ import {
   type Gravacao,
   type Repetido,
 } from './acoes';
+import {
+  definirRodando,
+  mudarItemDoLote,
+  mudarLote,
+  rodarLote,
+  terminados,
+  useLote,
+  type ItemDoLote,
+} from './lote';
 import { CamposDoBoleto, VAZIOS, camposComErro, semErros, type Campos } from './CamposDoBoleto';
 import { VerArquivo } from './VerArquivo';
 
@@ -122,23 +132,45 @@ export async function lerUmBoleto(
 ): Promise<BoletoLido | null> {
   const tipo = tipoDoArquivo(f);
   if (!tipo) return null;
-  const { texto, porImagem } = await textoDoArquivo(f);
+  // Foto: a IA lê a imagem direto, sem o OCR do celular, que é o passo lento (pedido do dono em 09/12: "demora
+  // muito quando seleciona as fotos"). Sem IA (fora do ar ou no teto do dia), cai no OCR de sempre.
+  let iaDaFoto: BoletoDaIa | null = null;
+  if (tipo.foto) {
+    aoChamarIa();
+    iaDaFoto = await lerComIa('boleto', { imagem: f });
+  }
+  const { texto, porImagem } = iaDaFoto ? { texto: '', porImagem: true } : await textoDoArquivo(f);
   const conhecidos = await nomesConhecidos();
   // O nome que já existe vence o lido: o mesmo CNPJ, ou o nome cortado ou quase igual.
   const comNomeConhecido = (b: BoletoDoPdf): BoletoDoPdf => {
     const c = nomeConhecido(b.beneficiario, b.cnpjDoBeneficiario, conhecidos);
     return c ? { ...b, beneficiario: c.nome, cnpjDoBeneficiario: b.cnpjDoBeneficiario ?? c.documento } : b;
   };
-  let lido = comNomeConhecido(lerBoletoDoTexto(texto));
-  let ia: BoletoDaIa | null = null;
-  // A IA só entra quando a leitura grátis não achou o essencial, ou para a categoria que nada mais sabe.
+  const doTexto = lerBoletoDoTexto(texto);
+  // Área de Pix: o QR da foto (quando o navegador lê QR sozinho) dá o copia e cola.
+  if (!doTexto.linha && !doTexto.codigoPix && tipo.foto) doTexto.codigoPix = await pixDoQr(f);
+  const nomeBateu = nomeConhecido(doTexto.beneficiario, doTexto.cnpjDoBeneficiario, conhecidos) !== null;
+  let lido = comNomeConhecido(doTexto);
+  let ia: BoletoDaIa | null = iaDaFoto;
+  if (iaDaFoto) lido = comNomeConhecido(juntarBoletoDaIa(doTexto, iaDaFoto));
+  // A IA entra quando a leitura grátis não achou o essencial, ou quando o nome lido não bate com nenhum já usado
+  // (pedido do dono em 09/12: "tem MUITO nome lendo errado"); depois, para a categoria que nada mais sabe.
   const faltaEssencial =
-    !lido.linha || lido.valorCentavos === null || lido.vencimento === null || !lido.beneficiario;
-  if (faltaEssencial) {
+    !lido.linha ||
+    lido.valorCentavos === null ||
+    lido.vencimento === null ||
+    !lido.beneficiario ||
+    !nomeBateu;
+  if (faltaEssencial && !iaDaFoto) {
     aoChamarIa();
     const imagem = porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
     ia = await lerComIa('boleto', { imagem, texto: porImagem ? null : texto });
-    if (ia) lido = comNomeConhecido(juntarBoletoDaIa(lido, ia));
+    if (ia) {
+      const junto = juntarBoletoDaIa(lido, ia);
+      // Nome que não bateu com nenhum já usado: vale o da IA, que lê o documento inteiro.
+      const nomeDaIa = nomeValido(ia.beneficiario);
+      lido = comNomeConhecido(!nomeBateu && nomeDaIa ? { ...junto, beneficiario: nomeDaIa } : junto);
+    }
   }
   const sugestao = await sugerir({
     beneficiary: lido.beneficiario,
@@ -163,6 +195,7 @@ export async function lerUmBoleto(
     valor: valorNoCampo(preenchido.valorCentavos),
     linha: preenchido.linha ?? '',
     codigoDeBarras: preenchido.codigoDeBarras ?? '',
+    codigoPix: preenchido.linha ? '' : (lido.codigoPix ?? ''),
   };
   return { campos, comIa: ia !== null, incompleto: falta(campos) || lido.linhaInvalida };
 }
@@ -171,7 +204,7 @@ export async function lerUmBoleto(
 export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Gravacao<{ code: string }>> {
   const subida = await subirArquivo('boletos', arquivo);
   if (!subida.ok) return subida;
-  const gravado = await chamar<{ code: string }>('ap_create_bill', {
+  const gravado = await chamar<{ id: string; code: string }>('ap_create_bill', {
     p: {
       company: campos.empresa,
       category: campos.categoria || null,
@@ -189,7 +222,15 @@ export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Grava
       file_name: arquivo.name,
     },
   });
-  if (gravado.ok) void nomesConhecidos(true);
+  if (gravado.ok) {
+    void nomesConhecidos(true);
+    // Área de Pix: a forma escolhida à mão e o código Pix vão depois de criar (a regra da linha já vale sozinha).
+    const forma: Record<string, string> = {};
+    if (campos.forma && campos.forma !== (campos.linha.replace(/\D/g, '') ? 'boleto' : 'pix'))
+      forma.method = campos.forma;
+    if (campos.codigoPix.trim()) forma.pix_code = campos.codigoPix.trim();
+    if (Object.keys(forma).length) await chamar('ap_set_payment', { p_id: gravado.dados.id, p: forma });
+  }
   return gravado;
 }
 
@@ -214,14 +255,6 @@ function mesDaCompetencia(competencia: string): string {
   return competencia ? `${competencia.slice(5, 7)}/${competencia.slice(0, 4)}` : 'A cadastrar';
 }
 
-type ItemDoLote = {
-  arquivo: File;
-  estado: 'espera' | 'lendo' | 'salvando' | 'salvo' | 'conferir' | 'repetido' | 'erro';
-  texto?: string;
-  /** O que foi lido, para "Salvar todos com pendência" sem ler de novo. */
-  campos?: Campos;
-};
-
 const ROTULO_DO_ITEM: Record<
   ItemDoLote['estado'],
   { texto: string; tom?: 'success' | 'warning' | 'danger' }
@@ -234,6 +267,52 @@ const ROTULO_DO_ITEM: Record<
   repetido: { texto: 'Repetido, não entrou', tom: 'danger' },
   erro: { texto: 'Tipo que não entra', tom: 'danger' },
 };
+
+/** Um arquivo do lote: lê e, se ficou completo, com empresa e sem cara de repetido, salva; senão, "Conferir". */
+async function lerESalvarDoLote(i: number, arquivo: File): Promise<void> {
+  mudarItemDoLote(i, { arquivo, estado: 'lendo' });
+  let r: BoletoLido | null;
+  try {
+    r = await lerUmBoleto(arquivo);
+  } catch {
+    r = null;
+  }
+  if (!r) {
+    mudarItemDoLote(i, {
+      arquivo,
+      estado: tipoDoArquivo(arquivo) ? 'conferir' : 'erro',
+      texto: 'Não deu para ler',
+      campos: { ...VAZIOS, empresa: empresaGuardada() },
+    });
+    return;
+  }
+  const rep = await procurarRepetido(paraConferir(r.campos));
+  if (rep?.igual) {
+    mudarItemDoLote(i, { arquivo, estado: 'repetido', texto: `Já enviado: ${rep.igual}` });
+    return;
+  }
+  const motivo = !r.campos.empresa
+    ? 'Sem a empresa'
+    : r.incompleto
+      ? 'Faltou dado'
+      : (rep?.parecidos.length ?? 0) > 0
+        ? `Parece com ${rep?.parecidos.map((x) => x.codigo).join(', ')}`
+        : camposComErro(r.campos)
+          ? 'Linha ou valor não confere'
+          : null;
+  if (motivo) {
+    mudarItemDoLote(i, { arquivo, estado: 'conferir', texto: motivo, campos: r.campos });
+    return;
+  }
+  mudarItemDoLote(i, { arquivo, estado: 'salvando' });
+  const g = await gravarBoleto(arquivo, r.campos);
+  mudarItemDoLote(
+    i,
+    g.ok
+      ? { arquivo, estado: 'salvo', texto: `${g.dados.code} · ${r.campos.beneficiario}` }
+      : { arquivo, estado: 'conferir', texto: g.mensagem, campos: r.campos },
+  );
+}
 
 export function EnviarBoleto({
   aoSalvar,
@@ -259,11 +338,11 @@ export function EnviarBoleto({
   // Já existe? `igual` bloqueia; `parecidos` pedem a pessoa conferir.
   const [repetido, setRepetido] = useState<Repetido | null>(null);
   const [naoERepetido, setNaoERepetido] = useState(false);
-  // Em massa: cada arquivo e o que aconteceu com ele.
-  const [lote, setLote] = useState<ItemDoLote[] | null>(null);
+  // Em massa: cada arquivo e o que aconteceu com ele, numa fila fora da tela (segue lendo ao trocar de aba).
+  const { lote, rodando: emMassa } = useLote();
+  const setLote = (l: ItemDoLote[] | null) => mudarLote(() => l);
   // Várias fotos seguidas (pedido do dono): cada foto entra aqui sem esperar a leitura; "Ler e enviar" manda todas.
   const [fotos, setFotos] = useState<File[]>([]);
-  const [emMassa, setEmMassa] = useState(false);
 
   const mudar =
     (campo: keyof Campos) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -281,6 +360,11 @@ export function EnviarBoleto({
 
   /** Escolheu arquivos: um só vai para o formulário; vários (ou um .zip com vários) vão em massa. */
   const receber = async (escolhidos: File[]) => {
+    // Com o lote rodando, o que ela escolher entra no fim da fila (não espera, não apaga o andamento).
+    if (emMassa) {
+      void enviarEmMassa(await abrirTodos(escolhidos));
+      return;
+    }
     setLote(null);
     setFila([]);
     setDaFila({ atual: 0, total: 0 });
@@ -349,66 +433,15 @@ export function EnviarBoleto({
    * Em massa (pedido do dono: "deixa mandar em massa"): lê e salva um por um; o que ficou completo, com empresa e
    * sem cara de repetido, entra sozinho. O resto vai para "Conferir", que abre um por vez no formulário.
    */
-  const enviarEmMassa = async (arquivos: File[]) => {
-    setLote(arquivos.map((arquivo) => ({ arquivo, estado: 'espera' })));
-    setEmMassa(true);
-    const mudarItem = (i: number, item: ItemDoLote) =>
-      setLote((atual) => (atual ?? []).map((x, j) => (j === i ? item : x)));
-    for (const [i, arquivo] of arquivos.entries()) {
-      mudarItem(i, { arquivo, estado: 'lendo' });
-      let r: BoletoLido | null;
-      try {
-        r = await lerUmBoleto(arquivo);
-      } catch {
-        r = null;
-      }
-      if (!r) {
-        mudarItem(i, {
-          arquivo,
-          estado: tipoDoArquivo(arquivo) ? 'conferir' : 'erro',
-          texto: 'Não deu para ler',
-          campos: { ...VAZIOS, empresa: empresaGuardada() },
-        });
-        continue;
-      }
-      const rep = await procurarRepetido(paraConferir(r.campos));
-      if (rep?.igual) {
-        mudarItem(i, { arquivo, estado: 'repetido', texto: `Já enviado: ${rep.igual}` });
-        continue;
-      }
-      const motivo = !r.campos.empresa
-        ? 'Sem a empresa'
-        : r.incompleto
-          ? 'Faltou dado'
-          : (rep?.parecidos.length ?? 0) > 0
-            ? `Parece com ${rep?.parecidos.map((x) => x.codigo).join(', ')}`
-            : camposComErro(r.campos)
-              ? 'Linha ou valor não confere'
-              : null;
-      if (motivo) {
-        mudarItem(i, { arquivo, estado: 'conferir', texto: motivo, campos: r.campos });
-        continue;
-      }
-      mudarItem(i, { arquivo, estado: 'salvando' });
-      const g = await gravarBoleto(arquivo, r.campos);
-      mudarItem(
-        i,
-        g.ok
-          ? { arquivo, estado: 'salvo', texto: `${g.dados.code} · ${r.campos.beneficiario}` }
-          : { arquivo, estado: 'conferir', texto: g.mensagem, campos: r.campos },
-      );
-    }
-    setEmMassa(false);
-    aoTerminarLote();
-  };
+  const enviarEmMassa = (arquivos: File[]) =>
+    rodarLote(arquivos, (i, arquivo) => lerESalvarDoLote(i, arquivo), aoTerminarLote);
 
   /** Os que ficaram para conferir entram na fila do formulário, um por vez. */
   /** "Mandar mesmo com pendência" (pedido do dono): salva os que ficaram, como estão; vão para "Com pendência". */
   const salvarTodosComPendencia = async () => {
     const itens = lote ?? [];
-    setEmMassa(true);
-    const mudarItem = (i: number, item: ItemDoLote) =>
-      setLote((atual) => (atual ?? []).map((x, j) => (j === i ? item : x)));
+    definirRodando(true);
+    const mudarItem = mudarItemDoLote;
     for (const [i, item] of itens.entries()) {
       if (item.estado !== 'conferir') continue;
       const c = semErros({ ...(item.campos ?? VAZIOS), empresa: item.campos?.empresa || empresaGuardada() });
@@ -425,7 +458,7 @@ export function EnviarBoleto({
           : { ...item, texto: g.mensagem },
       );
     }
-    setEmMassa(false);
+    definirRodando(false);
     aoTerminarLote();
   };
 
@@ -544,7 +577,6 @@ export function EnviarBoleto({
           className="yn-sr-only"
           type="file"
           multiple
-          disabled={emMassa}
           accept={ARQUIVOS_ACEITOS}
           aria-invalid={faltaArquivo || undefined}
           aria-describedby={faltaArquivo ? `${id}-arquivo-erro` : undefined}
@@ -560,7 +592,6 @@ export function EnviarBoleto({
           type="file"
           accept="image/*"
           capture="environment"
-          disabled={emMassa}
           onChange={(e) => {
             const novas = Array.from(e.target.files ?? []);
             e.target.value = '';
@@ -584,7 +615,6 @@ export function EnviarBoleto({
               <button
                 className="yn-btn yn-btn--secondary yn-btn--sm"
                 type="button"
-                disabled={emMassa}
                 onClick={() => {
                   const todas = fotos;
                   setFotos([]);
@@ -607,7 +637,7 @@ export function EnviarBoleto({
         <div className="mkt-stack" aria-live="polite">
           <p className="yn-muted text-sm">
             {emMassa
-              ? `Lendo e salvando ${lote.filter((x) => !['espera', 'lendo', 'salvando'].includes(x.estado)).length + 1} de ${lote.length}...`
+              ? `Lendo e salvando ${Math.min(terminados(lote) + 1, lote.length)} de ${lote.length}. Pode trocar de aba ou escolher mais arquivos: continua sozinho.`
               : `${plural(lote.filter((x) => x.estado === 'salvo').length, 'salvo', 'salvos')}, ${plural(lote.filter((x) => x.estado === 'conferir').length, 'para conferir', 'para conferir')}, ${plural(lote.filter((x) => x.estado === 'repetido').length, 'repetido', 'repetidos')}.`}
           </p>
           <div>

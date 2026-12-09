@@ -428,6 +428,45 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
+  it('área de Pix: sem linha é Pix, troca à mão e conta no resumo', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 3);
+      await s.como(usuario(FINANCEIRO));
+      const comLinha = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        amount_cents: 10000,
+        due_on: '2026-12-20',
+        barcode: '34191166500001523901090000012345678901234567',
+      });
+      const pix = await boleto(s, { file_path: ARQ('boletos', 2), amount_cents: 5000, due_on: '2026-12-20' });
+      const outro = await boleto(s, {
+        file_path: ARQ('boletos', 3),
+        amount_cents: 7000,
+        due_on: '2026-12-20',
+      });
+      type Lista = {
+        bills: { id: string; code: string; payment_method: string; pix_code: string | null }[];
+        counts: { pix: number; boleto: number };
+      };
+      const so = await s.valor<Lista>(`select api.ap_list('{"method": "pix"}')`);
+      expect(so.bills.map((b) => b.code).sort()).toEqual([pix.code, outro.code].sort());
+      expect(so.counts).toMatchObject({ pix: 2, boleto: 1 });
+      const r = await s.valor<{ payment_method: string; pix_code: string }>(
+        `select api.ap_set_payment($1, $2)`,
+        [pix.id, JSON.stringify({ pix_code: ' 00020126  br.gov.bcb.pix ' })],
+      );
+      expect(r).toMatchObject({ payment_method: 'pix', pix_code: '00020126 br.gov.bcb.pix' });
+      // Trocar à mão: o Pix vira boleto e volta.
+      await s.valor(`select api.ap_set_payment($1, '{"method": "boleto"}')`, [outro.id]);
+      const boletos = await s.valor<Lista>(`select api.ap_list('{"method": "boleto"}')`);
+      expect(boletos.bills.map((b) => b.code).sort()).toEqual([comLinha.code, outro.code].sort());
+      await s.erro('PT422', `select api.ap_set_payment($1, '{"method": "ted"}')`, [outro.id]);
+      await s.erro('PT400', `select api.ap_list('{"method": "ted"}')`);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_set_payment($1, '{}')`, [outro.id]);
+    });
+  });
+
   it('nomes conhecidos: um por CNPJ, com a grafia mais usada', async () => {
     await caso(db, postgres, async (s) => {
       await arquivos(s, 4);
@@ -607,7 +646,8 @@ describe('boletos com pendência (pedido do dono em 08/12)', () => {
       type Lista = { bills: { code: string; issues: string[] }[]; counts: { issues: number } };
       const lista = await s.valor<Lista>(`select api.ap_list('{"tab": "issues"}')`);
       const por = Object.fromEntries(lista.bills.map((b) => [b.code, b.issues]));
-      expect(por[semNada.code]).toEqual(['beneficiary', 'amount', 'due_on', 'line']);
+      // Sem linha agora é Pix (área de Pix, 09/12): não é pendência.
+      expect(por[semNada.code]).toEqual(['beneficiary', 'amount', 'due_on']);
       expect(por[parecido.code]).toEqual(['similar']);
       expect(por[completo.code]).toEqual(['similar']);
       expect(lista.counts.issues).toBe(3);
