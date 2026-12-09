@@ -517,11 +517,19 @@ export function pareceComprovante(texto: string | null | undefined): boolean {
   return temId && feito;
 }
 
+/** Rótulos do valor que de fato saiu da conta, já com desconto, abatimento, juros e multa. */
+const VALOR_PAGO =
+  /\b(valor\s+(a\s+pagar|pago|l[ií]quido|cobrado|debitado|total\s+pago|do\s+pagamento)|total\s+(pago|a\s+pagar|debitado))\b/i;
+
 export function lerComprovanteDoTexto(texto: string, hoje: Date = new Date()): ComprovanteDoPdf {
   // O id às vezes quebra de linha no PDF: tenta no texto e, sem achar, no texto sem espaços.
   const pix = ID_PIX.exec(texto) ?? ID_PIX.exec(texto.replace(/\s+/g, ''));
   const linha = procurarLinha(texto, hoje).linha?.linha ?? null;
-  const valorTexto = depoisDe(texto, /\bvalor\b/i);
+  // O que saiu da conta vem antes do valor do título (Sicredi: título 1.021,42, abatimento 167,10, a pagar 854,32).
+  const valorTexto =
+    depoisDe(texto, VALOR_PAGO) ??
+    depoisDe(texto, /\bvalor\b(?!\s+(do|de)\s+(t[ií]tulo|documento|desconto|abatimento|juros|multa))/i) ??
+    depoisDe(texto, /\bvalor\b/i);
   const valorM =
     (valorTexto ? (VALOR.exec(valorTexto) ?? /([\d.]{1,15},\d{2})/.exec(valorTexto)) : null) ??
     VALOR.exec(texto);

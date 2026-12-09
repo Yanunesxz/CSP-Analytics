@@ -72,6 +72,7 @@ import { LancarPix } from './LancarPix';
 import { AdicionarDesconto } from './AdicionarDesconto';
 import { FotosDaConta } from './FotosDaConta';
 import { Lixeira } from './Lixeira';
+import { RelerPagos } from './RelerPagos';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -326,6 +327,12 @@ export default function ContasAPagar() {
                 value={mes ?? lista.resultado.dados?.mes ?? resumo.resultado.dados?.mes ?? ''}
                 onChange={(e) => definir('mes', e.target.value || null)}
               />
+            </div>
+          ) : null}
+          {aba === 'pagos' && podeEditar && DO_BANCO && (mes ?? lista.resultado.dados?.mes) ? (
+            <div className="mkt-filtro">
+              <span className="yn-eyebrow">Valor líquido</span>
+              <RelerPagos mes={(mes ?? lista.resultado.dados?.mes) as string} aoMudar={recarregarTudo} />
             </div>
           ) : null}
           {podeEditar ? (

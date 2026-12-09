@@ -97,7 +97,13 @@ export function EditarBoleto({
     aoExcluir?.(r.dados.code);
   };
   const p = mudancas(antes, campos);
-  const forma = mudancaDaForma(antes, campos);
+  // Conta paga (decisão 0072): a forma não muda mais (o banco recusa); o valor pago é o líquido e muda aqui.
+  const pago = boleto.pagamento === 'paid';
+  const forma = pago ? null : mudancaDaForma(antes, campos);
+  const [valorPago, setValorPago] = useState(() => valorNoCampo(boleto.valorPago));
+  const pagoCentavos = centavosDigitados(valorPago);
+  const pagoRuim = pago && (pagoCentavos === null || pagoCentavos <= 0);
+  const pagoMudou = pago && !pagoRuim && pagoCentavos !== boleto.valorPago;
   // Desconto (decisão 0067): o valor do documento fica; o desconto vai à parte.
   const [desconto, setDesconto] = useState(() => (boleto.desconto ? valorNoCampo(boleto.desconto) : ''));
   const valorCentavos = centavosDigitados(campos.valor);
@@ -105,11 +111,11 @@ export function EditarBoleto({
   const descontoRuim =
     descontoCentavos === null || (valorCentavos !== null && descontoCentavos > valorCentavos);
   const descontoMudou = !descontoRuim && descontoCentavos !== boleto.desconto;
-  const sujo = Object.keys(p).length > 0 || forma !== null || descontoMudou;
+  const sujo = Object.keys(p).length > 0 || forma !== null || descontoMudou || pagoMudou;
 
   const salvar = async () => {
     setTentou(true);
-    if (camposComErro(campos) || !campos.empresa || descontoRuim) return;
+    if (camposComErro(campos) || !campos.empresa || descontoRuim || pagoRuim) return;
     if (!sujo) {
       aoFechar();
       return;
@@ -142,6 +148,14 @@ export function EditarBoleto({
       if (!d.ok) {
         setSalvando(false);
         setErro(d.mensagem);
+        return;
+      }
+    }
+    if (pagoMudou) {
+      const v = await chamar('ap_set_paid', { p_id: boleto.id, p: { paid_cents: pagoCentavos } });
+      if (!v.ok) {
+        setSalvando(false);
+        setErro(v.mensagem);
         return;
       }
     }
@@ -204,6 +218,27 @@ export function EditarBoleto({
               : 'O valor do documento não muda; o comprovante com o valor descontado também liga.'}
         </span>
       </div>
+      {pago ? (
+        <div className="yn-field">
+          <label className="yn-label" htmlFor={`${id}-pago`}>
+            Valor pago (líquido)
+          </label>
+          <input
+            id={`${id}-pago`}
+            className="yn-input"
+            inputMode="decimal"
+            value={valorPago}
+            onChange={(e) => setValorPago(e.target.value)}
+            aria-invalid={(tentou && pagoRuim) || undefined}
+            aria-describedby={`${id}-pago-dica`}
+          />
+          <span id={`${id}-pago-dica`} className={tentou && pagoRuim ? 'yn-error' : 'yn-hint'}>
+            {tentou && pagoRuim
+              ? 'Escreva o valor que saiu da conta, como 854,32.'
+              : 'O que saiu da conta, depois de abatimento e desconto. Menor que o valor e sem desconto: a diferença vira desconto.'}
+          </span>
+        </div>
+      ) : null}
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-obs`}>
           Observações

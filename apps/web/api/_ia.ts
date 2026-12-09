@@ -52,7 +52,9 @@ export const confereComprovante: z.infer<typeof EsquemaDoComprovante> extends Co
 export const INSTRUCOES = `Você lê boletos e comprovantes de pagamento brasileiros para o contas a pagar de uma empresa.
 Copie só o que está escrito no documento. Campo que não aparece ou não dá para ler com certeza fica null: nunca adivinhe.
 - linha_digitavel: os 47 ou 48 números da linha digitável (ou os 44 do código de barras), só dígitos, na ordem impressa.
-- valor_centavos: o valor em centavos, inteiro (R$ 1.523,90 = 152390).
+- valor_centavos: o valor em centavos, inteiro (R$ 1.523,90 = 152390). No boleto, o valor do documento. No comprovante,
+  o valor que saiu da conta: "Valor a pagar", "Valor pago", "Valor líquido", "Total pago" ou "Valor debitado", já com
+  desconto, abatimento, juros e multa. Nunca o "Valor do título" ou "Valor do documento" quando o pago é outro.
 - vencimento e data_pagamento: AAAA-MM-DD.
 - beneficiario e quem_recebeu: o nome de quem recebe o dinheiro, como está escrito.
 - cnpj_beneficiario e cnpj_pagador: só dígitos.

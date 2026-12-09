@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-09, **Contas a Pagar: valor pago sempre líquido** (decisão [0072](docs/decisoes/0072-contas-valor-pago-liquido.md)): leitura do comprovante pega "Valor a pagar/pago/líquido" antes do valor do título; abatimento vira desconto da conta paga; "Reler valores pagos" na aba Pagos; "Valor pago (líquido)" no Editar de conta paga. Migração `20261209270000` (precisa aprovar o `producao`).
 - 2026-12-09, **Contas a Pagar: comprovante lido pela IA e ligação nunca só pelo valor** (decisão [0071](docs/decisoes/0071-contas-comprovante-pela-ia-e-ligar-com-certeza.md)): comprovante sem valor ou data vai para a IA (PDF inteiro, imagem da 1ª página, foto ou print); botão "Reler os sem valor" em Comprovantes; liga só por código de pagamento, ou valor e nome juntos (banco e "Ligar todos"); ações da linha compactas no computador. Migração `20261209260000` (precisa aprovar o `producao`).
 - 2026-12-09, **Contas a Pagar: desconto em %** (decisão [0069](docs/decisoes/0069-contas-desconto-na-linha.md)): "Em R$ · Em %" no Adicionar desconto; "5%" também no Editar e no Lançar Pix. Sem migração.
 - 2026-12-09, **Contas a Pagar: lançar repetido mesmo assim e Lixeira** (decisão [0070](docs/decisoes/0070-contas-repetido-mesmo-assim-e-lixeira.md)): caixa "Lançar mesmo assim" no aviso de boleto já enviado (vai para Com pendência, com o aviso na observação); no envio em massa o repetido vai para Conferir; aba Lixeira (dono e sócio) com Restaurar dos últimos 90 dias. Migração `20261209250000` (precisa aprovar o `producao`).
