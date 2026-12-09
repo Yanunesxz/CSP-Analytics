@@ -41,6 +41,7 @@ import {
   resumoDaApi,
   rotulosDasPendencias,
   type Boleto,
+  type FormaDePagamento,
   type Comprovante,
   type ListaDeContas,
   type RespostaDaLista,
@@ -56,6 +57,7 @@ import { nomeDoMes } from '../vendas-do-mes/textos';
 import { abrirArquivo, chamar } from './acoes';
 import { EditarBoleto } from './EditarBoleto';
 import { EnviarBoleto } from './EnviarBoleto';
+import { terminados, useLote } from './lote';
 import { LeituraPelaIa } from './LeituraPelaIa';
 import {
   AnexarComprovante,
@@ -106,7 +108,9 @@ function useParametros(padrao: Aba) {
   );
   const agendadoUrl = params.get('agendado');
   const agendado: 'sim' | 'nao' | null = agendadoUrl === 'sim' || agendadoUrl === 'nao' ? agendadoUrl : null;
-  return { aba, empresa, mes, agendado, definir };
+  const formaUrl = params.get('forma');
+  const forma: FormaDePagamento | null = formaUrl === 'boleto' || formaUrl === 'pix' ? formaUrl : null;
+  return { aba, empresa, mes, agendado, forma, definir };
 }
 
 /** Uma função do banco no formato `Resultado` das outras telas (carregando, erro, vazio, ok), com `?estado=`. */
@@ -179,7 +183,7 @@ export default function ContasAPagar() {
   const podeConferir = pode(perfil?.role, 'conferir_contas');
   // Quem só envia (o escritório) abre na tela de enviar; quem confere, nos pendentes.
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
-  const { aba, empresa, mes, agendado, definir } = useParametros(padrao);
+  const { aba, empresa, mes, agendado, forma, definir } = useParametros(padrao);
   const irPara = (destino: Aba) => definir('aba', destino === padrao ? null : destino);
   const [janela, setJanela] = useState<'comprovantes' | { anexar: Boleto } | { editar: Boleto } | null>(null);
 
@@ -189,8 +193,9 @@ export default function ContasAPagar() {
     if (empresa) f.company = empresa;
     if (mes) f.month = mes;
     if (agendado && tab !== 'paid' && tab !== 'receipts') f.scheduled = agendado === 'sim' ? 'yes' : 'no';
+    if (forma && tab !== 'receipts') f.method = forma;
     return f;
-  }, [tab, empresa, mes, agendado]);
+  }, [tab, empresa, mes, agendado, forma]);
   const filtrosDoResumo = useMemo(() => {
     const f: Record<string, string> = {};
     if (empresa) f.company = empresa;
@@ -198,10 +203,12 @@ export default function ContasAPagar() {
     return f;
   }, [empresa, mes]);
 
-  const exemploDaLista = useCallback(
-    () => listaDeExemplo(tab ?? 'pending', empresa, agendado),
-    [tab, empresa, agendado],
-  );
+  const exemploDaLista = useCallback(() => {
+    const r = listaDeExemplo(tab ?? 'pending', empresa, agendado);
+    return forma
+      ? { ...r, bills: r.bills.filter((b) => (b.digitable_line ? 'boleto' : 'pix') === forma) }
+      : r;
+  }, [tab, empresa, agendado, forma]);
   const exemploDoResumo = useCallback(() => RESUMO_DE_EXEMPLO, []);
   const lista = useDaApi<RespostaDaLista, ListaDeContas>(
     'ap_list',
@@ -232,10 +239,28 @@ export default function ContasAPagar() {
     ) : undefined;
 
   const contagens = lista.resultado.dados?.contagens;
+  // O lote de boletos segue lendo em segundo plano: fora da aba de enviar, um aviso mostra o andamento.
+  const { lote: loteEmAndamento, rodando: loteRodando } = useLote();
 
   return (
     <>
       <PageHeader grupo="Financeiro" titulo="Contas a Pagar" acao={acao} />
+
+      {loteRodando && loteEmAndamento && aba !== 'enviar' ? (
+        <div className="yn-alert" data-tone="info" role="status">
+          <span className="yn-spinner" aria-hidden="true" />
+          <div>
+            Lendo e salvando boletos: {terminados(loteEmAndamento)} de {loteEmAndamento.length} prontos.{' '}
+            <button
+              className="yn-btn yn-btn--ghost yn-btn--sm"
+              type="button"
+              onClick={() => irPara('enviar')}
+            >
+              Ver andamento
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
         <section className="yn-card mkt-filtros-do-resumo" aria-label="Filtros">
@@ -360,6 +385,8 @@ export default function ContasAPagar() {
                 soPendencias={aba === 'pendencias'}
                 agendado={agendado}
                 aoFiltrarAgendado={(v) => definir('agendado', v)}
+                forma={forma}
+                aoFiltrarForma={(v) => definir('forma', v)}
                 mes={d.mes}
                 contagens={d.contagens}
                 podeEditar={podeEditar}
@@ -454,6 +481,8 @@ function Boletos({
   soPendencias,
   agendado,
   aoFiltrarAgendado,
+  forma,
+  aoFiltrarForma,
   mes,
   contagens,
   podeEditar,
@@ -467,6 +496,8 @@ function Boletos({
   soPendencias: boolean;
   agendado: 'sim' | 'nao' | null;
   aoFiltrarAgendado: (v: 'sim' | 'nao' | null) => void;
+  forma: FormaDePagamento | null;
+  aoFiltrarForma: (v: FormaDePagamento | null) => void;
   mes: string;
   contagens: ListaDeContas['contagens'];
   podeEditar: boolean;
@@ -484,18 +515,36 @@ function Boletos({
     else avisar(sim ? `${b.codigo} marcado como pagamento agendado.` : `${b.codigo} voltou a "a agendar".`);
     aoMudar();
   };
+  // Na área de Pix, copia a chave ou o código copia e cola.
+  const codigoParaCopiar = (b: Boleto): string | null =>
+    b.forma === 'pix' ? b.codigoPix : b.linha ? b.linha.replace(/\D/g, '') : null;
   const copiarCodigo = async (b: Boleto) => {
-    if (!b.linha) return;
+    const codigo = codigoParaCopiar(b);
+    if (!codigo) return;
     try {
-      await navigator.clipboard.writeText(b.linha.replace(/\D/g, ''));
-      avisar(`Código do ${b.codigo} copiado. Cole no app do banco.`);
+      await navigator.clipboard.writeText(codigo);
+      avisar(
+        b.forma === 'pix'
+          ? `Pix do ${b.codigo} copiado. Cole no app do banco, em Pix.`
+          : `Código do ${b.codigo} copiado. Cole no app do banco.`,
+      );
     } catch {
-      avisar('Não deu para copiar. Abra o boleto e copie a linha dele.');
+      avisar('Não deu para copiar. Abra o arquivo e copie o código dele.');
     }
   };
 
   const colunas: Coluna<Boleto>[] = [
-    { chave: 'codigo', titulo: 'Boleto', valor: (b) => b.codigo },
+    {
+      chave: 'codigo',
+      titulo: 'Conta',
+      valor: (b) => `${b.codigo}${b.forma === 'pix' ? ' Pix' : ''}`,
+      render: (b) => (
+        <span className="mkt-actions">
+          {b.codigo}
+          {b.forma === 'pix' ? <span className="yn-chip">Pix</span> : null}
+        </span>
+      ),
+    },
     { chave: 'empresa', titulo: 'Empresa', valor: (b) => rotulo('apCompany', b.empresa) },
     { chave: 'beneficiario', titulo: 'Beneficiário', valor: (b) => b.beneficiario ?? 'A cadastrar' },
     ...(pagos
@@ -606,15 +655,15 @@ function Boletos({
       titulo: 'Arquivos e ações',
       render: (b) => (
         <span className="mkt-actions">
-          {!pagos && b.linha ? (
+          {!pagos && codigoParaCopiar(b) ? (
             <button
               className="yn-btn yn-btn--secondary yn-btn--sm"
               type="button"
-              aria-label={`Copiar código para pagamento do ${b.codigo}`}
+              aria-label={`${b.forma === 'pix' ? 'Copiar Pix' : 'Copiar código para pagamento'} do ${b.codigo}`}
               onClick={() => void copiarCodigo(b)}
             >
               <Copy strokeWidth={1.75} aria-hidden="true" />
-              Copiar código
+              {b.forma === 'pix' ? 'Copiar Pix' : 'Copiar código'}
             </button>
           ) : null}
           {!pagos && podeEditar ? (
@@ -670,6 +719,27 @@ function Boletos({
               ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
               : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
         </p>
+      </div>
+      <div className="yn-segmented" role="group" aria-label="Forma de pagamento">
+        {(
+          [
+            ['boleto', 'Boletos'],
+            ['pix', 'Pix'],
+            [null, 'Todos'],
+          ] as const
+        ).map(([valor, nome]) => (
+          <button
+            key={nome}
+            type="button"
+            aria-pressed={forma === valor}
+            onClick={() => aoFiltrarForma(valor)}
+          >
+            {nome}
+            {!pagos && valor ? (
+              <span className="yn-count">{valor === 'pix' ? contagens.pix : contagens.boletos}</span>
+            ) : null}
+          </button>
+        ))}
       </div>
       {!pagos ? (
         <div className="yn-chips" role="group" aria-label="Filtrar por agendamento">
@@ -929,6 +999,18 @@ function Resumo({ resumo: r }: { resumo: ResumoDasContas }) {
             />
           }
         />
+        {r.porForma.length > 0 ? (
+          <dl className="yn-dl">
+            {r.porForma.map((f) => (
+              <div key={f.forma}>
+                <dt>{f.forma === 'pix' ? 'Pago em Pix' : 'Pago em boleto'}</dt>
+                <dd>
+                  {dinheiro(f.pago)} · {plural(f.boletos, 'conta', 'contas')}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         {r.porEmpresa.length > 1 ? (
           <dl className="yn-dl">
             {r.porEmpresa.map((e) => (

@@ -5,6 +5,7 @@ import {
   centavosDoTexto,
   juntarBoletoDaIa,
   juntarComprovanteDaIa,
+  codigoPixDoTexto,
   lerBoletoDoTexto,
   lerComprovanteDoTexto,
   lerLinhaDigitavel,
@@ -131,6 +132,7 @@ describe('texto do PDF do boleto', () => {
       empresaDoPagador: null,
       vencimento: '2026-12-19',
       valorCentavos: 152390,
+      codigoPix: null,
     });
   });
 
@@ -162,6 +164,7 @@ describe('texto do PDF do boleto', () => {
       empresaDoPagador: null,
       vencimento: null,
       valorCentavos: null,
+      codigoPix: null,
     });
   });
 
@@ -170,6 +173,16 @@ describe('texto do PDF do boleto', () => {
       lerBoletoDoTexto('Nome do Beneficiário/CPF/CNPJ)\n)\nENEL DISTRIBUICAO SAO PAULO', HOJE).beneficiario,
     ).toBe('ENEL DISTRIBUICAO SAO PAULO');
     expect(lerBoletoDoTexto('Beneficiário )\n12.345.678/0001-90', HOJE).beneficiario).toBeNull();
+  });
+
+  it('campo vizinho do beneficiário não vira nome', () => {
+    const texto =
+      'Beneficiário\nAgência / Código do Beneficiário 1234/56789-0\nFRANCISCO TECIDOS LTDA\nNosso número 123';
+    expect(lerBoletoDoTexto(texto, HOJE).beneficiario).toBe('FRANCISCO TECIDOS LTDA');
+    expect(
+      lerBoletoDoTexto('Beneficiário: Local de pagamento: pagável em qualquer banco\nEnel SP', HOJE)
+        .beneficiario,
+    ).toBe('Enel SP');
   });
 
   it('a empresa vem do pagador pelo nome', () => {
@@ -318,5 +331,29 @@ describe('nomes', () => {
     expect(empresaPeloNome('Alune Moda Ltda')).toBe('alune');
     expect(empresaPeloNome('Plumene e Corpo Sensual')).toBeNull();
     expect(empresaPeloNome(null)).toBeNull();
+  });
+});
+
+describe('Pix do documento (área de Pix)', () => {
+  const emv =
+    '00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865406150.005802BR5913FULANO TECIDOS6009SAO PAULO62070503***63041D3D';
+
+  it('acha o copia e cola, mesmo quebrado em linhas', () => {
+    expect(codigoPixDoTexto(`Pague com Pix\n${emv.slice(0, 40)}\n${emv.slice(40)}`)).toBe(emv);
+  });
+
+  it('acha a chave depois de "Chave Pix"', () => {
+    expect(codigoPixDoTexto('Pagamento via PIX\nChave Pix: financeiro@fornecedor.com.br')).toBe(
+      'financeiro@fornecedor.com.br',
+    );
+    expect(codigoPixDoTexto('Chave PIX: 12.345.678/0001-90')).toBe('12345678000190');
+    expect(codigoPixDoTexto('PIX: 123e4567-e12b-12d1-a456-426655440000')).toBe(
+      '123e4567-e12b-12d1-a456-426655440000',
+    );
+  });
+
+  it('sem Pix, nulo; boleto com linha não leva código Pix', () => {
+    expect(codigoPixDoTexto('Chave de acesso da NF 3519 1234')).toBeNull();
+    expect(codigoPixDoTexto('')).toBeNull();
   });
 });

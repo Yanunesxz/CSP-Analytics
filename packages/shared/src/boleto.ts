@@ -356,7 +356,14 @@ export function nomeValido(texto: string | null | undefined): string | null {
   return t;
 }
 
-/** O primeiro nome válido depois do rótulo: no resto da linha ou nas duas linhas de baixo, em cada vez que ele aparece. */
+/**
+ * Campo do boleto que vem colado ao lado do beneficiário e não é nome ("Agência/Código do Beneficiário", "Nosso
+ * número", "Local de pagamento", endereço...). Pedido do dono em 09/12/2026: "tem MUITO nome lendo errado".
+ */
+const OUTRO_CAMPO =
+  /\b(ag[eê]ncia|c[oó]d(igo|\.)|nosso\s*n[uú]mero|vencimento|local\s+de\s+pagamento|pag[aá]vel|data\s+(do|de)|esp[eé]cie|carteira|valor|autentica[cç][aã]o|instru[cç][oõ]es|endere[cç]o|cep|n[uú]mero\s+do\s+documento|uso\s+do\s+banco|aceite|quantidade|desconto|juros|multa|mora|recibo|ficha\s+de\s+compensa[cç][aã]o|linha\s+digit[aá]vel|sacador|avalista|pagador|sacado)\b/i;
+
+/** O primeiro nome válido depois do rótulo: no resto da linha ou nas três linhas de baixo, em cada vez que ele aparece. */
 function nomeDepoisDe(texto: string, rotulos: RegExp): { bruto: string; nome: string } | null {
   const linhas = texto.split(/\r?\n/).map((l) => l.trim());
   for (let i = 0; i < linhas.length; i += 1) {
@@ -367,8 +374,9 @@ function nomeDepoisDe(texto: string, rotulos: RegExp): { bruto: string; nome: st
     const seguintes = linhas
       .slice(i + 1)
       .filter((l) => l.length > 0)
-      .slice(0, 2);
+      .slice(0, 3);
     for (const bruto of [resto, ...seguintes]) {
+      if (OUTRO_CAMPO.test(bruto)) continue;
       const nome = nomeValido(bruto);
       if (nome) return { bruto, nome };
     }
@@ -388,6 +396,33 @@ export interface BoletoDoPdf {
   empresaDoPagador: EmpresaDeConta | null;
   vencimento: string | null;
   valorCentavos: number | null;
+  /** Área de Pix: o código copia e cola (do texto ou do QR) ou a chave Pix escrita no documento. */
+  codigoPix: string | null;
+}
+
+/** O copia e cola do Pix (padrão EMV do Banco Central): começa em 000201, tem br.gov.bcb.pix e fecha no CRC 6304XXXX. */
+const PIX_EMV = /000201[\s\S]{0,600}?br\.gov\.bcb\.pix[\s\S]{0,600}?6304[0-9A-Fa-f]{4}/i;
+const CHAVE_ALEATORIA = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
+
+/**
+ * O Pix do documento: o copia e cola, se houver (sem quebras de linha); senão a chave escrita depois de "Chave Pix"
+ * (CNPJ, CPF, e-mail, telefone ou aleatória). `null` se não achar.
+ */
+export function codigoPixDoTexto(texto: string | null | undefined): string | null {
+  if (!texto) return null;
+  const emv = PIX_EMV.exec(texto.replace(/[\r\n]+/g, ''));
+  if (emv) return emv[0];
+  const depois = depoisDe(texto, /chave\s+pix\s*:?|\bpix\s*:/i);
+  if (!depois || !/pix/i.test(texto)) return null;
+  const aleatoria = CHAVE_ALEATORIA.exec(depois);
+  if (aleatoria) return aleatoria[0];
+  const email = EMAIL.exec(depois);
+  if (email) return email[0];
+  const doc = CNPJ.exec(depois);
+  if (doc) return soDigitos(doc[0]);
+  const digitos = soDigitos(depois.split(/\s{2,}/)[0] ?? '');
+  return digitos.length >= 10 && digitos.length <= 14 ? digitos : null;
 }
 
 const EMPRESA_POR_NOME: readonly (readonly [RegExp, EmpresaDeConta])[] = [
@@ -441,6 +476,7 @@ export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): Boleto
     empresaDoPagador,
     vencimento: linha?.vencimento ?? dataIso(vencTexto ? DATA.exec(vencTexto) : null),
     valorCentavos: linha?.valorCentavos ?? (valorM?.[1] ? centavosDoTexto(valorM[1]) : null),
+    codigoPix: linha ? null : codigoPixDoTexto(texto),
   };
 }
 
@@ -499,6 +535,8 @@ export interface BoletoDaIa {
   pagador: string | null;
   categoria: CategoriaDeConta | null;
   descricao: string | null;
+  /** Área de Pix: o copia e cola ou a chave Pix, como está escrito. Opcional para leituras antigas. */
+  codigo_pix?: string | null;
 }
 
 export interface ComprovanteDaIa {
@@ -542,6 +580,7 @@ export function juntarBoletoDaIa(lido: BoletoDoPdf, ia: BoletoDaIa, hoje: Date =
     empresaDoPagador: lido.empresaDoPagador ?? empresaPeloNome(ia.pagador),
     vencimento: lido.vencimento ?? linha?.vencimento ?? dataDaIa(ia.vencimento),
     valorCentavos: lido.valorCentavos ?? linha?.valorCentavos ?? centavosDaIa(ia.valor_centavos),
+    codigoPix: linha ? null : (lido.codigoPix ?? (ia.codigo_pix?.trim().slice(0, 512) || null)),
   };
 }
 

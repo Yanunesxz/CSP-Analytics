@@ -34,13 +34,37 @@ export async function chamar<T>(funcao: string, argumentos: Record<string, unkno
 }
 
 /** Sobe o arquivo e devolve o caminho. O mesmo caminho nunca é reescrito (o original fica). */
+/**
+ * Foto grande de boleto sobe reduzida (lado maior 2400 px, JPEG): a foto do celular tem 3 a 8 MB e subir era a parte
+ * lenta (pedido do dono em 09/12). Continua legível para conferir. Se não der para reduzir (HEIC fora do Safari),
+ * sobe a original.
+ */
+async function fotoMenor(arquivo: File): Promise<File> {
+  if (arquivo.size < 1_500_000 || typeof createImageBitmap !== 'function') return arquivo;
+  try {
+    const bitmap = await createImageBitmap(arquivo);
+    const escala = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * escala);
+    canvas.height = Math.round(bitmap.height * escala);
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const jpeg = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85));
+    if (!jpeg || jpeg.size >= arquivo.size) return arquivo;
+    return new File([jpeg], arquivo.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return arquivo;
+  }
+}
+
 export async function subirArquivo(
   pasta: 'boletos' | 'comprovantes',
-  arquivo: File,
+  original: File,
   agora: Date = new Date(),
 ): Promise<Gravacao<string>> {
   const cliente = supabase();
   if (!cliente) return SEM_BANCO;
+  const arquivo = pasta === 'boletos' && tipoDoArquivo(original)?.foto ? await fotoMenor(original) : original;
   const tipo = tipoDoArquivo(arquivo);
   if (!tipo) return { ok: false, mensagem: 'Envie o PDF, a foto ou o print (JPG, PNG, WEBP ou HEIC).' };
   const caminho = caminhoDoArquivo(pasta, agora, crypto.randomUUID(), tipo.extensao);

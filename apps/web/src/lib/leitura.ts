@@ -21,3 +21,26 @@ export async function textoDoArquivo(arquivo: File): Promise<TextoLido> {
   if (texto.trim().length >= 20) return { texto, porImagem: false };
   return { texto: await textoDaImagem(await imagemDaPrimeiraPagina(arquivo)), porImagem: true };
 }
+
+interface DetectorDeCodigo {
+  detect(imagem: ImageBitmapSource): Promise<Array<{ rawValue: string }>>;
+}
+type ClasseDoDetector = new (opcoes: { formats: string[] }) => DetectorDeCodigo;
+
+/**
+ * Área de Pix: o copia e cola do QR da foto, pelo leitor de QR do próprio navegador (Chrome no Android e no
+ * computador). Sem o leitor, ou sem QR de Pix, `null`: a IA ou a pessoa completa.
+ */
+export async function pixDoQr(arquivo: File): Promise<string | null> {
+  const Detector = (globalThis as { BarcodeDetector?: ClasseDoDetector }).BarcodeDetector;
+  if (!Detector || typeof createImageBitmap !== 'function') return null;
+  try {
+    const imagem = await createImageBitmap(arquivo);
+    const achados = await new Detector({ formats: ['qr_code'] }).detect(imagem);
+    imagem.close();
+    const pix = achados.find((a) => /^000201/.test(a.rawValue) && /br\.gov\.bcb\.pix/i.test(a.rawValue));
+    return pix ? pix.rawValue.slice(0, 512) : null;
+  } catch {
+    return null;
+  }
+}

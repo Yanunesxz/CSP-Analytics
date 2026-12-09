@@ -45,7 +45,13 @@ export interface Boleto {
   pendencias: Pendencia[];
   /** Quando alguém marcou "Pagamento agendado" (o boleto segue em aberto até o comprovante). */
   agendadoEm: string | null;
+  /** Área de Pix (09/12): sem linha nem código de barras é Pix; a pessoa pode trocar à mão. */
+  forma: FormaDePagamento;
+  /** Chave Pix ou código copia e cola. */
+  codigoPix: string | null;
 }
+
+export type FormaDePagamento = 'boleto' | 'pix';
 
 export type Pendencia = 'beneficiary' | 'amount' | 'due_on' | 'line' | 'similar';
 
@@ -97,6 +103,9 @@ export interface ListaDeContas {
     aConferir: number;
     comPendencia: number;
     agendados: number;
+    /** Em aberto, por forma. */
+    pix: number;
+    boletos: number;
   };
 }
 
@@ -125,6 +134,8 @@ interface LinhaBoleto {
   receipt_file_path: string | null;
   issues?: Pendencia[];
   scheduled_at?: string | null;
+  payment_method?: FormaDePagamento;
+  pix_code?: string | null;
 }
 
 interface LinhaComprovante {
@@ -161,6 +172,8 @@ export interface RespostaDaLista {
     receipts_to_review: number;
     issues?: number;
     scheduled?: number;
+    pix?: number;
+    boleto?: number;
   };
 }
 
@@ -192,6 +205,8 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       arquivoDoComprovante: b.receipt_file_path,
       pendencias: b.issues ?? [],
       agendadoEm: b.scheduled_at ?? null,
+      forma: b.payment_method ?? (b.digitable_line ? 'boleto' : 'pix'),
+      codigoPix: b.pix_code ?? null,
     })),
     comprovantes: r.receipts.map((c) => ({
       id: c.id,
@@ -221,6 +236,8 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       aConferir: r.counts.receipts_to_review,
       comPendencia: r.counts.issues ?? 0,
       agendados: r.counts.scheduled ?? 0,
+      pix: r.counts.pix ?? 0,
+      boletos: r.counts.boleto ?? 0,
     },
   };
 }
@@ -232,6 +249,8 @@ export interface ResumoDasContas {
   juros: number;
   descontos: number;
   porEmpresa: Array<{ empresa: EmpresaDeConta; pago: number; boletos: number }>;
+  /** Pago no mês em boleto e em Pix (área de Pix). */
+  porForma: Array<{ forma: FormaDePagamento; pago: number; boletos: number }>;
   porCategoria: Array<{
     empresa: EmpresaDeConta;
     categoria: CategoriaDeConta;
@@ -257,6 +276,7 @@ export interface RespostaDoResumo {
   interest_cents: number;
   discount_cents: number;
   by_company: Array<{ company: EmpresaDeConta; paid_cents: number; paid_bills: number }>;
+  by_method?: Array<{ method: FormaDePagamento; paid_cents: number; paid_bills: number }>;
   by_category: Array<{
     company: EmpresaDeConta;
     category: CategoriaDeConta;
@@ -282,6 +302,11 @@ export function resumoDaApi(r: RespostaDoResumo): ResumoDasContas {
     juros: r.interest_cents,
     descontos: r.discount_cents,
     porEmpresa: r.by_company.map((e) => ({ empresa: e.company, pago: e.paid_cents, boletos: e.paid_bills })),
+    porForma: (r.by_method ?? []).map((f) => ({
+      forma: f.method,
+      pago: f.paid_cents,
+      boletos: f.paid_bills,
+    })),
     porCategoria: r.by_category.map((c) => ({
       empresa: c.company,
       categoria: c.category,

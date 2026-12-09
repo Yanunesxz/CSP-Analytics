@@ -131,6 +131,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'mkt.ap_auto_link(uuid)',
       'mkt.ap_bill_issues(mkt.ap_bills)',
       'mkt.ap_file_exists(text)',
+      'mkt.ap_issues_of(mkt.ap_bills)',
       'mkt.ap_name_key(text)',
       'mkt.ap_open_candidates(uuid)',
       'mkt.ap_parse_bill(jsonb,mkt.ap_bills)',
@@ -173,6 +174,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
     [
       'private.action_progress(uuid,mkt.action_status)',
       'private.ap_bills_only_brand()',
+      'private.ap_bills_payment_method()',
       'private.append_only()',
       'private.campaigns_managed_by_audit()',
       'private.campaigns_managed_by_guard()',
