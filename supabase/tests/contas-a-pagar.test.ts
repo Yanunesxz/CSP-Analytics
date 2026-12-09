@@ -855,3 +855,65 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 });
+
+describe('sócio de uma empresa só (decisão 0062)', () => {
+  const ALVARO = '00000000-0000-4000-8000-0000000000c2';
+  it('vê e grava só a Plumene, nos números e nas contas; o resto é recusado no banco', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 3);
+      await s.exec(`
+        insert into mkt.invitations (email_normalized, display_name, role, invited_by, expires_at)
+        values ('socio.plumene@example.com', 'Sócio Plumene', 'partner', '${DONO}', now() + interval '7 days');
+        insert into auth.users (id, email, invited_at) values ('${ALVARO}', 'socio.plumene@example.com', now());
+        update mkt.profiles set only_brand = 'plumene' where id = '${ALVARO}';
+        insert into storage.objects (bucket_id, name, owner)
+        values ('contas-a-pagar', 'boletos/2026/12/00000000-0000-4000-8000-0000000000a9.pdf', '${ALVARO}');
+      `);
+      await s.como(usuario(DONO));
+      const cs = await boleto(s, { file_path: ARQ('boletos', 1), company: 'cs', amount_cents: 1000 });
+      const pl = await boleto(s, { file_path: ARQ('boletos', 2), company: 'plumene', amount_cents: 2000 });
+
+      await s.como(usuario(ALVARO));
+      expect(await s.valor(`select api.my_only_brand()::text`)).toBe('plumene');
+      // Números: a marca pedida vira a dele.
+      expect(
+        await s.valor(
+          `select (mkt.parse_filters('{"brand": "cs"}')).brand_id = (select id from mkt.brands where code = 'plumene')`,
+        ),
+      ).toBe(true);
+      // Contas: pedir a Corpo Sensual devolve só a Plumene.
+      type L = { bills: { code: string }[] };
+      const lista = await s.valor<L>(`select api.ap_list('{"tab": "pending", "company": "cs"}')`);
+      expect(lista.bills.map((b) => b.code)).toEqual([pl.code]);
+      // Gravar, mudar ou apagar boleto de outra empresa: recusado.
+      const outra = await s.erro('PT403', `select api.ap_create_bill($1)`, [
+        JSON.stringify({ company: 'cs', file_path: ARQ('boletos', 3) }),
+      ]);
+      expect(outra.message).toBe('CAP-403');
+      expect((await s.erro('PT403', `select api.ap_mark_scheduled($1, true)`, [cs.id])).message).toBe(
+        'CAP-403',
+      );
+      await s.valor(`select api.ap_mark_scheduled($1, true)`, [pl.id]);
+      // Arquivo: o boleto dele abre, o da outra empresa não, e o que ele acabou de subir abre.
+      expect(await s.valor(`select mkt.ap_file_allowed($1)`, [ARQ('boletos', 2)])).toBe(true);
+      expect(await s.valor(`select mkt.ap_file_allowed($1)`, [ARQ('boletos', 1)])).toBe(false);
+      expect(
+        await s.valor(
+          `select mkt.ap_file_allowed('boletos/2026/12/00000000-0000-4000-8000-0000000000a9.pdf')`,
+        ),
+      ).toBe(true);
+      // O comprovante que ele sobe só liga sozinho a boleto da Plumene.
+      const c = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        paid_on: '2026-12-09',
+        amount_cents: 1000,
+      });
+      expect(c.bill_code).toBeNull();
+
+      // Quem não tem empresa única segue vendo tudo.
+      await s.como(usuario(DONO));
+      const tudo = await s.valor<L>(`select api.ap_list('{"tab": "pending"}')`);
+      expect(tudo.bills.map((b) => b.code).sort()).toEqual([cs.code, pl.code].sort());
+    });
+  });
+});

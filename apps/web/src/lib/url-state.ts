@@ -9,6 +9,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Brand, LeadSource, Platform } from '@csp-mkt/shared';
+import { useSessao } from './auth';
 import type { Periodo } from './periodo';
 
 export type Marca = Brand | 'todas';
@@ -192,7 +193,13 @@ export interface UsoDeFiltros {
 export function useFiltros(): UsoDeFiltros {
   const [params, setParams] = useSearchParams();
 
-  const filtros = useMemo(() => lerFiltros(params, lerMemoria()), [params]);
+  const { perfil } = useSessao();
+  const unica = perfil?.onlyBrand ?? null;
+  // Sócio de uma empresa só (decisão 0062): a marca dele vale sempre; o banco já filtra do mesmo jeito.
+  const filtros = useMemo(() => {
+    const f = lerFiltros(params, lerMemoria());
+    return unica ? { ...f, marca: unica } : f;
+  }, [params, unica]);
 
   const definir = useCallback(
     (parcial: Partial<Filtros>) => {

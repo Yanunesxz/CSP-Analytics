@@ -59,6 +59,10 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
   [TELA, Object.values(FUNCOES_DE_TELA).map((f) => f.assinatura)],
   // mkt: a Visão geral de antes da migração 18, que a api.kpi_overview chama (security invoker), só a tela.
   [TELA, ['mkt.kpi_overview_base(jsonb)']],
+  // mkt: a política de leitura do bucket contas-a-pagar chama, com a sessão de quem abre (decisão 0062).
+  [TELA, ['mkt.ap_file_allowed(text)']],
+  // authz: a marca única da sessão, que o filtro dos números (mkt.parse_filters) lê em todo lugar (decisão 0062).
+  [FORMULAS, ['authz.only_brand()']],
   // authz: as que as políticas chamam.
   [
     TELA,
@@ -168,6 +172,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
     NINGUEM,
     [
       'private.action_progress(uuid,mkt.action_status)',
+      'private.ap_bills_only_brand()',
       'private.append_only()',
       'private.campaigns_managed_by_audit()',
       'private.campaigns_managed_by_guard()',

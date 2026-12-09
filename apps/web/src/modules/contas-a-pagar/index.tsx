@@ -31,6 +31,7 @@ import {
   type EmpresaDeConta,
   type SituacaoNoSistema,
 } from '@csp-mkt/shared';
+import { empresasPermitidas } from './empresas';
 import { PageHeader } from '../../components/layout/pagina';
 import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../components/ui';
 import {
@@ -47,7 +48,7 @@ import {
   type ResumoDasContas,
 } from '../../data/queries/contas';
 import type { Resultado } from '../../data/store';
-import { modoDeAcesso, useSessao } from '../../lib/auth';
+import { marcaUnicaAtual, modoDeAcesso, useSessao } from '../../lib/auth';
 import { data, dinheiro, plural, VAZIO } from '../../lib/format';
 import { codigoDoErro, supabase } from '../../lib/supabase';
 import { useFiltros } from '../../lib/url-state';
@@ -82,9 +83,12 @@ function useParametros(padrao: Aba) {
   const [params, setParams] = useSearchParams();
   const aba = (ABAS.find((a) => a.codigo === params.get('aba'))?.codigo ?? padrao) as Aba;
   const empresaUrl = params.get('empresa');
-  const empresa = (EMPRESAS_DE_CONTAS as readonly string[]).includes(empresaUrl ?? '')
-    ? (empresaUrl as EmpresaDeConta)
-    : null;
+  // Sócio de uma empresa só (decisão 0062): a dele vale sempre.
+  const empresa =
+    marcaUnicaAtual() ??
+    ((EMPRESAS_DE_CONTAS as readonly string[]).includes(empresaUrl ?? '')
+      ? (empresaUrl as EmpresaDeConta)
+      : null);
   const mesUrl = params.get('mes');
   const mes = mesUrl && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesUrl) ? mesUrl : null;
   const definir = useCallback(
@@ -245,8 +249,8 @@ export default function ContasAPagar() {
               value={empresa ?? ''}
               onChange={(e) => definir('empresa', e.target.value || null)}
             >
-              <option value="">As quatro</option>
-              {EMPRESAS_DE_CONTAS.map((e) => (
+              {marcaUnicaAtual() ? null : <option value="">As quatro</option>}
+              {empresasPermitidas().map((e) => (
                 <option key={e} value={e}>
                   {rotulo('apCompany', e)}
                 </option>

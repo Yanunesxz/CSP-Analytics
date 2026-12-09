@@ -8,7 +8,7 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import type { Profile, Role } from '@csp-mkt/shared';
+import type { Brand, Profile, Role } from '@csp-mkt/shared';
 import { supabase, temSupabase } from './supabase';
 
 export { temSupabase };
@@ -102,7 +102,12 @@ async function lerPerfil(): Promise<void> {
     return;
   }
   const linha = (Array.isArray(data) ? data[0] : data) as LinhaDoPerfil | undefined;
-  const perfil = perfilDaLinha(linha);
+  let perfil = perfilDaLinha(linha);
+  if (perfil) {
+    // Sócio de uma empresa só (decisão 0062): o banco já filtra; a tela só fixa a marca e a empresa.
+    const { data: unica } = await cliente.rpc('my_only_brand');
+    perfil = { ...perfil, onlyBrand: (unica as Brand | null) ?? null };
+  }
   mudar({ perfil, carregando: false, semAcesso: perfil === null, erro: null });
 }
 
@@ -148,6 +153,11 @@ async function sair(): Promise<void> {
 function tentarDeNovo(): void {
   mudar({ ...estado, carregando: true, erro: null });
   void lerPerfil();
+}
+
+/** A marca e empresa únicas de quem está logado (decisão 0062), ou null. */
+export function marcaUnicaAtual(): Brand | null {
+  return estado.perfil?.onlyBrand ?? null;
 }
 
 export function useSessao(): Sessao {

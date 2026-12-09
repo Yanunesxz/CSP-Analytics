@@ -17,6 +17,8 @@ import {
   type BoletoDaIa,
   type EmpresaDeConta,
 } from '@csp-mkt/shared';
+import { empresasPermitidas } from './empresas';
+import { marcaUnicaAtual } from '../../lib/auth';
 import {
   ARQUIVOS_ACEITOS,
   centavosDigitados,
@@ -36,6 +38,8 @@ import { VerArquivo } from './VerArquivo';
 const EMPRESA_GUARDADA = 'contas-empresa';
 
 function empresaGuardada(): EmpresaDeConta | '' {
+  const unica = marcaUnicaAtual();
+  if (unica) return unica;
   try {
     const e = localStorage.getItem(EMPRESA_GUARDADA);
     return (EMPRESAS_DE_CONTAS as readonly string[]).includes(e ?? '') ? (e as EmpresaDeConta) : '';
@@ -132,7 +136,7 @@ export async function lerUmBoleto(
   }
   const campos: Campos = {
     ...VAZIOS,
-    empresa: preenchido.empresa ?? '',
+    empresa: marcaUnicaAtual() ?? preenchido.empresa ?? '',
     categoria: preenchido.categoria ?? '',
     beneficiario: preenchido.beneficiario ?? '',
     documento: preenchido.documento ?? '',
@@ -721,7 +725,7 @@ export function EnviarBoleto({
                     aria-describedby={faltaEmpresa ? `${id}-empresa-erro` : `${id}-empresa-dica`}
                   >
                     <option value="">Escolha</option>
-                    {EMPRESAS_DE_CONTAS.map((e) => (
+                    {empresasPermitidas().map((e) => (
                       <option key={e} value={e}>
                         {rotulo('apCompany', e)}
                       </option>

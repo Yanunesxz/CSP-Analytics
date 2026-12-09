@@ -210,4 +210,6 @@ export interface Profile {
   name: string;
   email: string;
   role: Role;
+  /** Marca e empresa únicas (sócio de uma empresa só, decisão 0062); sem ela, vê todas. */
+  onlyBrand?: Brand | null;
 }
