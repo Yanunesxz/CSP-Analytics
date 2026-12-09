@@ -5,16 +5,18 @@
  */
 
 import { useId, useState } from 'react';
-import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
+import { descontoDigitado, valorNoCampo, type Boleto } from '../../data/queries/contas';
 import { dinheiro } from '../../lib/format';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar } from './acoes';
 
-/** Erro do desconto digitado, ou `null` quando dá para gravar ('' = tirar o desconto). */
+/** Erro do desconto digitado (em R$ ou com %), ou `null` quando dá para gravar ('' = tirar o desconto). */
 export function erroDoDesconto(digitado: string, valor: number | null): string | null {
   if (!digitado.trim()) return null;
-  const c = centavosDigitados(digitado);
-  if (c === null || c < 0) return 'Escreva o desconto como 50,00.';
+  if (digitado.includes('%') && valor === null) return 'Sem o valor da conta não dá para calcular a %.';
+  const c = descontoDigitado(digitado, valor);
+  if (c === null || c < 0)
+    return digitado.includes('%') ? 'Escreva a % como 5 ou 2,5 (até 100).' : 'Escreva o desconto como 50,00.';
   if (valor !== null && c > valor) return 'O desconto não pode passar do valor.';
   return null;
 }
@@ -30,13 +32,16 @@ export function AdicionarDesconto({
 }) {
   const id = useId();
   const [desconto, setDesconto] = useState(() => (boleto.desconto ? valorNoCampo(boleto.desconto) : ''));
+  // Em R$ ou em % do valor (pedido do dono: "desconto tem que fazer cálculo por % também").
+  const [emPorcento, setEmPorcento] = useState(false);
+  const digitado = emPorcento && desconto.trim() ? `${desconto}%` : desconto;
   const [obs, setObs] = useState(boleto.obsDoDesconto ?? '');
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const erroDoCampo = erroDoDesconto(desconto, boleto.valor);
-  const centavos = desconto.trim() ? (centavosDigitados(desconto) ?? 0) : 0;
+  const erroDoCampo = erroDoDesconto(digitado, boleto.valor);
+  const centavos = desconto.trim() ? (descontoDigitado(digitado, boleto.valor) ?? 0) : 0;
   const sujo = centavos !== boleto.desconto || obs.trim() !== (boleto.obsDoDesconto ?? '');
 
   const salvar = async () => {
@@ -72,9 +77,30 @@ export function AdicionarDesconto({
         </button>
       }
     >
+      <div className="yn-segmented" role="group" aria-label="Desconto em">
+        {(
+          [
+            [false, 'Em R$'],
+            [true, 'Em %'],
+          ] as const
+        ).map(([v, texto]) => (
+          <button
+            key={texto}
+            type="button"
+            aria-pressed={emPorcento === v}
+            onClick={() => {
+              if (emPorcento === v) return;
+              setEmPorcento(v);
+              setDesconto('');
+            }}
+          >
+            {texto}
+          </button>
+        ))}
+      </div>
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-desconto`}>
-          Desconto (R$)
+          {emPorcento ? 'Desconto (%)' : 'Desconto (R$)'}
         </label>
         <input
           id={`${id}-desconto`}
@@ -90,7 +116,7 @@ export function AdicionarDesconto({
           {tentou && erroDoCampo
             ? erroDoCampo
             : boleto.valor !== null && centavos && !erroDoCampo
-              ? `Valor ${dinheiro(boleto.valor)}; a pagar: ${dinheiro(boleto.valor - centavos)}.`
+              ? `${emPorcento ? `${desconto.trim()}% = ${dinheiro(centavos)}. ` : ''}Valor ${dinheiro(boleto.valor)}; a pagar: ${dinheiro(boleto.valor - centavos)}.`
               : 'Em branco tira o desconto. O valor do documento não muda.'}
         </span>
       </div>

@@ -8,7 +8,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { rotulo, type EmpresaDeConta } from '@csp-mkt/shared';
 import { empresasPermitidas } from './empresas';
-import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
+import { centavosDigitados, descontoDigitado, valorNoCampo, type Boleto } from '../../data/queries/contas';
 import { dinheiro } from '../../lib/format';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar } from './acoes';
@@ -100,8 +100,8 @@ export function EditarBoleto({
   const forma = mudancaDaForma(antes, campos);
   // Desconto (decisão 0067): o valor do documento fica; o desconto vai à parte.
   const [desconto, setDesconto] = useState(() => (boleto.desconto ? valorNoCampo(boleto.desconto) : ''));
-  const descontoCentavos = desconto.trim() ? centavosDigitados(desconto) : 0;
   const valorCentavos = centavosDigitados(campos.valor);
+  const descontoCentavos = desconto.trim() ? descontoDigitado(desconto, valorCentavos) : 0;
   const descontoRuim =
     descontoCentavos === null || (valorCentavos !== null && descontoCentavos > valorCentavos);
   const descontoMudou = !descontoRuim && descontoCentavos !== boleto.desconto;
@@ -185,7 +185,7 @@ export function EditarBoleto({
       <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-desconto`}>
-          Desconto (R$)
+          Desconto (R$ ou %)
         </label>
         <input
           id={`${id}-desconto`}
@@ -198,7 +198,7 @@ export function EditarBoleto({
         />
         <span id={`${id}-desconto-dica`} className={descontoRuim ? 'yn-error' : 'yn-hint'}>
           {descontoRuim
-            ? 'O desconto não pode passar do valor. Escreva como 50,00.'
+            ? 'O desconto não pode passar do valor. Escreva como 50,00 ou 5%.'
             : valorCentavos !== null && descontoCentavos
               ? `O valor fica ${dinheiro(valorCentavos)}; a pagar: ${dinheiro(valorCentavos - descontoCentavos)}.`
               : 'O valor do documento não muda; o comprovante com o valor descontado também liga.'}

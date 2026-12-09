@@ -15,3 +15,6 @@
   o próximo.
 - Migração `20261209240000_contas_desconto_observacao.sql` (`api.ap_set_discount` aceita `discount_note`;
   `api.ap_list` devolve).
+- Desconto em % (pedido do dono em 09/12: "desconto tem que fazer cálculo por % também"): na janela "Adicionar
+  desconto", a escolha "Em R$ · Em %"; no Editar e no Lançar Pix, basta escrever "5%". A tela calcula sobre o valor da
+  conta, arredonda ao centavo e grava em centavos (o banco não muda). Sem valor na conta, a % não é aceita.
