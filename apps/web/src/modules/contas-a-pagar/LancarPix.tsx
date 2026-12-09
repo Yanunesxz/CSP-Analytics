@@ -12,6 +12,7 @@ import { marcaUnicaAtual } from '../../lib/auth';
 import {
   ARQUIVO_ACEITO,
   centavosDigitados,
+  descontoDigitado,
   tipoDoArquivo,
   type NomeConhecido,
 } from '../../data/queries/contas';
@@ -40,7 +41,7 @@ export function faltaNoPix(c: CamposDoPix): string[] {
   if (!c.beneficiario.trim()) falta.push('beneficiário');
   const valor = centavosDigitados(c.valor);
   if (valor === null) falta.push('valor');
-  const desconto = c.desconto.trim() ? centavosDigitados(c.desconto) : 0;
+  const desconto = c.desconto.trim() ? descontoDigitado(c.desconto, valor) : 0;
   if (desconto === null || (valor !== null && desconto > valor)) falta.push('desconto');
   return falta;
 }
@@ -128,7 +129,9 @@ export function LancarPix({
       setErro(r.mensagem);
       return;
     }
-    const desconto = campos.desconto.trim() ? centavosDigitados(campos.desconto) : 0;
+    const desconto = campos.desconto.trim()
+      ? descontoDigitado(campos.desconto, centavosDigitados(campos.valor))
+      : 0;
     if (desconto) {
       const d = await chamar('ap_set_discount', { p_id: r.dados.id, p: { discount_cents: desconto } });
       if (!d.ok) {
@@ -252,7 +255,7 @@ export function LancarPix({
         </div>
         <div className="yn-field">
           <label className="yn-label" htmlFor={`${id}-desconto`}>
-            Desconto (R$, opcional)
+            Desconto (R$ ou %, opcional)
           </label>
           <input
             id={`${id}-desconto`}
@@ -263,7 +266,7 @@ export function LancarPix({
             aria-invalid={(tentou && falta.includes('desconto')) || undefined}
           />
           {tentou && falta.includes('desconto') ? (
-            <span className="yn-error">O desconto não pode passar do valor.</span>
+            <span className="yn-error">O desconto não pode passar do valor. Escreva como 50,00 ou 5%.</span>
           ) : (
             <span className="yn-hint">O valor fica como está; o desconto vai à parte.</span>
           )}

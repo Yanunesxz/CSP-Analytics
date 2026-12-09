@@ -416,6 +416,18 @@ export function centavosDigitados(texto: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/**
+ * Desconto digitado em reais ("50,00") ou em porcentagem ("5%", "2,5 %") sobre o valor da conta (pedido do dono:
+ * "desconto tem que fazer cálculo por % também"). Devolve centavos, arredondados ao centavo; `null` quando não dá
+ * para entender, quando a % passa de 100 ou quando é % e a conta ainda não tem valor.
+ */
+export function descontoDigitado(texto: string, valor: number | null): number | null {
+  if (!texto.includes('%')) return centavosDigitados(texto);
+  const base = centavosDigitados(texto.replace('%', ''));
+  if (base === null || base > 10000 || valor === null) return null;
+  return Math.round((valor * base) / 10000);
+}
+
 /** Centavos no campo de digitar: "1.234,56". */
 export function valorNoCampo(cents: number | null): string {
   if (cents === null) return '';
