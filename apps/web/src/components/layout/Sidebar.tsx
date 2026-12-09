@@ -169,7 +169,7 @@ export function Sidebar({ recolhido, aoRecolher, aoNavegar, aoEscolherMarca }: S
       </div>
 
       {/* A marca só filtra números de marketing: quem não os vê (o Financeiro) não tem o seletor. */}
-      {pode(perfil?.role, 'ver_numeros') || modo !== 'supabase' ? (
+      {(pode(perfil?.role, 'ver_numeros') || modo !== 'supabase') && !perfil?.onlyBrand ? (
         <details
           className="yn-menu yn-menu--block"
           open={contextoAberto}

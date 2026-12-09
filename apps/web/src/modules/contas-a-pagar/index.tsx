@@ -8,7 +8,17 @@
  * O financeiro não vê número de marketing; só o dono confere o vínculo duvidoso. Pago só com comprovante.
  */
 
-import { CalendarCheck, Copy, FileText, Inbox, Paperclip, Pencil, Receipt, Upload } from 'lucide-react';
+import {
+  CalendarCheck,
+  Copy,
+  FileText,
+  Inbox,
+  Paperclip,
+  Pencil,
+  Receipt,
+  Upload,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -21,6 +31,7 @@ import {
   type EmpresaDeConta,
   type SituacaoNoSistema,
 } from '@csp-mkt/shared';
+import { empresasPermitidas } from './empresas';
 import { PageHeader } from '../../components/layout/pagina';
 import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../components/ui';
 import {
@@ -37,7 +48,7 @@ import {
   type ResumoDasContas,
 } from '../../data/queries/contas';
 import type { Resultado } from '../../data/store';
-import { modoDeAcesso, useSessao } from '../../lib/auth';
+import { marcaUnicaAtual, modoDeAcesso, useSessao } from '../../lib/auth';
 import { data, dinheiro, plural, VAZIO } from '../../lib/format';
 import { codigoDoErro, supabase } from '../../lib/supabase';
 import { useFiltros } from '../../lib/url-state';
@@ -72,9 +83,12 @@ function useParametros(padrao: Aba) {
   const [params, setParams] = useSearchParams();
   const aba = (ABAS.find((a) => a.codigo === params.get('aba'))?.codigo ?? padrao) as Aba;
   const empresaUrl = params.get('empresa');
-  const empresa = (EMPRESAS_DE_CONTAS as readonly string[]).includes(empresaUrl ?? '')
-    ? (empresaUrl as EmpresaDeConta)
-    : null;
+  // Sócio de uma empresa só (decisão 0062): a dele vale sempre.
+  const empresa =
+    marcaUnicaAtual() ??
+    ((EMPRESAS_DE_CONTAS as readonly string[]).includes(empresaUrl ?? '')
+      ? (empresaUrl as EmpresaDeConta)
+      : null);
   const mesUrl = params.get('mes');
   const mes = mesUrl && /^\d{4}-(0[1-9]|1[0-2])$/.test(mesUrl) ? mesUrl : null;
   const definir = useCallback(
@@ -235,8 +249,8 @@ export default function ContasAPagar() {
               value={empresa ?? ''}
               onChange={(e) => definir('empresa', e.target.value || null)}
             >
-              <option value="">As quatro</option>
-              {EMPRESAS_DE_CONTAS.map((e) => (
+              {marcaUnicaAtual() ? null : <option value="">As quatro</option>}
+              {empresasPermitidas().map((e) => (
                 <option key={e} value={e}>
                   {rotulo('apCompany', e)}
                 </option>
@@ -723,6 +737,16 @@ function Comprovantes({
 }) {
   const { avisar } = useToast();
   const [gravando, setGravando] = useState<string | null>(null);
+  // Excluir o comprovante repetido (pedido do dono): confirmação na própria linha; a cópia fica guardada no banco.
+  const [excluindo, setExcluindo] = useState<string | null>(null);
+  const excluir = async (c: Comprovante) => {
+    setGravando(c.id);
+    const r = await chamar('ap_delete_receipt', { p_id: c.id });
+    setGravando(null);
+    setExcluindo(null);
+    avisar(r.ok ? `${c.codigo} excluído.` : r.mensagem);
+    aoMudar();
+  };
 
   const ligar = async (c: Comprovante, boleto: { id: string; codigo: string }) => {
     setGravando(c.id);
@@ -805,6 +829,38 @@ function Comprovantes({
           )}
           <div className="yn-decision__actions">
             <BotaoArquivo caminho={c.arquivo} rotulo="Ver comprovante" />
+            {podeConferir ? (
+              excluindo === c.id ? (
+                <>
+                  <span className="text-sm">Excluir o {c.codigo}?</span>
+                  <button
+                    className="yn-btn yn-btn--secondary yn-btn--sm"
+                    type="button"
+                    onClick={() => setExcluindo(null)}
+                  >
+                    Manter
+                  </button>
+                  <button
+                    className="yn-btn yn-btn--danger yn-btn--sm"
+                    type="button"
+                    disabled={gravando === c.id}
+                    aria-busy={gravando === c.id}
+                    onClick={() => void excluir(c)}
+                  >
+                    Excluir {c.codigo}
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="yn-btn yn-btn--ghost yn-btn--sm"
+                  type="button"
+                  onClick={() => setExcluindo(c.id)}
+                >
+                  <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Excluir
+                </button>
+              )
+            ) : null}
             {!podeConferir ? (
               <span className="yn-muted text-sm">O dono confere e escolhe o boleto.</span>
             ) : null}

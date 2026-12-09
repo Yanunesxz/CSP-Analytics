@@ -6,7 +6,8 @@
 
 import { Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { EMPRESAS_DE_CONTAS, rotulo, type EmpresaDeConta } from '@csp-mkt/shared';
+import { rotulo, type EmpresaDeConta } from '@csp-mkt/shared';
+import { empresasPermitidas } from './empresas';
 import { centavosDigitados, valorNoCampo, type Boleto } from '../../data/queries/contas';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar } from './acoes';
@@ -133,7 +134,7 @@ export function EditarBoleto({
             value={campos.empresa}
             onChange={(e) => setCampos((c) => ({ ...c, empresa: e.target.value as EmpresaDeConta }))}
           >
-            {EMPRESAS_DE_CONTAS.map((e) => (
+            {empresasPermitidas().map((e) => (
               <option key={e} value={e}>
                 {rotulo('apCompany', e)}
               </option>

@@ -29,3 +29,11 @@
 - Limpeza única dos repetidos já enviados (sem boleto, mesma linha, ou mesmo nome de arquivo e valor, ou mesmo dia,
   valor e recebedor; fica o ligado ou o mais antigo), com cópia em `mkt.ap_deleted_receipts`. Os agendamentos
   parados em "A conferir" passam pela ligação de novo. Migração `20261209150000_contas_agendamento_e_limpeza.sql`.
+
+## Complemento 2 de 2026-12-09 (pedidos do dono: comprovante sem data e valor que não ligava; "comprovante 0001 e 0002 tem o mesmo boleto")
+
+- Ligar à mão o comprovante que a leitura não completou: o valor vem do boleto e a data do dia do envio, com nota no
+  comprovante.
+- Excluir comprovante (`api.ap_delete_receipt`, quem confere), com cópia em `mkt.ap_deleted_receipts`; o boleto só
+  volta a pendente se ficar sem comprovante. Limpeza única: dois comprovantes do mesmo tipo no mesmo boleto, fica o
+  mais antigo. Migração `20261209160000_contas_ligar_sem_leitura.sql`.

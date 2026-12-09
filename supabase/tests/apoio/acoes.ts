@@ -112,6 +112,7 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.delete_saved_filter(uuid)',
     chamada: `select api.delete_saved_filter('${ZERO}')`,
   },
+  my_only_brand: { assinatura: 'api.my_only_brand()', chamada: 'select api.my_only_brand()' },
   my_profile: { assinatura: 'api.my_profile()', chamada: 'select * from api.my_profile()' },
   list_sellers: { assinatura: 'api.list_sellers()', chamada: 'select * from api.list_sellers()' },
   set_sales_rep_nickname: {
@@ -131,6 +132,10 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
   ap_delete_bill: {
     assinatura: 'api.ap_delete_bill(uuid,timestamp with time zone)',
     chamada: `select api.ap_delete_bill('${ZERO}', '${ANTIGO}')`,
+  },
+  ap_delete_receipt: {
+    assinatura: 'api.ap_delete_receipt(uuid)',
+    chamada: `select api.ap_delete_receipt('${ZERO}')`,
   },
   ap_add_receipt: { assinatura: 'api.ap_add_receipt(jsonb)', chamada: `select api.ap_add_receipt('{}')` },
   ap_link_receipt: {
