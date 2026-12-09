@@ -101,6 +101,26 @@ describe('boletos', () => {
         }),
       ]);
       expect([dup.message, dup.detail]).toEqual(['CAP-409', b.code]);
+      // "Lançar mesmo assim" (decisão 0070): entra, avisa na observação e cai em "Com pendência".
+      const forcado = await s.valor<{ code: string }>(`select api.ap_create_bill($1)`, [
+        JSON.stringify({
+          company: 'cs',
+          file_path: ARQ('boletos', 2),
+          barcode: '34191166500001523901090000012345678901234567',
+          allow_duplicate: true,
+        }),
+      ]);
+      expect(await s.valor(`select notes from mkt.ap_bills where code = $1`, [forcado.code])).toBe(
+        `Lançado mesmo repetido de ${b.code}`,
+      );
+      const comPendencia = await s.valor<{ bills: { code: string; issues: string[] }[] }>(
+        `select api.ap_list('{"tab": "issues"}')`,
+      );
+      expect(comPendencia.bills.find((x) => x.code === forcado.code)?.issues).toContain('similar');
+      expect(comPendencia.bills.find((x) => x.code === b.code)?.issues).toContain('similar');
+      await s.como(postgres);
+      await s.exec(`delete from mkt.ap_bills where code = '${forcado.code}'`);
+      await s.como(usuario(FINANCEIRO));
       const semArquivo = await s.erro('PT422', `select api.ap_create_bill($1)`, [
         JSON.stringify({ company: 'cs', file_path: ARQ('boletos', 9) }),
       ]);
@@ -982,6 +1002,38 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
       expect(
         await s.valor(`select notes like '%Ligado à mão%' from mkt.ap_receipts where id = $1`, [c.id]),
       ).toBe(true);
+    });
+  });
+
+  it('Lixeira (decisão 0070): lista o excluído e restaura o boleto e o comprovante', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const a = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Sabesp', amount_cents: 1000 });
+      const c = await comprovante(s, { file_path: ARQ('comprovantes', 1), amount_cents: 777 });
+      const quando = await s.valor<string>(`select updated_at::text from mkt.ap_bills where id = $1`, [a.id]);
+      await s.valor(`select api.ap_delete_bill($1, $2)`, [a.id, quando]);
+      expect((await s.erro('PT403', `select api.ap_trash()`)).message).toBe('CAP-403');
+      await s.como(usuario(DONO));
+      await s.valor(`select api.ap_delete_receipt($1)`, [c.id]);
+      type Lixo = { bills: { id: string; code: string }[]; receipts: { id: string; code: string }[] };
+      const lixo = await s.valor<Lixo>(`select api.ap_trash()`);
+      expect(lixo.bills.map((x) => x.code)).toEqual([a.code]);
+      expect(lixo.receipts.map((x) => x.code)).toEqual([c.code]);
+      await s.erro('PT400', `select api.ap_restore('outro', $1)`, [lixo.bills[0]?.id]);
+      expect(await s.valor(`select api.ap_restore('bill', $1)`, [lixo.bills[0]?.id])).toEqual({
+        kind: 'bill',
+        code: a.code,
+      });
+      expect(await s.valor(`select api.ap_restore('receipt', $1)`, [lixo.receipts[0]?.id])).toMatchObject({
+        code: c.code,
+      });
+      expect(await s.valor(`select count(*)::int from mkt.ap_bills where id = $1`, [a.id])).toBe(1);
+      expect(await s.valor(`select link_status::text from mkt.ap_receipts where id = $1`, [c.id])).toBe(
+        'unlinked',
+      );
+      expect(await s.valor<Lixo>(`select api.ap_trash()`)).toEqual({ bills: [], receipts: [] });
+      await s.erro('PT404', `select api.ap_restore('bill', $1)`, [lixo.bills[0]?.id]);
     });
   });
 
