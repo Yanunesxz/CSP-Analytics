@@ -85,6 +85,8 @@ export interface Candidato {
   beneficiario: string | null;
   vencimento: string | null;
   valor: number | null;
+  /** Nota do banco (mkt.ap_open_candidates): 3 = mesma linha digitável, 2 = valor e nome, 1 = só valor ou parecido. */
+  nota: number;
 }
 
 export interface Comprovante {
@@ -169,6 +171,7 @@ interface LinhaComprovante {
     beneficiary: string | null;
     due_on: string | null;
     amount_cents: number | null;
+    score?: number;
   }>;
 }
 
@@ -241,6 +244,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
         beneficiario: x.beneficiary,
         vencimento: x.due_on,
         valor: x.amount_cents,
+        nota: x.score ?? 0,
       })),
     })),
     contagens: {
@@ -599,7 +603,7 @@ export function nomeConhecido(
   return empate ? null : melhor;
 }
 
-export type MotivoDaEscolha = 'nome e valor' | 'nome' | 'valor' | 'único candidato';
+export type MotivoDaEscolha = 'código' | 'valor e nome';
 
 function diasEntre(a: string | null, b: string | null): number {
   if (!a || !b) return Number.MAX_SAFE_INTEGER;
@@ -618,39 +622,26 @@ function maisPerto(boletos: Boleto[], pagoEm: string | null): Boleto | null {
 }
 
 /**
- * "Ligar todos" (decisão 0065, pedido do dono: "olhar o nome, se não for nome fazer pelo valor, se não for valor oq
- * tiver"): o boleto em aberto para este comprovante. Primeiro nome e valor juntos; depois só o nome (o de valor mais
- * perto, até 20% de diferença); depois só o valor; por fim, o único candidato que o banco achou. Empate fica nulo:
- * a pessoa escolhe.
+ * "Ligar todos" (decisões 0065 e 0071, pedido do dono: "primeiro o código de pagamento, depois valor, depois nome, tem
+ * que conferir o máximo que dá" e "não pode ligar só pelo valor"): o boleto em aberto para este comprovante.
+ * 1. O código de pagamento (a linha digitável) igual: o banco marca esse candidato com nota 3.
+ * 2. Valor (cheio ou já descontado) e nome batendo juntos; mais de um, o de vencimento mais perto do pagamento.
+ * Só o valor ou só o nome não liga: fica para a pessoa escolher. Empate também.
  */
 export function boletoParaOComprovante(
   c: Pick<Comprovante, 'recebedor' | 'valor' | 'pagoEm' | 'candidatos'>,
   abertos: readonly Boleto[],
 ): { boleto: Boleto; motivo: MotivoDaEscolha } | null {
   const emAberto = abertos.filter((b) => b.pagamento !== 'paid');
-  const peloNome = emAberto.filter((b) => nomesBatem(c.recebedor, b.beneficiario));
+  const pelaLinha = c.candidatos.filter((x) => x.nota === 3);
+  if (pelaLinha.length === 1) {
+    const boleto = emAberto.find((b) => b.id === pelaLinha[0]?.id);
+    if (boleto) return { boleto, motivo: 'código' };
+  }
+  if (pelaLinha.length > 1) return null;
   // Vale o valor cheio ou o já descontado (decisão 0067).
   const valorIgual = (b: Boleto) => c.valor !== null && (b.valor === c.valor || valorAPagar(b) === c.valor);
-  const nomeEValor = maisPerto(peloNome.filter(valorIgual), c.pagoEm);
-  if (nomeEValor) return { boleto: nomeEValor, motivo: 'nome e valor' };
-  if (peloNome.filter(valorIgual).length > 1) return null;
-  if (peloNome.length === 1 && peloNome[0]) return { boleto: peloNome[0], motivo: 'nome' };
-  if (peloNome.length > 1 && c.valor !== null) {
-    const valor = c.valor;
-    const perto = peloNome
-      .filter((b) => b.valor !== null && Math.abs(b.valor - valor) <= b.valor / 5)
-      .sort((a, b) => Math.abs((a.valor ?? 0) - valor) - Math.abs((b.valor ?? 0) - valor));
-    const [a, b] = perto;
-    if (a && (!b || Math.abs((a.valor ?? 0) - valor) < Math.abs((b.valor ?? 0) - valor)))
-      return { boleto: a, motivo: 'nome' };
-  }
-  if (peloNome.length > 1) return null;
-  const peloValor = maisPerto(emAberto.filter(valorIgual), c.pagoEm);
-  if (peloValor) return { boleto: peloValor, motivo: 'valor' };
-  if (emAberto.filter(valorIgual).length > 1) return null;
-  if (c.candidatos.length === 1) {
-    const unico = emAberto.find((b) => b.id === c.candidatos[0]?.id);
-    if (unico) return { boleto: unico, motivo: 'único candidato' };
-  }
-  return null;
+  const valorENome = emAberto.filter((b) => valorIgual(b) && nomesBatem(c.recebedor, b.beneficiario));
+  const escolhido = maisPerto(valorENome, c.pagoEm);
+  return escolhido ? { boleto: escolhido, motivo: 'valor e nome' } : null;
 }

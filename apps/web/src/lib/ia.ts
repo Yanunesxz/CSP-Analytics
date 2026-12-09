@@ -42,7 +42,7 @@ type Leitura<T> = T extends 'boleto' ? BoletoDaIa : ComprovanteDaIa;
 
 export async function lerComIa<T extends 'boleto' | 'comprovante'>(
   tipo: T,
-  fonte: { imagem?: Blob | null; texto?: string | null },
+  fonte: { imagem?: Blob | null; texto?: string | null; pdf?: Blob | null },
 ): Promise<Leitura<T> | null> {
   const cliente = supabase();
   if (!cliente) return null;
@@ -51,12 +51,14 @@ export async function lerComIa<T extends 'boleto' | 'comprovante'>(
   if (!token) return null;
   const imagem = fonte.imagem ? await imagemParaIa(fonte.imagem) : null;
   const texto = fonte.texto?.trim().slice(0, 20_000) || null;
-  if (!imagem && !texto) return null;
+  // O PDF inteiro vai quando cabe no pedido (até ~2,5 MB): a IA lê o documento como ele é, de qualquer banco.
+  const pdf = fonte.pdf && fonte.pdf.size <= 2_500_000 ? await base64(fonte.pdf) : null;
+  if (!imagem && !texto && !pdf) return null;
   try {
     const r = await fetch('/api/ler-documento', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ tipo, imagem, texto }),
+      body: JSON.stringify({ tipo, imagem, texto, pdf }),
     });
     if (!r.ok) return null;
     const corpo = (await r.json()) as { tipo?: string; dados?: Leitura<T> };

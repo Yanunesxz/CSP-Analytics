@@ -20,10 +20,11 @@ import {
   Pencil,
   Percent,
   Receipt,
+  RefreshCw,
   Upload,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CATEGORIAS_DE_CONTA,
@@ -60,7 +61,8 @@ import { data, dinheiro, plural, VAZIO } from '../../lib/format';
 import { codigoDoErro, supabase } from '../../lib/supabase';
 import { useFiltros } from '../../lib/url-state';
 import { nomeDoMes } from '../vendas-do-mes/textos';
-import { abrirArquivo, chamar, listarContas } from './acoes';
+import { abrirArquivo, baixarArquivo, chamar, listarContas } from './acoes';
+import { ajusteDoComprovante, lerComprovante } from './EnviarComprovante';
 import { EditarBoleto } from './EditarBoleto';
 import { EnviarBoleto } from './EnviarBoleto';
 import { terminados, useLote } from './lote';
@@ -530,16 +532,50 @@ export default function ContasAPagar() {
   );
 }
 
-function BotaoArquivo({ caminho, rotulo: texto }: { caminho: string; rotulo: string }) {
+function BotaoArquivo({
+  caminho,
+  rotulo: texto,
+  soIcone = false,
+}: {
+  caminho: string;
+  rotulo: string;
+  /** Na linha da lista (pedido do dono: "tela pequena, tem que usar muito afastado no PC"): só o ícone, com dica. */
+  soIcone?: boolean;
+}) {
   const { avisar } = useToast();
   return (
     <button
-      className="yn-btn yn-btn--ghost yn-btn--sm"
+      className={`yn-btn yn-btn--ghost yn-btn--sm${soIcone ? ' yn-btn--icon' : ''}`}
       type="button"
+      aria-label={soIcone ? `Ver ${texto.toLowerCase()}` : undefined}
+      title={soIcone ? `Ver ${texto.toLowerCase()}` : undefined}
       onClick={() => void abrirArquivo(caminho).then((erro) => (erro ? avisar(erro) : undefined))}
     >
       <FileText strokeWidth={1.75} aria-hidden="true" />
-      {texto}
+      {soIcone ? null : texto}
+    </button>
+  );
+}
+
+/** Botão só com ícone na linha da lista: o nome vai no aria-label e na dica. */
+function BotaoDaLinha({
+  rotulo: texto,
+  aoClicar,
+  children,
+}: {
+  rotulo: string;
+  aoClicar: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      className="yn-btn yn-btn--ghost yn-btn--sm yn-btn--icon"
+      type="button"
+      aria-label={texto}
+      title={texto}
+      onClick={aoClicar}
+    >
+      {children}
     </button>
   );
 }
@@ -754,7 +790,7 @@ function Boletos({
       chave: 'acoes',
       titulo: 'Arquivos e ações',
       render: (b) => (
-        <span className="mkt-actions">
+        <span className="mkt-actions mkt-acoes-da-linha">
           {!pagos && codigoParaCopiar(b) ? (
             <button
               className="yn-btn yn-btn--secondary yn-btn--sm"
@@ -766,58 +802,46 @@ function Boletos({
               {b.forma === 'pix' ? 'Copiar Pix' : 'Copiar código'}
             </button>
           ) : null}
-          {!pagos && podeEditar ? (
+          {podeLigar && b.pagamento !== 'paid' ? (
             <button
-              className="yn-btn yn-btn--ghost yn-btn--sm"
+              className="yn-btn yn-btn--secondary yn-btn--sm"
               type="button"
-              onClick={() => void marcarAgendado(b, !b.agendadoEm)}
+              aria-label={`Anexar comprovante no ${b.codigo}`}
+              onClick={() => aoAnexar(b)}
             >
-              <CalendarCheck strokeWidth={1.75} aria-hidden="true" />
-              {b.agendadoEm ? 'Desmarcar agendado' : 'Marcar agendado'}
-            </button>
-          ) : null}
-          {b.arquivo ? (
-            <BotaoArquivo caminho={b.arquivo} rotulo={b.forma === 'pix' ? 'Arquivo' : 'Boleto'} />
-          ) : null}
-          <button
-            className="yn-btn yn-btn--ghost yn-btn--sm"
-            type="button"
-            aria-label={`Fotos do ${b.codigo}`}
-            onClick={() => aoFotos(b)}
-          >
-            <Images strokeWidth={1.75} aria-hidden="true" />
-            Fotos
-          </button>
-          {podeEditar && !pagos ? (
-            <button
-              className="yn-btn yn-btn--ghost yn-btn--sm"
-              type="button"
-              aria-label={`${b.desconto > 0 ? 'Mudar desconto' : 'Adicionar desconto'} no ${b.codigo}`}
-              onClick={() => aoDesconto(b)}
-            >
-              <Percent strokeWidth={1.75} aria-hidden="true" />
-              {b.desconto > 0 ? 'Desconto' : 'Adicionar desconto'}
-            </button>
-          ) : null}
-          {podeEditar ? (
-            <button
-              className="yn-btn yn-btn--ghost yn-btn--sm"
-              type="button"
-              aria-label={`Editar ${b.codigo}`}
-              onClick={() => aoEditar(b)}
-            >
-              <Pencil strokeWidth={1.75} aria-hidden="true" />
-              Editar
+              <Paperclip strokeWidth={1.75} aria-hidden="true" />
+              Anexar
             </button>
           ) : null}
           {b.arquivoDoComprovante ? (
             <BotaoArquivo caminho={b.arquivoDoComprovante} rotulo={b.comprovante ?? 'Comprovante'} />
           ) : null}
-          {podeLigar && b.pagamento !== 'paid' ? (
-            <button className="yn-btn yn-btn--secondary yn-btn--sm" type="button" onClick={() => aoAnexar(b)}>
-              <Paperclip strokeWidth={1.75} aria-hidden="true" />
-              Anexar comprovante
-            </button>
+          {b.arquivo ? (
+            <BotaoArquivo soIcone caminho={b.arquivo} rotulo={b.forma === 'pix' ? 'Arquivo' : 'Boleto'} />
+          ) : null}
+          <BotaoDaLinha rotulo={`Fotos do ${b.codigo}`} aoClicar={() => aoFotos(b)}>
+            <Images strokeWidth={1.75} aria-hidden="true" />
+          </BotaoDaLinha>
+          {!pagos && podeEditar ? (
+            <BotaoDaLinha
+              rotulo={b.agendadoEm ? `Desmarcar agendado do ${b.codigo}` : `Marcar ${b.codigo} como agendado`}
+              aoClicar={() => void marcarAgendado(b, !b.agendadoEm)}
+            >
+              <CalendarCheck strokeWidth={1.75} aria-hidden="true" />
+            </BotaoDaLinha>
+          ) : null}
+          {podeEditar && !pagos ? (
+            <BotaoDaLinha
+              rotulo={`${b.desconto > 0 ? 'Mudar desconto' : 'Adicionar desconto'} no ${b.codigo}`}
+              aoClicar={() => aoDesconto(b)}
+            >
+              <Percent strokeWidth={1.75} aria-hidden="true" />
+            </BotaoDaLinha>
+          ) : null}
+          {podeEditar ? (
+            <BotaoDaLinha rotulo={`Editar ${b.codigo}`} aoClicar={() => aoEditar(b)}>
+              <Pencil strokeWidth={1.75} aria-hidden="true" />
+            </BotaoDaLinha>
           ) : null}
         </span>
       ),
@@ -980,6 +1004,42 @@ function Comprovantes({
     aoMudar();
   };
 
+  /**
+   * "Reler os sem valor" (decisão 0071, pedido do dono: "depois vou clicar pra sincronizar"): baixa cada comprovante
+   * sem valor ou sem data, lê de novo (com a IA no PDF inteiro, na foto ou no print) e completa o que estava em branco.
+   * O banco procura o boleto de novo sozinho; o resto fica para "Ligar todos".
+   */
+  const semLeitura = comprovantes.filter((c) => c.valor === null || c.pagoEm === null);
+  const [relendo, setRelendo] = useState<{ feitos: number; total: number } | null>(null);
+  const relerTodos = async () => {
+    const lista = semLeitura;
+    setRelendo({ feitos: 0, total: lista.length });
+    let completados = 0;
+    let ligados = 0;
+    let falhas = 0;
+    for (const [i, c] of lista.entries()) {
+      const arquivo = await baixarArquivo(c.arquivo, c.nomeDoArquivo);
+      const lido = arquivo ? await lerComprovante(arquivo).catch(() => null) : null;
+      const p = lido ? ajusteDoComprovante(c, lido.lido) : null;
+      if (p) {
+        const r = await chamar<{ bill_code: string | null }>('ap_update_receipt', { p_id: c.id, p });
+        if (r.ok) {
+          completados++;
+          if (r.dados.bill_code) ligados++;
+        } else falhas++;
+      } else falhas++;
+      setRelendo({ feitos: i + 1, total: lista.length });
+    }
+    setRelendo(null);
+    avisar(
+      `${plural(completados, 'comprovante completado', 'comprovantes completados')}` +
+        (ligados ? `, ${plural(ligados, 'já ligado', 'já ligados')} ao boleto` : '') +
+        '.' +
+        (falhas ? ` ${plural(falhas, 'não deu para ler', 'não deram para ler')}: complete à mão.` : ''),
+    );
+    aoMudar();
+  };
+
   const ligar = async (c: Comprovante, boleto: { id: string; codigo: string }) => {
     setGravando(c.id);
     const r = await chamar('ap_link_receipt', { p_receipt: c.id, p_bill: boleto.id });
@@ -1006,6 +1066,25 @@ function Comprovantes({
 
   return (
     <section className="mkt-stack" aria-label="Comprovantes a conferir">
+      {podeEditar && DO_BANCO && semLeitura.length > 0 ? (
+        <div className="mkt-actions">
+          <button
+            className="yn-btn yn-btn--secondary"
+            type="button"
+            disabled={relendo !== null || emMassa || gravando !== null}
+            aria-busy={relendo !== null}
+            onClick={() => void relerTodos()}
+          >
+            <RefreshCw strokeWidth={1.75} aria-hidden="true" />
+            {relendo
+              ? `Lendo ${relendo.feitos} de ${relendo.total}`
+              : `Reler os sem valor (${semLeitura.length})`}
+          </button>
+          <span className="yn-muted text-sm">
+            Lê de novo os comprovantes sem valor ou sem data, PDF, print ou foto, e completa o que faltava.
+          </span>
+        </div>
+      ) : null}
       {podeLigar && DO_BANCO ? (
         <div className="mkt-actions">
           <button
@@ -1019,8 +1098,8 @@ function Comprovantes({
             {emMassa ? 'Ligando' : 'Ligar todos'}
           </button>
           <span className="yn-muted text-sm">
-            Liga cada um ao boleto em aberto pelo nome e valor, depois só pelo nome, depois só pelo valor. O
-            que ficar em dúvida continua aqui.
+            Liga pelo código de pagamento; sem ele, só quando valor e nome batem juntos. Só o valor não liga:
+            o que ficar em dúvida continua aqui.
           </span>
         </div>
       ) : null}

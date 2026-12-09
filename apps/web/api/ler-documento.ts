@@ -61,6 +61,11 @@ function conteudo(pedido: Pedido): Anthropic.ContentBlockParam[] {
       type: 'image',
       source: { type: 'base64', media_type: pedido.imagem.tipo, data: pedido.imagem.dados },
     });
+  if (pedido.pdf)
+    blocos.push({
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data: pedido.pdf },
+    });
   if (pedido.texto) blocos.push({ type: 'text', text: `Texto já extraído do documento:\n${pedido.texto}` });
   blocos.push({
     type: 'text',
