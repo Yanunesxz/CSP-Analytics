@@ -4,7 +4,7 @@
  * e categoria que ainda estão em branco, sem trocar o que foi digitado.
  */
 
-import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
+import { useEffect, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
 import {
   CATEGORIAS_DE_CONTA,
   categoriaDoSegmento,
@@ -13,7 +13,8 @@ import {
   type CategoriaDeConta,
   type EmpresaDeConta,
 } from '@csp-mkt/shared';
-import { centavosDigitados, valorNoCampo } from '../../data/queries/contas';
+import { centavosDigitados, valorNoCampo, type NomeConhecido } from '../../data/queries/contas';
+import { nomesConhecidos } from './acoes';
 import { data, dinheiro } from '../../lib/format';
 
 export interface Campos {
@@ -107,6 +108,28 @@ export function CamposDoBoleto({
   setCampos: Dispatch<SetStateAction<Campos>>;
   tentou: boolean;
 }) {
+  const [nomes, setNomes] = useState<NomeConhecido[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    void nomesConhecidos().then((n) => {
+      if (vivo) setNomes(n);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  /** Escolher um nome da lista completa o nome inteiro e, se faltar, o CNPJ dele. */
+  const mudarBeneficiario = (e: ChangeEvent<HTMLInputElement>) => {
+    const texto = e.target.value;
+    const escolhido = nomes.find((n) => n.nome === texto);
+    setCampos((c) => ({
+      ...c,
+      beneficiario: texto,
+      documento: c.documento || escolhido?.documento || '',
+    }));
+  };
+
   const mudar =
     (campo: keyof Campos) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setCampos((c) => ({ ...c, [campo]: e.target.value }));
@@ -175,9 +198,17 @@ export function CamposDoBoleto({
           id={`${id}-beneficiario`}
           className="yn-input"
           value={campos.beneficiario}
-          onChange={mudar('beneficiario')}
+          onChange={mudarBeneficiario}
           maxLength={120}
+          list={`${id}-nomes`}
+          autoComplete="off"
         />
+        <datalist id={`${id}-nomes`}>
+          {nomes.map((n) => (
+            <option key={`${n.documento ?? ''}-${n.nome}`} value={n.nome} />
+          ))}
+        </datalist>
+        <span className="yn-hint">Comece a digitar e escolha um nome já usado.</span>
       </div>
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-valor`}>

@@ -428,6 +428,32 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
+  it('nomes conhecidos: um por CNPJ, com a grafia mais usada', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 4);
+      await s.como(usuario(FINANCEIRO));
+      expect(await s.valor(`select api.ap_payees()`)).toEqual([]);
+      const base = { company: 'plumene', category: 'electricity', beneficiary_doc: '61695227000193' };
+      await boleto(s, { ...base, file_path: ARQ('boletos', 1), beneficiary: 'Francisco Tecidos Ltda' });
+      await boleto(s, { ...base, file_path: ARQ('boletos', 2), beneficiary: 'Francisco Tecidos Ltda' });
+      await boleto(s, { ...base, file_path: ARQ('boletos', 3), beneficiary: 'FRANSCI' });
+      await boleto(s, {
+        company: 'cs',
+        category: 'electricity',
+        file_path: ARQ('boletos', 4),
+        beneficiary: 'Enel',
+      });
+      const lista =
+        await s.valor<{ name: string; doc: string | null; uses: number }[]>(`select api.ap_payees()`);
+      expect(lista).toEqual([
+        { name: 'Francisco Tecidos Ltda', doc: '61695227000193', uses: 3 },
+        { name: 'Enel', doc: null, uses: 1 },
+      ]);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_payees()`);
+    });
+  });
+
   it('leitura pela IA: quem envia pode, com teto de 300 por dia', async () => {
     await caso(db, postgres, async (s) => {
       await s.como(usuario(FINANCEIRO));

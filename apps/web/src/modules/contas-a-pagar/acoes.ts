@@ -9,6 +9,7 @@ import {
   caminhoDoArquivo,
   mensagemDoErro,
   tipoDoArquivo,
+  type NomeConhecido,
   type Sugestao,
 } from '../../data/queries/contas';
 import { codigoDoErro, supabase } from '../../lib/supabase';
@@ -65,6 +66,30 @@ export async function abrirArquivo(caminho: string): Promise<string | null> {
   if (aba) aba.location.href = data.signedUrl;
   else window.location.assign(data.signedUrl);
   return null;
+}
+
+let nomesGuardados: Promise<NomeConhecido[]> | null = null;
+
+/**
+ * Os beneficiários já gravados (api.ap_payees), lidos uma vez por tela aberta. `deNovo` relê depois de gravar um
+ * boleto novo. Sem banco ou com erro, lista vazia (fica o nome lido).
+ */
+export function nomesConhecidos(deNovo = false): Promise<NomeConhecido[]> {
+  if (nomesGuardados && !deNovo) return nomesGuardados;
+  const cliente = supabase();
+  if (!cliente) return Promise.resolve([]);
+  nomesGuardados = Promise.resolve(cliente.rpc('ap_payees')).then(({ data, error }) => {
+    if (error || !Array.isArray(data)) {
+      nomesGuardados = null;
+      return [];
+    }
+    return (data as { name: string; doc: string | null; uses: number }[]).map((x) => ({
+      nome: x.name,
+      documento: x.doc,
+      usos: x.uses,
+    }));
+  });
+  return nomesGuardados;
 }
 
 /** O que o banco já sabe deste boleto: a categoria do beneficiário e a empresa pelo CNPJ do pagador. */

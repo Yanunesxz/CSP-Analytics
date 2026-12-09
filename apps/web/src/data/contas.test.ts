@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { lerBoletoDoTexto } from '@csp-mkt/shared';
-import { caminhoDoArquivo, preencherBoleto, tipoDoArquivo } from './queries/contas';
+import {
+  caminhoDoArquivo,
+  chaveDoNome,
+  nomeConhecido,
+  preencherBoleto,
+  tipoDoArquivo,
+} from './queries/contas';
 
 describe('tipo do arquivo do contas a pagar', () => {
   it('aceita PDF, foto e print, pelo tipo ou pelo nome', () => {
@@ -47,5 +53,42 @@ describe('preencher o boleto sozinho', () => {
 
   it('sem nada que diga, fica "A definir" (null), nunca inventado', () => {
     expect(preencherBoleto(lido, null)).toMatchObject({ categoria: null, empresa: null });
+  });
+});
+
+describe('nome do beneficiário que já existe', () => {
+  const conhecidos = [
+    { nome: 'Francisco Tecidos Ltda', documento: '61695227000193', usos: 3 },
+    { nome: 'Enel Distribuição São Paulo', documento: '61695227000194', usos: 2 },
+    { nome: 'Oi', documento: null, usos: 1 },
+    { nome: 'Aviamentos Souza', documento: null, usos: 1 },
+    { nome: 'Aviamentos Silva', documento: null, usos: 1 },
+  ];
+
+  it('a chave ignora acento, LTDA e pontuação', () => {
+    expect(chaveDoNome('Francisco Tecidos LTDA.')).toBe(chaveDoNome('FRANCISCO TECIDOS'));
+    expect(chaveDoNome('Distribuição S/A')).toBe('distribuicao');
+  });
+
+  it('pelo CNPJ, mesmo com o nome lido errado', () => {
+    expect(nomeConhecido('PAGAVEL EM QUALQUER BANCO', '61.695.227/0001-93', conhecidos)?.nome).toBe(
+      'Francisco Tecidos Ltda',
+    );
+    expect(nomeConhecido(null, '61695227000194', conhecidos)?.nome).toBe('Enel Distribuição São Paulo');
+  });
+
+  it('pelo nome cortado ou quase igual', () => {
+    expect(nomeConhecido('FRANCISCO TEC', null, conhecidos)?.nome).toBe('Francisco Tecidos Ltda');
+    expect(nomeConhecido('Fransisco Tecidos', null, conhecidos)?.nome).toBe('Francisco Tecidos Ltda');
+    expect(nomeConhecido('ENEL DISTRIBUICAO SAO PAULO', null, conhecidos)?.nome).toBe(
+      'Enel Distribuição São Paulo',
+    );
+  });
+
+  it('nada parecido, empate ou outro CNPJ: fica o lido', () => {
+    expect(nomeConhecido('Transportadora Rápida', null, conhecidos)).toBeNull();
+    expect(nomeConhecido('Aviamentos', null, conhecidos)).toBeNull();
+    expect(nomeConhecido('Oito', null, conhecidos)).toBeNull();
+    expect(nomeConhecido('Francisco Tecidos', '11222333000181', conhecidos)).toBeNull();
   });
 });

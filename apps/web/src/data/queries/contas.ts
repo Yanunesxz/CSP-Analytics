@@ -457,3 +457,78 @@ export function preencherBoleto(
     descricao,
   };
 }
+
+/** Um beneficiário já gravado (api.ap_payees): a grafia mais usada, o CNPJ e quantos boletos tem. */
+export interface NomeConhecido {
+  nome: string;
+  documento: string | null;
+  usos: number;
+}
+
+/** A mesma chave de mkt.ap_name_key: sem acento, sem LTDA/ME/EPP/EIRELI/SA/CIA, só letras e números. */
+export function chaveDoNome(texto: string | null | undefined): string {
+  return (texto ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\b(ltda|me|epp|eireli|s\.?a|s\/a|cia)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/** Quão parecidas são duas chaves, de 0 a 1 (1 - distância de edição / tamanho da maior). */
+function parecenca(a: string, b: string): number {
+  if (a === b) return 1;
+  const linha = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = linha[0]!;
+    linha[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const acima = linha[j]!;
+      linha[j] = Math.min(acima + 1, linha[j - 1]! + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = acima;
+    }
+  }
+  return 1 - linha[b.length]! / Math.max(a.length, b.length);
+}
+
+/**
+ * Troca o nome lido pelo nome que já existe (pedido do dono em 09/12/2026: o mesmo modelo de boleto vinha com
+ * nomes diferentes). Primeiro pelo CNPJ; sem ele, pelo nome igual, cortado ("Fransci" → "Francisco...") ou quase
+ * igual. Com dois nomes empatados, ou nada parecido, fica o que foi lido.
+ */
+export function nomeConhecido(
+  lido: string | null,
+  documento: string | null,
+  conhecidos: readonly NomeConhecido[],
+): NomeConhecido | null {
+  const doc = documento?.replace(/\D/g, '') || null;
+  if (doc) {
+    const pelo = conhecidos.find((c) => c.documento === doc);
+    if (pelo) return pelo;
+  }
+  const chave = chaveDoNome(lido);
+  if (chave.length < 4) return null;
+  let melhor: NomeConhecido | null = null;
+  let nota = 0;
+  let empate = false;
+  for (const c of conhecidos) {
+    // Outro CNPJ é outro beneficiário, mesmo com o nome parecido.
+    if (doc && c.documento && c.documento !== doc) continue;
+    const k = chaveDoNome(c.nome);
+    if (!k) continue;
+    let n = 0;
+    if (k === chave) n = 1;
+    else if (Math.min(k.length, chave.length) >= 5 && (k.startsWith(chave) || chave.startsWith(k))) n = 0.95;
+    else if (Math.min(k.length, chave.length) >= 6) {
+      const p = parecenca(k, chave);
+      if (p >= 0.8) n = p * 0.9;
+    }
+    if (n === 0) continue;
+    if (n > nota) {
+      melhor = c;
+      nota = n;
+      empate = false;
+    } else if (n === nota && melhor && chaveDoNome(melhor.nome) !== k) empate = true;
+  }
+  return empate ? null : melhor;
+}

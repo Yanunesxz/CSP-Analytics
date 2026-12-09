@@ -151,6 +151,7 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     chamada: `select api.ap_update_receipt('${ZERO}', '{}')`,
   },
   ap_suggest: { assinatura: 'api.ap_suggest(jsonb)', chamada: `select api.ap_suggest('{}')` },
+  ap_payees: { assinatura: 'api.ap_payees()', chamada: 'select api.ap_payees()' },
   ap_ai_ticket: { assinatura: 'api.ap_ai_ticket(text)', chamada: `select api.ap_ai_ticket('x')` },
   ap_check_duplicate: {
     assinatura: 'api.ap_check_duplicate(jsonb)',
