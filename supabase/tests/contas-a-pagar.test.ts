@@ -562,6 +562,38 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
+  it('desconto: o valor fica, e o comprovante com o valor descontado liga sozinho', async () => {
+    await caso(db, postgres, async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const conta = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Aviamentos Bom Preço',
+        amount_cents: 100000,
+        due_on: '2026-12-15',
+      });
+      await s.erro('PT422', `select api.ap_set_discount($1, '{"discount_cents": 100001}')`, [conta.id]);
+      await s.erro('PT422', `select api.ap_set_discount($1, '{"discount_cents": -1}')`, [conta.id]);
+      await s.valor(`select api.ap_set_discount($1, '{"discount_cents": 5000}')`, [conta.id]);
+      const lista = await s.valor<{
+        bills: { code: string; amount_cents: number; discount_cents: number }[];
+      }>(`select api.ap_list('{"tab": "pending"}')`);
+      expect(lista.bills.find((b) => b.code === conta.code)).toMatchObject({
+        amount_cents: 100000,
+        discount_cents: 5000,
+      });
+      const r = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        amount_cents: 95000,
+        paid_on: '2026-12-14',
+        payee: 'AVIAMENTOS BOM PRECO LTDA',
+      });
+      expect(r.bill_code).toBe(conta.code);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_set_discount($1, '{}')`, [conta.id]);
+    });
+  });
+
   it('nomes conhecidos: um por CNPJ, com a grafia mais usada', async () => {
     await caso(db, postgres, async (s) => {
       await arquivos(s, 4);

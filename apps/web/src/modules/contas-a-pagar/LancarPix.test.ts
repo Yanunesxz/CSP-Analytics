@@ -9,12 +9,16 @@ const VAZIO: CamposDoPix = {
   vencimento: '',
   categoria: '',
   observacoes: '',
+  desconto: '',
 };
 
 describe('lançar Pix (decisão 0066)', () => {
   it('pede empresa, para quem e valor', () => {
     expect(faltaNoPix(VAZIO)).toEqual(['empresa', 'beneficiário', 'valor']);
     expect(faltaNoPix({ ...VAZIO, empresa: 'cs', beneficiario: 'Linhas', valor: '350,00' })).toEqual([]);
+    expect(
+      faltaNoPix({ ...VAZIO, empresa: 'cs', beneficiario: 'Linhas', valor: '350,00', desconto: '400,00' }),
+    ).toEqual(['desconto']);
   });
 
   it('manda o valor em centavos, a chave e as fotos', () => {

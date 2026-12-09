@@ -40,6 +40,7 @@ import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../compone
 import {
   boletoParaOComprovante,
   centavosDigitados,
+  valorAPagar,
   listaDaApi,
   valorNoCampo,
   resumoDaApi,
@@ -634,7 +635,21 @@ function Boletos({
       titulo: pagos ? 'Valor pago' : 'Valor',
       numerica: true,
       valor: (b) => (pagos ? b.valorPago : b.valor),
-      render: (b) => (pagos ? dinheiro(b.valorPago) : b.valor === null ? 'A cadastrar' : dinheiro(b.valor)),
+      render: (b) =>
+        pagos ? (
+          dinheiro(b.valorPago)
+        ) : b.valor === null ? (
+          'A cadastrar'
+        ) : b.desconto > 0 ? (
+          <span>
+            {dinheiro(valorAPagar(b))}
+            <span className="yn-muted text-sm" style={{ display: 'block' }}>
+              {dinheiro(b.valor)} com {dinheiro(b.desconto)} de desconto
+            </span>
+          </span>
+        ) : (
+          dinheiro(b.valor)
+        ),
     },
     {
       chave: 'categoria',

@@ -29,6 +29,8 @@ export interface CamposDoPix {
   vencimento: string;
   categoria: CategoriaDeConta | '';
   observacoes: string;
+  /** Desconto (decisão 0067), em reais como digitado. */
+  desconto: string;
 }
 
 /** O que falta para gravar; vazio = pode salvar. */
@@ -36,7 +38,10 @@ export function faltaNoPix(c: CamposDoPix): string[] {
   const falta: string[] = [];
   if (!c.empresa) falta.push('empresa');
   if (!c.beneficiario.trim()) falta.push('beneficiário');
-  if (centavosDigitados(c.valor) === null) falta.push('valor');
+  const valor = centavosDigitados(c.valor);
+  if (valor === null) falta.push('valor');
+  const desconto = c.desconto.trim() ? centavosDigitados(c.desconto) : 0;
+  if (desconto === null || (valor !== null && desconto > valor)) falta.push('desconto');
   return falta;
 }
 
@@ -71,6 +76,7 @@ export function LancarPix({
       vencimento: '',
       categoria: '',
       observacoes: '',
+      desconto: '',
     };
   });
   const [fotos, setFotos] = useState<File[]>([]);
@@ -121,6 +127,14 @@ export function LancarPix({
     if (!r.ok) {
       setErro(r.mensagem);
       return;
+    }
+    const desconto = campos.desconto.trim() ? centavosDigitados(campos.desconto) : 0;
+    if (desconto) {
+      const d = await chamar('ap_set_discount', { p_id: r.dados.id, p: { discount_cents: desconto } });
+      if (!d.ok) {
+        setErro(`Pix ${r.dados.code} lançado, mas o desconto não entrou: ${d.mensagem}. Ponha no Editar.`);
+        return;
+      }
     }
     void nomesConhecidos(true);
     aoSalvar(r.dados.code);
@@ -235,6 +249,24 @@ export function LancarPix({
           {valorRuim || (tentou && centavosDigitados(campos.valor) === null) ? (
             <span className="yn-error">Escreva o valor, ex.: 350,00.</span>
           ) : null}
+        </div>
+        <div className="yn-field">
+          <label className="yn-label" htmlFor={`${id}-desconto`}>
+            Desconto (R$, opcional)
+          </label>
+          <input
+            id={`${id}-desconto`}
+            className="yn-input"
+            inputMode="decimal"
+            value={campos.desconto}
+            onChange={mudar('desconto')}
+            aria-invalid={(tentou && falta.includes('desconto')) || undefined}
+          />
+          {tentou && falta.includes('desconto') ? (
+            <span className="yn-error">O desconto não pode passar do valor.</span>
+          ) : (
+            <span className="yn-hint">O valor fica como está; o desconto vai à parte.</span>
+          )}
         </div>
         <div className="yn-field">
           <label className="yn-label" htmlFor={`${id}-vencimento`}>

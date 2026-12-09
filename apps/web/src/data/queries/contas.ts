@@ -50,6 +50,13 @@ export interface Boleto {
   forma: FormaDePagamento;
   /** Chave Pix ou código copia e cola. */
   codigoPix: string | null;
+  /** Desconto em centavos (decisão 0067): o valor do documento fica; a pagar = valor - desconto. */
+  desconto: number;
+}
+
+/** O que pagar de fato: o valor menos o desconto; nulo sem valor. */
+export function valorAPagar(b: Pick<Boleto, 'valor' | 'desconto'>): number | null {
+  return b.valor === null ? null : b.valor - b.desconto;
 }
 
 export type FormaDePagamento = 'boleto' | 'pix';
@@ -138,6 +145,7 @@ interface LinhaBoleto {
   scheduled_at?: string | null;
   payment_method?: FormaDePagamento;
   pix_code?: string | null;
+  discount_cents?: number;
 }
 
 interface LinhaComprovante {
@@ -209,6 +217,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       agendadoEm: b.scheduled_at ?? null,
       forma: b.payment_method ?? (b.digitable_line ? 'boleto' : 'pix'),
       codigoPix: b.pix_code ?? null,
+      desconto: b.discount_cents ?? 0,
     })),
     comprovantes: r.receipts.map((c) => ({
       id: c.id,
@@ -602,7 +611,8 @@ export function boletoParaOComprovante(
 ): { boleto: Boleto; motivo: MotivoDaEscolha } | null {
   const emAberto = abertos.filter((b) => b.pagamento !== 'paid');
   const peloNome = emAberto.filter((b) => nomesBatem(c.recebedor, b.beneficiario));
-  const valorIgual = (b: Boleto) => c.valor !== null && b.valor === c.valor;
+  // Vale o valor cheio ou o já descontado (decisão 0067).
+  const valorIgual = (b: Boleto) => c.valor !== null && (b.valor === c.valor || valorAPagar(b) === c.valor);
   const nomeEValor = maisPerto(peloNome.filter(valorIgual), c.pagoEm);
   if (nomeEValor) return { boleto: nomeEValor, motivo: 'nome e valor' };
   if (peloNome.filter(valorIgual).length > 1) return null;
