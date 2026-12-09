@@ -3,6 +3,7 @@ import {
   categoriaDoSegmento,
   categoriaPorPalavra,
   centavosDoTexto,
+  descontoDoTexto,
   juntarBoletoDaIa,
   juntarComprovanteDaIa,
   codigoPixDoTexto,
@@ -134,6 +135,7 @@ describe('texto do PDF do boleto', () => {
       vencimento: '2026-12-19',
       valorCentavos: 152390,
       codigoPix: null,
+      descontoCentavos: null,
     });
   });
 
@@ -166,6 +168,7 @@ describe('texto do PDF do boleto', () => {
       vencimento: null,
       valorCentavos: null,
       codigoPix: null,
+      descontoCentavos: null,
     });
   });
 
@@ -399,5 +402,26 @@ describe('pareceComprovante (decisão 0065)', () => {
     );
     expect(pareceComprovante('')).toBe(false);
     expect(pareceComprovante(null)).toBe(false);
+  });
+});
+
+describe('descontoDoTexto (decisão 0073)', () => {
+  it('fatura em tabela: o valor líquido da linha de baixo', () => {
+    const texto =
+      'TOTAL BRUTO R$ PESO CRÉDIT SUB-TOTAL ICMS ST ICMS QTD AW DESCONTO VALOR LÍQUIDO R$\n1.021,42 193,66 0,00 1.021,42 0,00 0,00 7 167,10 854,32';
+    expect(descontoDoTexto(texto, 102142)).toBe(16710);
+  });
+
+  it('valor líquido na mesma linha e desconto escrito', () => {
+    expect(descontoDoTexto('Valor líquido: R$ 900,00', 100000)).toBe(10000);
+    expect(descontoDoTexto('(-) Desconto/Abatimento R$ 50,00', 100000)).toBe(5000);
+    expect(descontoDoTexto('Abatimento: 12,30', 100000)).toBe(1230);
+  });
+
+  it('sem desconto, zero ou maior que o valor: null', () => {
+    expect(descontoDoTexto('(-) Desconto/Abatimento\nValor do documento 100,00', 10000)).toBeNull();
+    expect(descontoDoTexto('Desconto: 0,00', 10000)).toBeNull();
+    expect(descontoDoTexto('Desconto: 200,00', 10000)).toBeNull();
+    expect(descontoDoTexto('Desconto: 10,00', null)).toBeNull();
   });
 });

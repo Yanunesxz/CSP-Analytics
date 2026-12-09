@@ -33,6 +33,7 @@ export const EsquemaDoBoleto = z.object({
   descricao: z.string().nullable(),
   codigo_pix: z.string().nullable(),
   tipo_documento: z.enum(['boleto', 'pix', 'comprovante', 'outro']).nullable(),
+  desconto_centavos: z.number().int().nullable(),
 });
 
 export const EsquemaDoComprovante = z.object({
@@ -68,6 +69,9 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - tipo_documento: boleto (tem linha digitável ou código de barras), pix (cobrança para pagar por Pix ou outra conta
   sem linha), comprovante (prova de pagamento já feito ou agendado: comprovante, recibo de Pix ou transferência),
   outro. Na dúvida, null.
+- desconto_centavos: no boleto ou fatura, o desconto ou abatimento já concedido que está impresso ("Desconto",
+  "Abatimento", "(-) Desconto/Abatimento"), em centavos; ou a diferença entre o valor do documento e o "Valor líquido"
+  quando ele é menor. Sem desconto, null. Nunca juros nem multa.
 - agendado: true se o comprovante é de agendamento, não de pagamento feito.`;
 
 export type Tipo = 'boleto' | 'comprovante';

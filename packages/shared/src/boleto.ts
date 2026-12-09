@@ -398,6 +398,11 @@ export interface BoletoDoPdf {
   valorCentavos: number | null;
   /** Área de Pix: o código copia e cola (do texto ou do QR) ou a chave Pix escrita no documento. */
   codigoPix: string | null;
+  /**
+   * Desconto ou abatimento impresso (decisão 0073): o "Desconto"/"Abatimento" com valor, ou a diferença para o
+   * "Valor líquido". Sempre menor que o valor; sem desconto, `null`.
+   */
+  descontoCentavos?: number | null;
 }
 
 /** O copia e cola do Pix (padrão EMV do Banco Central): começa em 000201, tem br.gov.bcb.pix e fecha no CRC 6304XXXX. */
@@ -447,6 +452,45 @@ function trechoDoPagador(texto: string): string | null {
   return linhas.slice(i, i + 3).join(' ');
 }
 
+const DINHEIRO = /\d{1,3}(?:\.\d{3})*,\d{2}/g;
+
+/** Os valores em dinheiro de um trecho, em centavos, na ordem. */
+function valoresDe(trecho: string): number[] {
+  return [...trecho.matchAll(DINHEIRO)]
+    .map((m) => centavosDoTexto(m[0]))
+    .filter((v): v is number => v !== null && v >= 0);
+}
+
+/**
+ * O desconto impresso no boleto ou na fatura (decisão 0073, pedido do dono: "tem que conferir se eles nao tem
+ * desconto"). Primeiro o "Valor líquido" menor que o valor (na mesma linha, ou o último número da linha de baixo,
+ * como na tabela da fatura); depois "Desconto"/"Abatimento" com valor. Nada achado, ou fora de 0 < d < valor: `null`.
+ */
+export function descontoDoTexto(texto: string, valorCentavos: number | null): number | null {
+  if (!valorCentavos) return null;
+  const linhas = texto.split(/\r?\n/).map((l) => l.trim());
+  const valido = (d: number | null | undefined) => (d && d > 0 && d < valorCentavos ? d : null);
+  for (let i = 0; i < linhas.length; i += 1) {
+    const linha = linhas[i] ?? '';
+    const m = /valor\s+l[ií]quido/i.exec(linha);
+    if (!m) continue;
+    const mesma = valoresDe(linha.slice(m.index));
+    const embaixo = valoresDe(linhas.slice(i + 1).find((l) => l.length > 0) ?? '');
+    const liquido = mesma[0] ?? embaixo[embaixo.length - 1];
+    const d = liquido !== undefined ? valido(valorCentavos - liquido) : null;
+    if (d) return d;
+  }
+  for (const linha of linhas) {
+    const m =
+      /(?:\(-\)\s*)?\b(desconto|abatimento)s?\b(?:\s*\/\s*abatimento)?\s*:?\s*(?:R\$)?\s*(\d{1,3}(?:\.\d{3})*,\d{2})/i.exec(
+        linha,
+      );
+    const d = m?.[2] ? valido(centavosDoTexto(m[2])) : null;
+    if (d) return d;
+  }
+  return null;
+}
+
 /** Tira do texto do PDF o que der; o que não achar fica `null` ("A cadastrar" na tela, nunca inventado). */
 export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): BoletoDoPdf {
   const achada = procurarLinha(texto, hoje);
@@ -477,6 +521,10 @@ export function lerBoletoDoTexto(texto: string, hoje: Date = new Date()): Boleto
     vencimento: linha?.vencimento ?? dataIso(vencTexto ? DATA.exec(vencTexto) : null),
     valorCentavos: linha?.valorCentavos ?? (valorM?.[1] ? centavosDoTexto(valorM[1]) : null),
     codigoPix: linha ? null : codigoPixDoTexto(texto),
+    descontoCentavos: descontoDoTexto(
+      texto,
+      linha?.valorCentavos ?? (valorM?.[1] ? centavosDoTexto(valorM[1]) : null),
+    ),
   };
 }
 
@@ -569,6 +617,8 @@ export interface BoletoDaIa {
   codigo_pix?: string | null;
   /** O que o documento é (decisão 0065): comprovante de pagamento enviado como boleto vai para os comprovantes. */
   tipo_documento?: 'boleto' | 'pix' | 'comprovante' | 'outro' | null;
+  /** Desconto ou abatimento impresso (decisão 0073). Opcional para leituras antigas. */
+  desconto_centavos?: number | null;
 }
 
 export interface ComprovanteDaIa {
@@ -588,6 +638,11 @@ function dataDaIa(texto: string | null): string | null {
 
 function centavosDaIa(valor: number | null): number | null {
   return valor !== null && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+}
+
+function descontoDaIa(d: number | null | undefined, valor: number | null): number | null {
+  const c = centavosDaIa(d ?? null);
+  return c !== null && valor !== null && c < valor ? c : null;
 }
 
 function documentoDaIa(texto: string | null): string | null {
@@ -613,6 +668,12 @@ export function juntarBoletoDaIa(lido: BoletoDoPdf, ia: BoletoDaIa, hoje: Date =
     vencimento: lido.vencimento ?? linha?.vencimento ?? dataDaIa(ia.vencimento),
     valorCentavos: lido.valorCentavos ?? linha?.valorCentavos ?? centavosDaIa(ia.valor_centavos),
     codigoPix: linha ? null : (lido.codigoPix ?? (ia.codigo_pix?.trim().slice(0, 512) || null)),
+    descontoCentavos:
+      lido.descontoCentavos ??
+      descontoDaIa(
+        ia.desconto_centavos,
+        lido.valorCentavos ?? linha?.valorCentavos ?? centavosDaIa(ia.valor_centavos),
+      ),
   };
 }
 

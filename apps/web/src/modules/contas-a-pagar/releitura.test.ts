@@ -63,9 +63,37 @@ describe('reler uma conta (decisão 0065)', () => {
       {
         p: {},
         pix: null,
+        desconto: null,
         mudancas: [],
       },
     );
+  });
+
+  it('acha o desconto impresso da conta em aberto sem desconto (decisão 0073)', () => {
+    const b = boleto({ beneficiario: 'Braspress', valor: 102142 });
+    const a = ajusteDaReleitura(b, {
+      ...VAZIOS,
+      beneficiario: 'Braspress',
+      valor: '1.021,42',
+      desconto: '167,10',
+    });
+    expect(a.desconto).toBe(16710);
+    expect(a.mudancas).toHaveLength(1);
+    expect(a.mudancas[0]).toMatch(/^Desconto: R\$\s167,10$/);
+    // Já tem desconto, está paga, ou o desconto passa do valor: não mexe.
+    expect(
+      ajusteDaReleitura({ ...b, desconto: 100 }, { ...VAZIOS, beneficiario: 'Braspress', desconto: '167,10' })
+        .desconto,
+    ).toBeNull();
+    expect(
+      ajusteDaReleitura(
+        { ...b, pagamento: 'paid' },
+        { ...VAZIOS, beneficiario: 'Braspress', desconto: '167,10' },
+      ).desconto,
+    ).toBeNull();
+    expect(
+      ajusteDaReleitura(b, { ...VAZIOS, beneficiario: 'Braspress', desconto: '2.000,00' }).desconto,
+    ).toBeNull();
   });
 });
 
