@@ -243,6 +243,8 @@ export function EnviarBoleto({
   const [naoERepetido, setNaoERepetido] = useState(false);
   // Em massa: cada arquivo e o que aconteceu com ele.
   const [lote, setLote] = useState<ItemDoLote[] | null>(null);
+  // Várias fotos seguidas (pedido do dono): cada foto entra aqui sem esperar a leitura; "Ler e enviar" manda todas.
+  const [fotos, setFotos] = useState<File[]>([]);
   const [emMassa, setEmMassa] = useState(false);
 
   const mudar =
@@ -532,7 +534,7 @@ export function EnviarBoleto({
         />
         <label className="yn-btn yn-btn--secondary mkt-tirar-foto" htmlFor={`${id}-camera`}>
           <Camera strokeWidth={1.75} aria-hidden="true" />
-          Tirar foto do boleto
+          {fotos.length > 0 ? 'Tirar outra foto' : 'Tirar foto do boleto'}
         </label>
         <input
           id={`${id}-camera`}
@@ -542,10 +544,40 @@ export function EnviarBoleto({
           capture="environment"
           disabled={emMassa}
           onChange={(e) => {
-            void receber(Array.from(e.target.files ?? []));
+            const novas = Array.from(e.target.files ?? []);
             e.target.value = '';
+            setFotos((atuais) => [...atuais, ...novas]);
           }}
         />
+        {fotos.length > 0 ? (
+          <div className="mkt-fotos" role="status">
+            <span className="text-sm">
+              {fotos.length === 1 ? '1 foto tirada.' : `${fotos.length} fotos tiradas.`} Tire as outras e
+              depois mande ler.
+            </span>
+            <span className="mkt-actions">
+              <button
+                className="yn-btn yn-btn--ghost yn-btn--sm"
+                type="button"
+                onClick={() => setFotos((atuais) => atuais.slice(0, -1))}
+              >
+                Apagar a última
+              </button>
+              <button
+                className="yn-btn yn-btn--secondary yn-btn--sm"
+                type="button"
+                disabled={emMassa}
+                onClick={() => {
+                  const todas = fotos;
+                  setFotos([]);
+                  void receber(todas);
+                }}
+              >
+                {fotos.length === 1 ? 'Ler a foto' : `Ler e enviar as ${fotos.length}`}
+              </button>
+            </span>
+          </div>
+        ) : null}
         {faltaArquivo ? (
           <span className="yn-error" id={`${id}-arquivo-erro`}>
             Escolha o PDF, a foto ou o print do boleto.
