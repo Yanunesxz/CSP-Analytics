@@ -15,6 +15,7 @@ import {
   lerBoletoDoTexto,
   rotulo,
   type BoletoDaIa,
+  type BoletoDoPdf,
   type EmpresaDeConta,
 } from '@csp-mkt/shared';
 import { empresasPermitidas } from './empresas';
@@ -22,6 +23,7 @@ import { marcaUnicaAtual } from '../../lib/auth';
 import {
   ARQUIVOS_ACEITOS,
   centavosDigitados,
+  nomeConhecido,
   preencherBoleto,
   tipoDoArquivo,
   valorNoCampo,
@@ -31,7 +33,15 @@ import { lerComIa } from '../../lib/ia';
 import { textoDoArquivo } from '../../lib/leitura';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { abrirZip, eZip } from '../../lib/zip';
-import { chamar, procurarRepetido, subirArquivo, sugerir, type Gravacao, type Repetido } from './acoes';
+import {
+  chamar,
+  nomesConhecidos,
+  procurarRepetido,
+  subirArquivo,
+  sugerir,
+  type Gravacao,
+  type Repetido,
+} from './acoes';
 import { CamposDoBoleto, VAZIOS, camposComErro, semErros, type Campos } from './CamposDoBoleto';
 import { VerArquivo } from './VerArquivo';
 
@@ -113,7 +123,13 @@ export async function lerUmBoleto(
   const tipo = tipoDoArquivo(f);
   if (!tipo) return null;
   const { texto, porImagem } = await textoDoArquivo(f);
-  let lido = lerBoletoDoTexto(texto);
+  const conhecidos = await nomesConhecidos();
+  // O nome que já existe vence o lido: o mesmo CNPJ, ou o nome cortado ou quase igual.
+  const comNomeConhecido = (b: BoletoDoPdf): BoletoDoPdf => {
+    const c = nomeConhecido(b.beneficiario, b.cnpjDoBeneficiario, conhecidos);
+    return c ? { ...b, beneficiario: c.nome, cnpjDoBeneficiario: b.cnpjDoBeneficiario ?? c.documento } : b;
+  };
+  let lido = comNomeConhecido(lerBoletoDoTexto(texto));
   let ia: BoletoDaIa | null = null;
   // A IA só entra quando a leitura grátis não achou o essencial, ou para a categoria que nada mais sabe.
   const faltaEssencial =
@@ -122,7 +138,7 @@ export async function lerUmBoleto(
     aoChamarIa();
     const imagem = porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
     ia = await lerComIa('boleto', { imagem, texto: porImagem ? null : texto });
-    if (ia) lido = juntarBoletoDaIa(lido, ia);
+    if (ia) lido = comNomeConhecido(juntarBoletoDaIa(lido, ia));
   }
   const sugestao = await sugerir({
     beneficiary: lido.beneficiario,
@@ -155,7 +171,7 @@ export async function lerUmBoleto(
 export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Gravacao<{ code: string }>> {
   const subida = await subirArquivo('boletos', arquivo);
   if (!subida.ok) return subida;
-  return chamar<{ code: string }>('ap_create_bill', {
+  const gravado = await chamar<{ code: string }>('ap_create_bill', {
     p: {
       company: campos.empresa,
       category: campos.categoria || null,
@@ -173,6 +189,8 @@ export async function gravarBoleto(arquivo: File, campos: Campos): Promise<Grava
       file_name: arquivo.name,
     },
   });
+  if (gravado.ok) void nomesConhecidos(true);
+  return gravado;
 }
 
 /** Abre os .zip e devolve todos os arquivos, um por boleto. */
