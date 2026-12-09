@@ -284,6 +284,10 @@ describe('avisos: mkt.notice_default e notification_preferences', () => {
       expect(linhas).toEqual([
         { role: 'owner', avisos: [...avisos].sort() },
         {
+          role: 'partner',
+          avisos: ['connector_down', 'cost_per_lead_high', 'spend_near_limit', 'weekly_report'],
+        },
+        {
           role: 'traffic_manager',
           avisos: ['connector_down', 'cost_per_lead_high', 'spend_near_limit', 'weekly_report'],
         },

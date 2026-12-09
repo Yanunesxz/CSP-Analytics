@@ -186,6 +186,7 @@ describe('role_permissions: a única lista de permissões', () => {
       expect(linhas).toEqual([
         { role: 'finance', acoes: ordenada(PODE.finance) },
         { role: 'owner', acoes: ordenada(PODE.owner) },
+        { role: 'partner', acoes: ordenada(PODE.partner) },
         { role: 'traffic_manager', acoes: ordenada(PODE.traffic_manager) },
         { role: 'viewer', acoes: ordenada(PODE.viewer) },
       ]);
@@ -261,7 +262,7 @@ describe('quem lê as listas de apoio', () => {
     const leem: Quem[] = [servico('mkt_worker'), usuario(DONO), usuario(GESTOR), usuario(DONO, 'aal2')];
     for (const quem of leem) {
       await caso(db, quem, async (s) => {
-        expect(await s.linhas(contar)).toEqual([{ permissoes: 30, feriados: 20 }]);
+        expect(await s.linhas(contar)).toEqual([{ permissoes: 38, feriados: 20 }]);
       });
     }
     for (const quem of [usuario(EX_GESTOR, 'aal2'), usuario(SEM_PERFIL, 'aal2')]) {

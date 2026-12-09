@@ -62,6 +62,8 @@ export const RESUMO_DO_PAPEL: Readonly<Record<Role, string>> = {
   traffic_manager: 'Vê os números e opera o Tráfego com IA.',
   viewer: 'Só vê o Resumo simples, com leads e vendas em número, sem operar nada.',
   finance: 'Só vê o Contas a Pagar: envia boletos e comprovantes, sem números de marketing.',
+  partner:
+    'Vê o Resumo simples e usa o Contas a Pagar inteiro: envia boletos e comprovantes e liga o pagamento.',
 };
 
 export interface PermissaoNoQuadro {
