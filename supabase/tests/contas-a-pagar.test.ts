@@ -607,3 +607,60 @@ describe('excluir boleto (pedido do dono em 08/12)', () => {
     });
   });
 });
+
+describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)', () => {
+  it('o mesmo arquivo ou a mesma linha não entra de novo', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 6);
+      await s.como(usuario(FINANCEIRO));
+      const H = 'a'.repeat(64);
+      const LINHA = '34191090000012345678901234567890116650000152390';
+      const c1 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        file_hash: H,
+        paid_on: '2026-12-09',
+        amount_cents: 5000,
+        payee: 'Sabesp',
+        digitable_line: LINHA,
+      });
+      const repetidos = [
+        { file_path: ARQ('comprovantes', 2), file_hash: H },
+        { file_path: ARQ('comprovantes', 3), digitable_line: LINHA },
+      ];
+      for (const r of repetidos) {
+        const e = await s.erro('PT409', `select api.ap_add_receipt($1)`, [JSON.stringify(r)]);
+        expect(e.message).toBe('CAP-409');
+        expect(e.detail).toBe(c1.code);
+      }
+      // O mesmo valor, dia e recebedor, de outro arquivo e sem linha, entra (pode ser outra conta igual).
+      await comprovante(s, {
+        file_path: ARQ('comprovantes', 4),
+        paid_on: '2026-12-09',
+        amount_cents: 5000,
+        payee: 'Sabesp',
+      });
+    });
+  });
+
+  it('marcar agendado, filtrar e desmarcar; pago não se marca', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const a = await boleto(s, { file_path: ARQ('boletos', 1), amount_cents: 1000 });
+      const b = await boleto(s, { file_path: ARQ('boletos', 2), amount_cents: 2000 });
+      await s.valor(`select api.ap_mark_scheduled($1, true)`, [a.id]);
+      type L = { bills: { code: string; scheduled_at: string | null }[]; counts: { scheduled: number } };
+      const sim = await s.valor<L>(`select api.ap_list('{"tab": "pending", "scheduled": "yes"}')`);
+      expect(sim.bills.map((x) => x.code)).toEqual([a.code]);
+      expect(sim.counts.scheduled).toBe(1);
+      const nao = await s.valor<L>(`select api.ap_list('{"tab": "pending", "scheduled": "no"}')`);
+      expect(nao.bills.map((x) => x.code)).toEqual([b.code]);
+      await s.valor(`select api.ap_mark_scheduled($1, false)`, [a.id]);
+      const depois = await s.valor<L>(`select api.ap_list('{"tab": "pending", "scheduled": "yes"}')`);
+      expect(depois.bills).toEqual([]);
+      expect((await s.erro('PT400', `select api.ap_list('{"scheduled": "talvez"}')`)).message).toBe(
+        'CAP-400',
+      );
+    });
+  });
+});

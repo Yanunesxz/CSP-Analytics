@@ -191,6 +191,7 @@ export const LISTAS = {
     traffic_manager: status('info', 'Gestor de tráfego'),
     viewer: status('info', 'Visualizador'),
     finance: status('info', 'Financeiro'),
+    partner: status('info', 'Sócio'),
   } satisfies Tabela<Role>,
 
   /* CSP Contas a Pagar (decisão 0056). A empresa não é marca: só texto, sem cor de série. */

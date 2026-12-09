@@ -42,7 +42,13 @@ describe('validarConvite', () => {
   });
 
   it('o convite oferece os três papéis, com o gestor de tráfego como padrão', () => {
-    expect([...PAPEIS_DO_CONVITE].sort()).toEqual(['finance', 'owner', 'traffic_manager', 'viewer']);
+    expect([...PAPEIS_DO_CONVITE].sort()).toEqual([
+      'finance',
+      'owner',
+      'partner',
+      'traffic_manager',
+      'viewer',
+    ]);
     expect(PAPEL_PADRAO_DO_CONVITE).toBe('traffic_manager');
     expect(PAPEIS_DO_CONVITE[0]).toBe(PAPEL_PADRAO_DO_CONVITE);
   });

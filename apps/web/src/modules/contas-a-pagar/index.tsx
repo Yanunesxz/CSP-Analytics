@@ -8,7 +8,7 @@
  * O financeiro não vê número de marketing; só o dono confere o vínculo duvidoso. Pago só com comprovante.
  */
 
-import { FileText, Inbox, Paperclip, Pencil, Receipt, Upload } from 'lucide-react';
+import { CalendarCheck, Copy, FileText, Inbox, Paperclip, Pencil, Receipt, Upload } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -90,7 +90,9 @@ function useParametros(padrao: Aba) {
       ),
     [setParams],
   );
-  return { aba, empresa, mes, definir };
+  const agendadoUrl = params.get('agendado');
+  const agendado: 'sim' | 'nao' | null = agendadoUrl === 'sim' || agendadoUrl === 'nao' ? agendadoUrl : null;
+  return { aba, empresa, mes, agendado, definir };
 }
 
 /** Uma função do banco no formato `Resultado` das outras telas (carregando, erro, vazio, ok), com `?estado=`. */
@@ -163,7 +165,7 @@ export default function ContasAPagar() {
   const podeConferir = pode(perfil?.role, 'conferir_contas');
   // Quem só envia (o escritório) abre na tela de enviar; quem confere, nos pendentes.
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
-  const { aba, empresa, mes, definir } = useParametros(padrao);
+  const { aba, empresa, mes, agendado, definir } = useParametros(padrao);
   const irPara = (destino: Aba) => definir('aba', destino === padrao ? null : destino);
   const [janela, setJanela] = useState<'comprovantes' | { anexar: Boleto } | { editar: Boleto } | null>(null);
 
@@ -172,8 +174,9 @@ export default function ContasAPagar() {
     const f: Record<string, string> = { tab: tab ?? 'pending' };
     if (empresa) f.company = empresa;
     if (mes) f.month = mes;
+    if (agendado && tab !== 'paid' && tab !== 'receipts') f.scheduled = agendado === 'sim' ? 'yes' : 'no';
     return f;
-  }, [tab, empresa, mes]);
+  }, [tab, empresa, mes, agendado]);
   const filtrosDoResumo = useMemo(() => {
     const f: Record<string, string> = {};
     if (empresa) f.company = empresa;
@@ -181,7 +184,10 @@ export default function ContasAPagar() {
     return f;
   }, [empresa, mes]);
 
-  const exemploDaLista = useCallback(() => listaDeExemplo(tab ?? 'pending', empresa), [tab, empresa]);
+  const exemploDaLista = useCallback(
+    () => listaDeExemplo(tab ?? 'pending', empresa, agendado),
+    [tab, empresa, agendado],
+  );
   const exemploDoResumo = useCallback(() => RESUMO_DE_EXEMPLO, []);
   const lista = useDaApi<RespostaDaLista, ListaDeContas>(
     'ap_list',
@@ -338,6 +344,8 @@ export default function ContasAPagar() {
                 boletos={d.boletos}
                 pagos={aba === 'pagos'}
                 soPendencias={aba === 'pendencias'}
+                agendado={agendado}
+                aoFiltrarAgendado={(v) => definir('agendado', v)}
                 mes={d.mes}
                 contagens={d.contagens}
                 podeEditar={podeEditar}
@@ -430,6 +438,8 @@ function Boletos({
   boletos,
   pagos,
   soPendencias,
+  agendado,
+  aoFiltrarAgendado,
   mes,
   contagens,
   podeEditar,
@@ -441,6 +451,8 @@ function Boletos({
   boletos: Boleto[];
   pagos: boolean;
   soPendencias: boolean;
+  agendado: 'sim' | 'nao' | null;
+  aoFiltrarAgendado: (v: 'sim' | 'nao' | null) => void;
   mes: string;
   contagens: ListaDeContas['contagens'];
   podeEditar: boolean;
@@ -450,6 +462,23 @@ function Boletos({
   aoMudar: () => void;
 }) {
   const editar = useEditarBoleto(aoMudar);
+  const { avisar } = useToast();
+  // "Copiar código para pagamento" (pedido do dono): a linha digitável, só números, para colar no app do banco.
+  const marcarAgendado = async (b: Boleto, sim: boolean) => {
+    const r = await chamar('ap_mark_scheduled', { p_bill: b.id, p_scheduled: sim });
+    if (!r.ok) avisar(r.mensagem);
+    else avisar(sim ? `${b.codigo} marcado como pagamento agendado.` : `${b.codigo} voltou a "a agendar".`);
+    aoMudar();
+  };
+  const copiarCodigo = async (b: Boleto) => {
+    if (!b.linha) return;
+    try {
+      await navigator.clipboard.writeText(b.linha.replace(/\D/g, ''));
+      avisar(`Código do ${b.codigo} copiado. Cole no app do banco.`);
+    } catch {
+      avisar('Não deu para copiar. Abra o boleto e copie a linha dele.');
+    }
+  };
 
   const colunas: Coluna<Boleto>[] = [
     { chave: 'codigo', titulo: 'Boleto', valor: (b) => b.codigo },
@@ -527,7 +556,14 @@ function Boletos({
       chave: 'situacao',
       titulo: 'Pagamento',
       valor: (b) => rotulo('apPaymentStatus', b.pagamento),
-      render: (b) => <Badge lista="apPaymentStatus" codigo={b.pagamento} />,
+      render: (b) =>
+        b.agendadoEm && b.pagamento !== 'paid' ? (
+          <span className="yn-badge" data-tone="info">
+            Pagamento agendado
+          </span>
+        ) : (
+          <Badge lista="apPaymentStatus" codigo={b.pagamento} />
+        ),
     },
     {
       chave: 'sistema',
@@ -556,6 +592,27 @@ function Boletos({
       titulo: 'Arquivos e ações',
       render: (b) => (
         <span className="mkt-actions">
+          {!pagos && b.linha ? (
+            <button
+              className="yn-btn yn-btn--secondary yn-btn--sm"
+              type="button"
+              aria-label={`Copiar código para pagamento do ${b.codigo}`}
+              onClick={() => void copiarCodigo(b)}
+            >
+              <Copy strokeWidth={1.75} aria-hidden="true" />
+              Copiar código
+            </button>
+          ) : null}
+          {!pagos && podeEditar ? (
+            <button
+              className="yn-btn yn-btn--ghost yn-btn--sm"
+              type="button"
+              onClick={() => void marcarAgendado(b, !b.agendadoEm)}
+            >
+              <CalendarCheck strokeWidth={1.75} aria-hidden="true" />
+              {b.agendadoEm ? 'Desmarcar agendado' : 'Marcar agendado'}
+            </button>
+          ) : null}
           <BotaoArquivo caminho={b.arquivo} rotulo="Boleto" />
           {podeEditar ? (
             <button
@@ -600,6 +657,28 @@ function Boletos({
               : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
         </p>
       </div>
+      {!pagos ? (
+        <div className="yn-chips" role="group" aria-label="Filtrar por agendamento">
+          {(
+            [
+              [null, 'Todos'],
+              ['nao', 'A agendar'],
+              ['sim', 'Pagamento agendado'],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <button
+              key={rotulo}
+              type="button"
+              className="yn-chip"
+              aria-pressed={agendado === valor}
+              onClick={() => aoFiltrarAgendado(valor)}
+            >
+              {rotulo}
+              {valor === 'sim' ? <span className="yn-count">{contagens.agendados}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <Tabela
         colunas={colunas}
         linhas={boletos}

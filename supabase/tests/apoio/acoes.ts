@@ -124,6 +124,10 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.ap_update_bill(uuid,jsonb,timestamp with time zone)',
     chamada: `select api.ap_update_bill('${ZERO}', '{}', '${ANTIGO}')`,
   },
+  ap_mark_scheduled: {
+    assinatura: 'api.ap_mark_scheduled(uuid,boolean)',
+    chamada: `select api.ap_mark_scheduled('${ZERO}', true)`,
+  },
   ap_delete_bill: {
     assinatura: 'api.ap_delete_bill(uuid,timestamp with time zone)',
     chamada: `select api.ap_delete_bill('${ZERO}', '${ANTIGO}')`,

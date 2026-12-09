@@ -43,6 +43,8 @@ export interface Boleto {
   arquivoDoComprovante: string | null;
   /** O que falta ou está em dúvida (calculado no banco, mkt.ap_bill_issues); vazio = completo. */
   pendencias: Pendencia[];
+  /** Quando alguém marcou "Pagamento agendado" (o boleto segue em aberto até o comprovante). */
+  agendadoEm: string | null;
 }
 
 export type Pendencia = 'beneficiary' | 'amount' | 'due_on' | 'line' | 'similar';
@@ -94,6 +96,7 @@ export interface ListaDeContas {
     aLancar: number;
     aConferir: number;
     comPendencia: number;
+    agendados: number;
   };
 }
 
@@ -121,6 +124,7 @@ interface LinhaBoleto {
   receipt_code: string | null;
   receipt_file_path: string | null;
   issues?: Pendencia[];
+  scheduled_at?: string | null;
 }
 
 interface LinhaComprovante {
@@ -156,6 +160,7 @@ export interface RespostaDaLista {
     to_post: number;
     receipts_to_review: number;
     issues?: number;
+    scheduled?: number;
   };
 }
 
@@ -186,6 +191,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       comprovante: b.receipt_code,
       arquivoDoComprovante: b.receipt_file_path,
       pendencias: b.issues ?? [],
+      agendadoEm: b.scheduled_at ?? null,
     })),
     comprovantes: r.receipts.map((c) => ({
       id: c.id,
@@ -214,6 +220,7 @@ export function listaDaApi(r: RespostaDaLista): ListaDeContas {
       aLancar: r.counts.to_post,
       aConferir: r.counts.receipts_to_review,
       comPendencia: r.counts.issues ?? 0,
+      agendados: r.counts.scheduled ?? 0,
     },
   };
 }

@@ -167,6 +167,8 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
   viewer: ['ver_numeros', 'editar_configuracoes'],
   // Financeiro, o escritório (decisão 0056): só o Contas a Pagar e as Configurações, sem número de marketing.
   finance: ['ver_contas', 'editar_contas', 'editar_configuracoes'],
+  // Sócio (decisão 0060, o Wesley): o Resumo simples, como o Visualizador, e o Contas a Pagar inteiro.
+  partner: ['ver_numeros', 'editar_configuracoes', 'ver_contas', 'editar_contas', 'conferir_contas'],
 };
 
 /** Lista de ações permitidas ao papel. Papel desconhecido não pode nada. */
