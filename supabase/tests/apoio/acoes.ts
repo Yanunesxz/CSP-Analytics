@@ -132,6 +132,10 @@ export const FUNCOES_DE_API: Readonly<Record<string, FuncaoDeApi>> = {
     assinatura: 'api.ap_delete_bill(uuid,timestamp with time zone)',
     chamada: `select api.ap_delete_bill('${ZERO}', '${ANTIGO}')`,
   },
+  ap_delete_receipt: {
+    assinatura: 'api.ap_delete_receipt(uuid)',
+    chamada: `select api.ap_delete_receipt('${ZERO}')`,
+  },
   ap_add_receipt: { assinatura: 'api.ap_add_receipt(jsonb)', chamada: `select api.ap_add_receipt('{}')` },
   ap_link_receipt: {
     assinatura: 'api.ap_link_receipt(uuid,uuid)',

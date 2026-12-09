@@ -760,6 +760,57 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 
+  it('ligar à mão o comprovante sem valor e sem data usa o valor do boleto e o dia do envio', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 1);
+      await s.como(usuario(FINANCEIRO));
+      const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
+      const c = await comprovante(s, { file_path: ARQ('comprovantes', 1) });
+      await s.como(usuario(DONO));
+      expect(await s.valor(`select api.ap_link_receipt($1, $2) ->> 'link_status'`, [c.id, b.id])).toBe(
+        'confirmed',
+      );
+      expect(
+        await s.valor(
+          `select payment_status::text || ':' || paid_cents || ':' || (paid_on = (now() at time zone 'America/Sao_Paulo')::date)
+             from mkt.ap_bills where id = $1`,
+          [b.id],
+        ),
+      ).toBe('paid:48731:true');
+      expect(
+        await s.valor(`select notes like '%Ligado à mão%' from mkt.ap_receipts where id = $1`, [c.id]),
+      ).toBe(true);
+    });
+  });
+
+  it('excluir comprovante: o repetido ligado ao mesmo boleto sai e o boleto segue pago; o único volta a pendente', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
+      const um = await comprovante(s, { file_path: ARQ('comprovantes', 1) });
+      const dois = await comprovante(s, { file_path: ARQ('comprovantes', 2) });
+      expect((await s.erro('PT403', `select api.ap_delete_receipt($1)`, [um.id])).message).toBe('CAP-403');
+      await s.como(usuario(DONO));
+      await s.valor(`select api.ap_link_receipt($1, $2)`, [um.id, b.id]);
+      await s.como(postgres);
+      await s.exec(
+        `update mkt.ap_receipts set bill_id = '${b.id}', link_status = 'confirmed' where id = '${dois.id}'`,
+      );
+      await s.como(usuario(DONO));
+      await s.valor(`select api.ap_delete_receipt($1)`, [dois.id]);
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'paid',
+      );
+      await s.valor(`select api.ap_delete_receipt($1)`, [um.id]);
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'pending',
+      );
+      await s.como(postgres);
+      expect(await s.valor(`select count(*)::int from mkt.ap_deleted_receipts`)).toBe(2);
+    });
+  });
+
   it('a limpeza da migração apaga os repetidos sem boleto, guarda a cópia e mantém o ligado', async () => {
     const { readFileSync } = await import('node:fs');
     const sql = readFileSync(

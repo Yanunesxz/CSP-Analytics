@@ -8,7 +8,17 @@
  * O financeiro não vê número de marketing; só o dono confere o vínculo duvidoso. Pago só com comprovante.
  */
 
-import { CalendarCheck, Copy, FileText, Inbox, Paperclip, Pencil, Receipt, Upload } from 'lucide-react';
+import {
+  CalendarCheck,
+  Copy,
+  FileText,
+  Inbox,
+  Paperclip,
+  Pencil,
+  Receipt,
+  Upload,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -723,6 +733,16 @@ function Comprovantes({
 }) {
   const { avisar } = useToast();
   const [gravando, setGravando] = useState<string | null>(null);
+  // Excluir o comprovante repetido (pedido do dono): confirmação na própria linha; a cópia fica guardada no banco.
+  const [excluindo, setExcluindo] = useState<string | null>(null);
+  const excluir = async (c: Comprovante) => {
+    setGravando(c.id);
+    const r = await chamar('ap_delete_receipt', { p_id: c.id });
+    setGravando(null);
+    setExcluindo(null);
+    avisar(r.ok ? `${c.codigo} excluído.` : r.mensagem);
+    aoMudar();
+  };
 
   const ligar = async (c: Comprovante, boleto: { id: string; codigo: string }) => {
     setGravando(c.id);
@@ -805,6 +825,38 @@ function Comprovantes({
           )}
           <div className="yn-decision__actions">
             <BotaoArquivo caminho={c.arquivo} rotulo="Ver comprovante" />
+            {podeConferir ? (
+              excluindo === c.id ? (
+                <>
+                  <span className="text-sm">Excluir o {c.codigo}?</span>
+                  <button
+                    className="yn-btn yn-btn--secondary yn-btn--sm"
+                    type="button"
+                    onClick={() => setExcluindo(null)}
+                  >
+                    Manter
+                  </button>
+                  <button
+                    className="yn-btn yn-btn--danger yn-btn--sm"
+                    type="button"
+                    disabled={gravando === c.id}
+                    aria-busy={gravando === c.id}
+                    onClick={() => void excluir(c)}
+                  >
+                    Excluir {c.codigo}
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="yn-btn yn-btn--ghost yn-btn--sm"
+                  type="button"
+                  onClick={() => setExcluindo(c.id)}
+                >
+                  <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Excluir
+                </button>
+              )
+            ) : null}
             {!podeConferir ? (
               <span className="yn-muted text-sm">O dono confere e escolhe o boleto.</span>
             ) : null}

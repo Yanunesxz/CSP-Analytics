@@ -396,7 +396,7 @@ export function mensagemDoErro(codigo: string, detalhe?: string | null): string 
   if (codigo === 'CAP-403') return 'Seu papel não pode fazer isso. Peça ao dono.';
   if (codigo === 'CAP-422' && detalhe === 'company') return 'Escolha a empresa.';
   if (codigo === 'CAP-422' && detalhe === 'not_a_payment')
-    return 'Agendamento ou comprovante sem data e valor não dá baixa.';
+    return 'Nem o comprovante nem o boleto têm valor. Complete o valor do boleto em Editar e ligue de novo.';
   if (codigo === 'CAP-422' && detalhe === 'file_path') return 'O PDF não subiu. Tente de novo.';
   if (codigo === 'CAP-422') return 'Algum campo está fora do formato. Confira valor e datas.';
   return `Não deu para salvar (${codigo}). Tente de novo.`;
