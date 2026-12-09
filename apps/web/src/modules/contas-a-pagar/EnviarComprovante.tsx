@@ -31,7 +31,7 @@ import { textoDoArquivo } from '../../lib/leitura';
 import { abrirZip, eZip } from '../../lib/zip';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { Janela } from '../trafego-ia/Janela';
-import { chamar, subirArquivo } from './acoes';
+import { chamar, subirArquivo, type Gravacao } from './acoes';
 
 export interface Resultado {
   codigo: string;
@@ -72,7 +72,7 @@ export async function lerComprovante(arquivo: File): Promise<{ lido: Comprovante
   return { lido, comIa: ia !== null };
 }
 
-function dadosDoComprovante(lido: ComprovanteDoPdf) {
+export function dadosDoComprovante(lido: ComprovanteDoPdf) {
   return {
     amount_cents: lido.valorCentavos,
     paid_on: lido.pagoEm ?? '',
@@ -80,6 +80,53 @@ function dadosDoComprovante(lido: ComprovanteDoPdf) {
     pix_id: lido.idPix ?? '',
     digitable_line: lido.linha ?? '',
     is_scheduled: lido.agendado,
+  };
+}
+
+/**
+ * Lê, sobe e grava um comprovante (o lote de comprovantes e o comprovante que chegou como boleto, decisão 0065). O
+ * banco liga sozinho ao boleto quando não há dúvida. `texto` diz o que aconteceu, para a lista.
+ */
+export async function gravarComprovante(
+  arquivo: File,
+  aoSalvar: () => void = () => undefined,
+): Promise<Gravacao<{ codigo: string; ligado: boolean; texto: string }>> {
+  let lido: ComprovanteDoPdf;
+  try {
+    lido = (await lerComprovante(arquivo)).lido;
+  } catch {
+    lido = lerComprovanteDoTexto('');
+  }
+  aoSalvar();
+  const hash = await hashDoArquivo(arquivo);
+  const subida = await subirArquivo('comprovantes', arquivo);
+  if (!subida.ok) return subida;
+  const r = await chamar<{
+    code: string;
+    link_status: SituacaoDoVinculo;
+    bill_code: string | null;
+    scheduled?: boolean;
+  }>('ap_add_receipt', {
+    p: { ...dadosDoComprovante(lido), file_path: subida.dados, file_name: arquivo.name, file_hash: hash },
+  });
+  if (!r.ok) return r;
+  const resultado = {
+    codigo: r.dados.code,
+    vinculo: r.dados.link_status,
+    boleto: r.dados.bill_code,
+    agendado: r.dados.scheduled ?? lido.agendado,
+  };
+  const lidos = [
+    lido.valorCentavos !== null ? dinheiro(lido.valorCentavos) : null,
+    lido.pagoEm ? data(lido.pagoEm) : null,
+  ].filter(Boolean);
+  return {
+    ok: true,
+    dados: {
+      codigo: r.dados.code,
+      ligado: resultado.boleto !== null,
+      texto: `${textoDoResultado(resultado)}${lidos.length ? ` (${lidos.join(', ')})` : ''}`,
+    },
   };
 }
 
@@ -153,52 +200,13 @@ export function EnviarComprovantes({
       if (item.estado !== 'espera') continue;
       const arquivo = item.arquivo;
       mudar(indice, { estado: 'lendo', arquivo });
-      let lido: ComprovanteDoPdf;
-      try {
-        lido = (await lerComprovante(arquivo)).lido;
-      } catch {
-        lido = lerComprovanteDoTexto('');
-      }
-      mudar(indice, { estado: 'salvando', arquivo });
-      const hash = await hashDoArquivo(arquivo);
-      const subida = await subirArquivo('comprovantes', arquivo);
-      if (!subida.ok) {
-        mudar(indice, { estado: 'erro', arquivo, texto: subida.mensagem });
-        continue;
-      }
-      const r = await chamar<{
-        code: string;
-        link_status: SituacaoDoVinculo;
-        bill_code: string | null;
-        scheduled?: boolean;
-      }>('ap_add_receipt', {
-        p: {
-          ...dadosDoComprovante(lido),
-          file_path: subida.dados,
-          file_name: arquivo.name,
-          file_hash: hash,
-        },
-      });
-      if (!r.ok) {
-        mudar(indice, { estado: 'erro', arquivo, texto: r.mensagem });
-        continue;
-      }
-      const resultado = {
-        codigo: r.dados.code,
-        vinculo: r.dados.link_status,
-        boleto: r.dados.bill_code,
-        agendado: r.dados.scheduled ?? lido.agendado,
-      };
-      const lidos = [
-        lido.valorCentavos !== null ? dinheiro(lido.valorCentavos) : null,
-        lido.pagoEm ? data(lido.pagoEm) : null,
-      ].filter(Boolean);
-      mudar(indice, {
-        estado: 'feito',
-        arquivo,
-        ligado: resultado.boleto !== null,
-        texto: `${textoDoResultado(resultado)}${lidos.length ? ` (${lidos.join(', ')})` : ''}`,
-      });
+      const g = await gravarComprovante(arquivo, () => mudar(indice, { estado: 'salvando', arquivo }));
+      mudar(
+        indice,
+        g.ok
+          ? { estado: 'feito', arquivo, ligado: g.dados.ligado, texto: g.dados.texto }
+          : { estado: 'erro', arquivo, texto: g.mensagem },
+      );
     }
     setEnviando(false);
   };
