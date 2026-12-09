@@ -40,6 +40,16 @@ export interface Resultado {
 }
 
 /** O que dizer depois de salvar: ligado a qual boleto, ou o que falta. */
+/** SHA-256 do arquivo, em hexa: o banco recusa o mesmo comprovante enviado de novo. Sem crypto, segue sem hash. */
+export async function hashDoArquivo(arquivo: Blob): Promise<string | null> {
+  try {
+    const bytes = await crypto.subtle.digest('SHA-256', await arquivo.arrayBuffer());
+    return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return null;
+  }
+}
+
 export function textoDoResultado(r: Resultado): string {
   if (r.boleto) return `${r.codigo} ligado ao ${r.boleto}. O boleto ficou pago.`;
   if (r.vinculo === 'to_review') return `${r.codigo} ficou em "A conferir": o dono escolhe o boleto.`;
@@ -146,6 +156,7 @@ export function EnviarComprovantes({
         lido = lerComprovanteDoTexto('');
       }
       mudar(indice, { estado: 'salvando', arquivo });
+      const hash = await hashDoArquivo(arquivo);
       const subida = await subirArquivo('comprovantes', arquivo);
       if (!subida.ok) {
         mudar(indice, { estado: 'erro', arquivo, texto: subida.mensagem });
@@ -153,7 +164,14 @@ export function EnviarComprovantes({
       }
       const r = await chamar<{ code: string; link_status: SituacaoDoVinculo; bill_code: string | null }>(
         'ap_add_receipt',
-        { p: { ...dadosDoComprovante(lido), file_path: subida.dados, file_name: arquivo.name } },
+        {
+          p: {
+            ...dadosDoComprovante(lido),
+            file_path: subida.dados,
+            file_name: arquivo.name,
+            file_hash: hash,
+          },
+        },
       );
       if (!r.ok) {
         mudar(indice, { estado: 'erro', arquivo, texto: r.mensagem });

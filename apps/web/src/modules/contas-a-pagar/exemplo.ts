@@ -56,6 +56,7 @@ const BOLETOS: RespostaDaLista['bills'] = [
     is_overdue: true,
   }),
   boleto(2, {
+    scheduled_at: '2026-12-09T10:00:00.000Z',
     company: 'plumene',
     category: 'water',
     beneficiary: 'Saneamento Exemplo',
@@ -105,8 +106,15 @@ const BOLETOS: RespostaDaLista['bills'] = [
   }),
 ];
 
-export function listaDeExemplo(tab: string, empresa: string | null): RespostaDaLista {
-  const daEmpresa = BOLETOS.filter((b) => !empresa || b.company === empresa);
+export function listaDeExemplo(
+  tab: string,
+  empresa: string | null,
+  agendado: string | null = null,
+): RespostaDaLista {
+  const daEmpresa = BOLETOS.filter(
+    (b) =>
+      (!empresa || b.company === empresa) && (!agendado || Boolean(b.scheduled_at) === (agendado === 'sim')),
+  );
   const comPendencias = daEmpresa.map((b) => ({ ...b, issues: pendenciasDeExemplo(b) }));
   const bills =
     tab === 'pending'
@@ -153,6 +161,7 @@ export function listaDeExemplo(tab: string, empresa: string | null): RespostaDaL
       informed_no_receipt: 1,
       to_post: 1,
       receipts_to_review: 1,
+      scheduled: BOLETOS.filter((b) => b.scheduled_at && b.payment_status !== 'paid').length,
       issues: comPendencias.filter((b) => b.payment_status !== 'paid' && b.issues.length > 0).length,
     },
   };

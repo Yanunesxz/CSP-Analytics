@@ -276,7 +276,9 @@
 .mkt-pendencias {
   display: inline-flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 /* Conferir: o boleto ao lado dos campos; abaixo de 720px de área, o boleto em cima */
