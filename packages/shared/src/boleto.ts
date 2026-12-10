@@ -619,6 +619,23 @@ export interface BoletoDaIa {
   tipo_documento?: 'boleto' | 'pix' | 'comprovante' | 'outro' | null;
   /** Desconto ou abatimento impresso (decisão 0073). Opcional para leituras antigas. */
   desconto_centavos?: number | null;
+  /** Várias notas num documento só, um pagamento para todas (decisão 0084): o valor de cada uma. */
+  valores_das_notas?: number[] | null;
+}
+
+/**
+ * Notas de um documento só (decisão 0084, pedido do dono: "nota de facção que tem 3 páginas e a soma delas é o valor"):
+ * a soma vale como o valor da conta, e a observação lista cada nota. Uma nota só ou nada lido: `null`.
+ */
+export function somaDasNotas(
+  valores: readonly number[] | null | undefined,
+): { total: number; nota: string } | null {
+  const v = (valores ?? []).filter((x) => Number.isInteger(x) && x > 0);
+  if (v.length < 2) return null;
+  const total = v.reduce((a, b) => a + b, 0);
+  const real = (c: number) =>
+    (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+  return { total, nota: `${v.length} notas somadas: ${v.map(real).join(' + ')} = ${real(total)}` };
 }
 
 export interface ComprovanteDaIa {

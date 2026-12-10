@@ -10,6 +10,7 @@
 import { Camera, CircleAlert, FileText, SkipForward, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { useId, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import {
+  somaDasNotas,
   EMPRESAS_DE_CONTAS,
   juntarBoletoDaIa,
   lerBoletoDoTexto,
@@ -34,7 +35,7 @@ import {
 import { data, dinheiro, plural } from '../../lib/format';
 import { lerComIa } from '../../lib/ia';
 import { pixDoQr, textoDoArquivo } from '../../lib/leitura';
-import { imagemDaPrimeiraPagina } from '../../lib/pdf';
+import { imagemDaPrimeiraPagina, paginasDoPdf } from '../../lib/pdf';
 import { abrirZip, eZip } from '../../lib/zip';
 import {
   chamar,
@@ -165,7 +166,11 @@ export async function lerUmBoleto(
   if (iaDaFoto) lido = comNomeConhecido(juntarBoletoDaIa(doTexto, iaDaFoto));
   // A IA entra quando a leitura grátis não achou o essencial, ou quando o nome lido não bate com nenhum já usado
   // (pedido do dono em 09/12: "tem MUITO nome lendo errado"); depois, para a categoria que nada mais sabe.
+  // Várias notas num PDF só (decisão 0084, nota de facção com uma nota por página): sem linha digitável e com mais de
+  // uma página, a IA lê o PDF inteiro e soma as notas.
+  const variasPaginas = !tipo.foto && !lido.linha && (await paginasDoPdf(f).catch(() => 1)) > 1;
   const faltaEssencial =
+    variasPaginas ||
     !lido.linha ||
     lido.valorCentavos === null ||
     lido.vencimento === null ||
@@ -173,8 +178,13 @@ export async function lerUmBoleto(
     !nomeBateu;
   if (faltaEssencial && !iaDaFoto) {
     aoChamarIa();
-    const imagem = porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
-    ia = await lerComIa('boleto', { imagem, texto: porImagem ? null : texto });
+    const pdfInteiro = variasPaginas && f.size <= 2_500_000;
+    const imagem = pdfInteiro ? null : porImagem ? (tipo.foto ? f : await imagemDaPrimeiraPagina(f)) : null;
+    ia = await lerComIa('boleto', {
+      imagem,
+      pdf: pdfInteiro ? f : null,
+      texto: porImagem || pdfInteiro ? null : texto,
+    });
     if (ia?.tipo_documento === 'comprovante')
       return { campos: { ...VAZIOS }, comIa: true, incompleto: true, comprovante: true };
     if (ia) {
@@ -184,6 +194,8 @@ export async function lerUmBoleto(
       lido = comNomeConhecido(!nomeBateu && nomeDaIa ? { ...junto, beneficiario: nomeDaIa } : junto);
     }
   }
+  const notas = somaDasNotas(ia?.valores_das_notas);
+  if (notas) lido = { ...lido, valorCentavos: notas.total };
   const sugestao = await sugerir({
     beneficiary: lido.beneficiario,
     beneficiary_doc: lido.cnpjDoBeneficiario,
@@ -209,8 +221,15 @@ export async function lerUmBoleto(
     codigoDeBarras: preenchido.codigoDeBarras ?? '',
     codigoPix: preenchido.linha ? '' : (lido.codigoPix ?? ''),
     desconto: lido.descontoCentavos ? valorNoCampo(lido.descontoCentavos) : '',
+    observacoes: notas?.nota ?? '',
   };
-  return { campos, comIa: ia !== null, incompleto: falta(campos) || lido.linhaInvalida, comprovante: false };
+  // Soma de várias notas sempre passa pela conferência de quem envia.
+  return {
+    campos,
+    comIa: ia !== null,
+    incompleto: falta(campos) || lido.linhaInvalida || notas !== null,
+    comprovante: false,
+  };
 }
 
 /** Sobe o arquivo e grava o boleto. */
