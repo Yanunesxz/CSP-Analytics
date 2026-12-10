@@ -5,7 +5,7 @@
  * (papel `finance`) abre direto em "Enviar boleto", a tela grande da Paola (decisão 0057); o dono, em Pendentes.
  *
  * No modo Supabase tudo vem de `api.ap_list` e `api.ap_summary`; na demonstração, de exemplos prontos (exemplo.ts).
- * O financeiro não vê número de marketing; só o dono confere o vínculo duvidoso. Pago só com comprovante.
+ * O financeiro não vê número de marketing; dono, sócio e financeiro conferem o vínculo duvidoso (decisão 0078). Pago só com comprovante.
  */
 
 import {
@@ -424,7 +424,7 @@ export default function ContasAPagar() {
           <Vazio
             icone={Inbox}
             titulo="A lixeira é de quem confere"
-            texto="O dono e o sócio veem e restauram o que foi excluído."
+            texto="O dono, o sócio e o financeiro veem e restauram o que foi excluído."
           />
         )
       ) : tab !== null ? (

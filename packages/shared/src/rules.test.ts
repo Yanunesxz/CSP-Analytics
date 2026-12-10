@@ -93,11 +93,11 @@ describe('permissoes', () => {
     expect(pode('viewer', 'ver_contas')).toBe(false);
   });
 
-  it('finance só abre o Contas a Pagar e as Configurações, sem conferir vínculo (decisão 0056)', () => {
+  it('finance só abre o Contas a Pagar e as Configurações, e nele faz o que o dono faz (decisões 0056 e 0078)', () => {
     const abertas = Object.keys(ROTAS_PROTEGIDAS).filter((rota) => pode('finance', ROTAS_PROTEGIDAS[rota]!));
     expect(abertas).toEqual(['/contas']);
     expect(pode('finance', 'editar_contas')).toBe(true);
-    expect(pode('finance', 'conferir_contas')).toBe(false);
+    expect(pode('finance', 'conferir_contas')).toBe(true);
     expect(pode('owner', 'conferir_contas')).toBe(true);
     // Decisão 0068: o Financeiro liga comprovante a boleto, mas não confere o resto.
     expect(pode('finance', 'ligar_contas')).toBe(true);
