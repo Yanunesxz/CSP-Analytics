@@ -441,6 +441,21 @@ describe('comprovantes e vínculo', () => {
       );
       expect(pago).toMatchObject({ paid_cents: 41000, discount_cents: 8731 });
       await s.erro('PT422', `select api.ap_set_paid($1, '{"paid_cents": 0}')`, [b.id]);
+      // Comprovantes da conta (decisão 0074): o Editar lista e o dono exclui; a conta volta a pendente.
+      expect(await s.valor(`select api.ap_bill_receipts($1)`, [b.id])).toEqual([
+        expect.objectContaining({
+          id: metade.id,
+          code: metade.code,
+          is_scheduled: false,
+          amount_cents: 40000,
+        }),
+      ]);
+      await s.como(usuario(DONO));
+      await s.valor(`select api.ap_delete_receipt($1)`, [metade.id]);
+      expect(await s.valor(`select api.ap_bill_receipts($1)`, [b.id])).toEqual([]);
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'pending',
+      );
       await s.como(usuario(GESTOR));
       await s.erro('PT403', `select api.ap_update_receipt($1, '{}')`, [metade.id]);
     });
