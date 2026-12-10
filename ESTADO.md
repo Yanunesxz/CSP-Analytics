@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-10, **Contas a Pagar: Reler todos com a IA** (decisão [0082](docs/decisoes/0082-contas-reler-todos-com-ia.md)): relê cada comprovante a conferir inteiro pela IA e corrige valor, data e quem recebeu. Sem migração.
 - 2026-12-10, **Contas a Pagar: Opus lê todo comprovante e tela Conferir** (decisão [0081](docs/decisoes/0081-contas-ia-opus-e-conferir.md)): todo comprovante vai inteiro para a IA, cujo valor e data valem mais que os do texto; Opus 5.5 vira o padrão; "Conferir com CAP-x" mostra os dois arquivos lado a lado antes de ligar. Migração `20261210160000` (precisa aprovação do `producao`).
 - 2026-12-10, **Contas a Pagar: confirmar ligação** (decisão [0080](docs/decisoes/0080-contas-confirmar-ligacao.md)): ligar comprovante pede confirmação com cor (comprovante × boleto: código, valor, nome, data) antes de dar baixa. Sem migração.
 - 2026-12-10, **Contas a Pagar no computador** (pedido do dono: "não tá responsivo no computador"): até 1150px de área (1280px de tela com o menu), as contas viram cards lado a lado em vez de a tabela rolar de lado; acima disso, a tabela com o texto quebrando linha. Sem migração.

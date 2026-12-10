@@ -1116,31 +1116,41 @@ function Comprovantes({
    */
   const semLeitura = comprovantes.filter((c) => c.valor === null || c.pagoEm === null);
   const [relendo, setRelendo] = useState<{ feitos: number; total: number } | null>(null);
-  const relerTodos = async () => {
-    const lista = semLeitura;
+  // "Reler os sem valor" completa o que falta; "Reler todos com a IA" (decisão 0082) lê de novo cada comprovante
+  // inteiro e corrige valor, data e quem recebeu pelo que a IA leu.
+  const relerTodos = async (modo: 'sem-valor' | 'todos') => {
+    const lista = modo === 'todos' ? comprovantes : semLeitura;
     setRelendo({ feitos: 0, total: lista.length });
-    let completados = 0;
+    let corrigidos = 0;
+    let iguais = 0;
     let ligados = 0;
     let falhas = 0;
     for (const [i, c] of lista.entries()) {
       const arquivo = await baixarArquivo(c.arquivo, c.nomeDoArquivo);
       const lido = arquivo ? await lerComprovante(arquivo).catch(() => null) : null;
-      const p = lido ? ajusteDoComprovante(c, lido.lido) : null;
-      if (p) {
-        const r = await chamar<{ bill_code: string | null }>('ap_update_receipt', { p_id: c.id, p });
-        if (r.ok) {
-          completados++;
-          if (r.dados.bill_code) ligados++;
-        } else falhas++;
-      } else falhas++;
+      if (!lido || (modo === 'todos' && !lido.comIa)) falhas++;
+      else {
+        const p = ajusteDoComprovante(c, lido.lido, modo === 'todos');
+        if (!p) iguais++;
+        else {
+          const r = await chamar<{ bill_code: string | null }>('ap_update_receipt', { p_id: c.id, p });
+          if (r.ok) {
+            corrigidos++;
+            if (r.dados.bill_code) ligados++;
+          } else falhas++;
+        }
+      }
       setRelendo({ feitos: i + 1, total: lista.length });
     }
     setRelendo(null);
     avisar(
-      `${plural(completados, 'comprovante completado', 'comprovantes completados')}` +
+      `${plural(corrigidos, 'comprovante atualizado', 'comprovantes atualizados')}` +
         (ligados ? `, ${plural(ligados, 'já ligado', 'já ligados')} ao boleto` : '') +
+        (iguais ? `; ${plural(iguais, 'já estava certo', 'já estavam certos')}` : '') +
         '.' +
-        (falhas ? ` ${plural(falhas, 'não deu para ler', 'não deram para ler')}: complete à mão.` : ''),
+        (falhas
+          ? ` A IA não leu ${plural(falhas, 'comprovante', 'comprovantes')}: confira o limite no Console ou complete à mão.`
+          : ''),
     );
     aoMudar();
   };
@@ -1186,22 +1196,32 @@ function Comprovantes({
           aoFechar={() => setConfirmando(null)}
         />
       ) : null}
-      {podeEditar && DO_BANCO && semLeitura.length > 0 ? (
+      {podeEditar && DO_BANCO && comprovantes.length > 0 ? (
         <div className="mkt-actions">
           <button
             className="yn-btn yn-btn--secondary"
             type="button"
             disabled={relendo !== null || emMassa || gravando !== null}
             aria-busy={relendo !== null}
-            onClick={() => void relerTodos()}
+            onClick={() => void relerTodos('todos')}
           >
             <RefreshCw strokeWidth={1.75} aria-hidden="true" />
             {relendo
               ? `Lendo ${relendo.feitos} de ${relendo.total}`
-              : `Reler os sem valor (${semLeitura.length})`}
+              : `Reler todos com a IA (${comprovantes.length})`}
           </button>
+          {semLeitura.length > 0 && !relendo ? (
+            <button
+              className="yn-btn yn-btn--ghost"
+              type="button"
+              disabled={emMassa || gravando !== null}
+              onClick={() => void relerTodos('sem-valor')}
+            >
+              Só os sem valor ({semLeitura.length})
+            </button>
+          ) : null}
           <span className="yn-muted text-sm">
-            Lê de novo os comprovantes sem valor ou sem data, PDF, print ou foto, e completa o que faltava.
+            A IA lê de novo cada comprovante inteiro e corrige valor, data e quem recebeu.
           </span>
         </div>
       ) : null}

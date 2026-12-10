@@ -26,6 +26,13 @@ describe('ajusteDoComprovante (decisão 0071: Reler os sem valor)', () => {
     expect(ajusteDoComprovante(c, { ...lido, linha: null })).toBeNull();
   });
 
+  it('Reler todos com a IA (0082): corrige o que estava gravado errado e deixa o que bate', () => {
+    const c = { valor: 100, pagoEm: '2026-12-09', recebedor: 'Enel', agendado: false };
+    expect(ajusteDoComprovante(c, { ...lido, linha: null }, true)).toEqual({ amount_cents: 48731 });
+    expect(ajusteDoComprovante({ ...c, valor: 48731 }, { ...lido, linha: null }, true)).toBeNull();
+    expect(ajusteDoComprovante(c, { ...lido, valorCentavos: null, linha: null }, true)).toBeNull();
+  });
+
   it('marca agendamento quando a releitura acha', () => {
     expect(
       ajusteDoComprovante(vazio, {
