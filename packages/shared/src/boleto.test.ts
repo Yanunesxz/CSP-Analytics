@@ -6,6 +6,7 @@ import {
   descontoDoTexto,
   juntarBoletoDaIa,
   juntarComprovanteDaIa,
+  somaDasNotas,
   codigoPixDoTexto,
   lerBoletoDoTexto,
   lerComprovanteDoTexto,
@@ -440,5 +441,21 @@ describe('descontoDoTexto (decisão 0073)', () => {
     expect(descontoDoTexto('Desconto: 0,00', 10000)).toBeNull();
     expect(descontoDoTexto('Desconto: 200,00', 10000)).toBeNull();
     expect(descontoDoTexto('Desconto: 10,00', null)).toBeNull();
+  });
+});
+
+describe('somaDasNotas (decisão 0084)', () => {
+  it('soma as notas de um documento só e lista cada uma', () => {
+    const r = somaDasNotas([150000, 230050, 99950]);
+    expect(r?.total).toBe(480000);
+    expect(r?.nota).toMatch(
+      /^3 notas somadas: R\$\s1\.500,00 \+ R\$\s2\.300,50 \+ R\$\s999,50 = R\$\s4\.800,00$/,
+    );
+  });
+
+  it('uma nota só, nada ou valor inválido: não soma', () => {
+    expect(somaDasNotas([150000])).toBeNull();
+    expect(somaDasNotas(null)).toBeNull();
+    expect(somaDasNotas([150000, -1, 0.5])).toBeNull();
   });
 });

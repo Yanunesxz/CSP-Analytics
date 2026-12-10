@@ -55,3 +55,20 @@ export async function imagemDaPrimeiraPagina(arquivo: Blob, escala = 2): Promise
     await tarefa.destroy();
   }
 }
+
+/** Quantas páginas o PDF tem (nota de facção com uma nota por página, decisão 0084). Não abre: 1. */
+export async function paginasDoPdf(arquivo: Blob): Promise<number> {
+  const [pdfjs, { default: worker }] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  const tarefa = pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) });
+  try {
+    return (await tarefa.promise).numPages;
+  } catch {
+    return 1;
+  } finally {
+    await tarefa.destroy();
+  }
+}

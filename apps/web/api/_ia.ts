@@ -34,6 +34,7 @@ export const EsquemaDoBoleto = z.object({
   codigo_pix: z.string().nullable(),
   tipo_documento: z.enum(['boleto', 'pix', 'comprovante', 'outro']).nullable(),
   desconto_centavos: z.number().int().nullable(),
+  valores_das_notas: z.array(z.number().int()).nullable(),
 });
 
 export const EsquemaDoComprovante = z.object({
@@ -77,6 +78,9 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - desconto_centavos: no boleto ou fatura, o desconto ou abatimento já concedido que está impresso ("Desconto",
   "Abatimento", "(-) Desconto/Abatimento"), em centavos; ou a diferença entre o valor do documento e o "Valor líquido"
   quando ele é menor. Sem desconto, null. Nunca juros nem multa.
+- valores_das_notas: quando o documento junta várias notas, faturas ou romaneios do mesmo fornecedor para um
+  pagamento só (ex.: notas de facção, uma por página), o valor de cada uma, em centavos, na ordem das páginas; e
+  valor_centavos é a SOMA de todas, e descricao cita os números das notas. Leia todas as páginas. Um documento só: null.
 - agendado: true se o comprovante é de agendamento, não de pagamento feito.
 - numero_cheque e banco_cheque: se o documento é um cheque (ou o canhoto dele), o número do cheque e o nome do banco;
   senão null. No cheque, valor_centavos é o valor do cheque, data_pagamento é a data escrita nele ("bom para") e
