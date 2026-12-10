@@ -60,7 +60,7 @@ export function textoDoResultado(r: Resultado): string {
     return `${r.codigo} ligado ao ${r.boleto}. O boleto ficou com pagamento agendado.`;
   if (r.boleto) return `${r.codigo} ligado ao ${r.boleto}. O boleto ficou pago.`;
   if (r.vinculo === 'to_review') return `${r.codigo} ficou em "A conferir": o dono escolhe o boleto.`;
-  return `${r.codigo} ${rotulo('apLinkStatus', r.vinculo).toLowerCase()}: nenhum boleto em aberto bate com ele.`;
+  return `${r.codigo} ${rotulo('apLinkStatus', r.vinculo).toLowerCase()}: nenhum documento em aberto bate com ele.`;
 }
 
 /**
@@ -346,7 +346,7 @@ export function EnviarComprovantes({
               {salvos === 1 ? '1 comprovante enviado' : `${salvos} comprovantes enviados`}
             </strong>
             {ligados === salvos
-              ? 'Todos ligados ao boleto certo.'
+              ? 'Todos ligados ao documento certo.'
               : `${ligados} ligados sozinhos; o resto ficou em "Comprovantes a conferir".`}
           </div>
         </div>

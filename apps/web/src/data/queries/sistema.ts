@@ -44,7 +44,7 @@ export const ROTULO_DA_ACAO: Readonly<Record<Acao, string>> = {
   editar_configuracoes: 'Mudar tema, marca padrão e avisos',
   dar_apelido_ao_vendedor: 'Dar nome aos códigos de vendedor',
   ver_contas: 'Ver as contas a pagar',
-  editar_contas: 'Enviar boletos e comprovantes',
+  editar_contas: 'Enviar documentos a pagar e comprovantes',
   conferir_contas: 'Conferir comprovantes, excluir comprovante e a leitura pela IA',
   ligar_contas: 'Ligar comprovante a boleto e anexar comprovante no boleto',
 };
@@ -62,9 +62,9 @@ export const RESUMO_DO_PAPEL: Readonly<Record<Role, string>> = {
   owner: 'Vê e faz tudo: aprova as ações do Claude e cuida dos acessos.',
   traffic_manager: 'Vê os números e opera o Tráfego com IA.',
   viewer: 'Só vê o Resumo simples, com leads e vendas em número, sem operar nada.',
-  finance: 'Só vê o Contas a Pagar: envia boletos e comprovantes, sem números de marketing.',
+  finance: 'Só vê o Contas a Pagar: envia documentos a pagar e comprovantes, sem números de marketing.',
   partner:
-    'Vê o Resumo simples e usa o Contas a Pagar inteiro: envia boletos e comprovantes e liga o pagamento.',
+    'Vê o Resumo simples e usa o Contas a Pagar inteiro: envia documentos a pagar e comprovantes e liga o pagamento.',
 };
 
 export interface PermissaoNoQuadro {

@@ -635,9 +635,9 @@ export function EnviarBoleto({
       aria-labelledby={`${id}-titulo`}
     >
       <div>
-        <h2 id={`${id}-titulo`}>Enviar boleto</h2>
+        <h2 id={`${id}-titulo`}>Enviar documentos a pagar</h2>
         <p className="yn-muted text-sm">
-          Um boleto, vários de uma vez ou um .zip. O sistema lê sozinho e cada um entra como pendente para o
+          Boleto, nota ou fatura: um, vários de uma vez ou um .zip. O sistema lê sozinho e cada um entra como pendente para o
           Wesley pagar; o que ficar em dúvida aparece para você conferir.
         </p>
       </div>
