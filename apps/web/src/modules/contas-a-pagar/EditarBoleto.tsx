@@ -12,6 +12,7 @@ import { centavosDigitados, descontoDigitado, valorNoCampo, type Boleto } from '
 import { dinheiro } from '../../lib/format';
 import { Janela } from '../trafego-ia/Janela';
 import { chamar } from './acoes';
+import { ComprovantesDaConta } from './ComprovantesDaConta';
 import { CamposDoBoleto, VAZIOS, camposComErro, formaDosCampos, type Campos } from './CamposDoBoleto';
 
 export function camposDoBoleto(b: Boleto): Campos {
@@ -65,10 +66,13 @@ export function EditarBoleto({
   aoFechar,
   aoSalvar,
   aoExcluir,
+  comprovantes,
 }: {
   boleto: Boleto;
   aoFechar: () => void;
   aoSalvar: (codigo: string) => void;
+  /** Comprovantes ligados (decisão 0074): só no modo com banco; excluir só para quem confere. */
+  comprovantes?: { podeExcluir: boolean; aoExcluir: (codigo: string) => void };
   /** Só aparece para boleto em aberto e sem comprovante (o banco confere de novo). */
   aoExcluir?: (codigo: string) => void;
 }) {
@@ -255,6 +259,13 @@ export function EditarBoleto({
         <div className="yn-alert" data-tone="danger" role="alert">
           <div>{erro}</div>
         </div>
+      ) : null}
+      {comprovantes && boleto.comprovante ? (
+        <ComprovantesDaConta
+          idDaConta={boleto.id}
+          podeExcluir={comprovantes.podeExcluir}
+          aoExcluir={comprovantes.aoExcluir}
+        />
       ) : null}
       {podeExcluir ? (
         <div className="mkt-completar mkt-stack">

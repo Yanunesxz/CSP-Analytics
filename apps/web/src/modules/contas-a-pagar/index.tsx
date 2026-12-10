@@ -522,6 +522,18 @@ export default function ContasAPagar() {
             avisar(`Boleto ${codigo} excluído.`);
             recarregarTudo();
           }}
+          comprovantes={
+            DO_BANCO
+              ? {
+                  podeExcluir: podeConferir,
+                  aoExcluir: (codigo) => {
+                    setJanela(null);
+                    avisar(`Comprovante ${codigo} excluído. A cópia está na Lixeira.`);
+                    recarregarTudo();
+                  },
+                }
+              : undefined
+          }
         />
       ) : null}
       {janela !== null && typeof janela === 'object' && 'anexar' in janela ? (
