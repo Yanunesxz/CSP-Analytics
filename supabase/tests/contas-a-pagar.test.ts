@@ -989,6 +989,53 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 
+  it('pesquisa em todas as contas, pagas e em aberto, e tudo na ordem do código (decisão 0079)', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 4);
+      await s.como(usuario(FINANCEIRO));
+      const LINHA = '34191090000012345678901234567890116650000152390';
+      const a = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Água São Paulo',
+        amount_cents: 987654,
+      });
+      const b = await boleto(s, {
+        file_path: ARQ('boletos', 2),
+        beneficiary: 'Enel',
+        amount_cents: 15239,
+        digitable_line: LINHA,
+      });
+      const c = await boleto(s, {
+        file_path: ARQ('boletos', 3),
+        beneficiary: 'Agua Mineral',
+        amount_cents: 500,
+      });
+      const pago = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        paid_on: '2026-01-15',
+        amount_cents: 500,
+        payee: 'Agua Mineral',
+      });
+      await s.como(usuario(DONO));
+      await s.valor(`select api.ap_link_receipt($1, $2)`, [pago.id, c.id]);
+      await s.como(usuario(FINANCEIRO));
+      type L = { bills: { code: string; payment_status: string }[]; receipts: unknown[] };
+      const busca = async (q: string) =>
+        (await s.valor<L>(`select api.ap_list($1)`, [JSON.stringify({ tab: 'paid', search: q })])).bills.map(
+          (x) => x.code,
+        );
+      // Sem acento e sem olhar a aba ou o mês: acha a paga de janeiro e a pendente.
+      expect(await busca('agua')).toEqual([a.code, c.code]);
+      expect(await busca('9.876,54')).toEqual([a.code]);
+      expect(await busca('152,39')).toEqual([b.code]);
+      expect(await busca('0116650')).toEqual([b.code]);
+      expect(await busca(pago.code)).toEqual([c.code]);
+      expect(await busca(b.code.toLowerCase())).toEqual([b.code]);
+      const pendentes = await s.valor<L>(`select api.ap_list('{"tab": "pending"}')`);
+      expect(pendentes.bills.map((x) => x.code)).toEqual([a.code, b.code]);
+    });
+  });
+
   it('marcar agendado, filtrar e desmarcar; pago não se marca', async () => {
     await caso(db, usuario(FINANCEIRO), async (s) => {
       await arquivos(s, 2);

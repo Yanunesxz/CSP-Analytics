@@ -23,6 +23,8 @@ import {
   RefreshCw,
   Upload,
   Trash2,
+  Search,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -126,7 +128,10 @@ function useParametros(padrao: Aba) {
   const agendado: 'sim' | 'nao' | null = agendadoUrl === 'sim' || agendadoUrl === 'nao' ? agendadoUrl : null;
   const formaUrl = params.get('forma');
   const forma: FormaDePagamento | null = formaUrl === 'boleto' || formaUrl === 'pix' ? formaUrl : null;
-  return { aba, empresa, mes, agendado, forma, definir };
+  // Pesquisa (decisão 0079): em todas as contas, pagas e em aberto, a partir de 2 letras.
+  const buscaUrl = (params.get('busca') ?? '').trim();
+  const busca = buscaUrl.length >= 2 ? buscaUrl : null;
+  return { aba, empresa, mes, agendado, forma, busca, definir };
 }
 
 /** Uma função do banco no formato `Resultado` das outras telas (carregando, erro, vazio, ok), com `?estado=`. */
@@ -201,7 +206,8 @@ export default function ContasAPagar() {
   const podeLigar = pode(perfil?.role, 'ligar_contas');
   // Quem só envia (o escritório) abre na tela de enviar; quem confere, nos pendentes.
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
-  const { aba, empresa, mes, agendado, forma, definir } = useParametros(padrao);
+  const { aba, empresa, mes, agendado, forma, busca: buscaDaUrl, definir } = useParametros(padrao);
+  const busca = aba === 'enviar' || aba === 'enviar-comprovantes' ? null : buscaDaUrl;
   // Celular: as abas não cabem na largura e rolam de lado; a aba aberta fica sempre à vista.
   const abasRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -224,13 +230,15 @@ export default function ContasAPagar() {
 
   const tab = ABAS.find((a) => a.codigo === aba)?.tab ?? null;
   const filtrosDaLista = useMemo(() => {
+    if (busca)
+      return empresa ? { tab: 'all', search: busca, company: empresa } : { tab: 'all', search: busca };
     const f: Record<string, string> = { tab: tab ?? 'pending' };
     if (empresa) f.company = empresa;
     if (mes) f.month = mes;
     if (agendado && tab !== 'paid' && tab !== 'receipts') f.scheduled = agendado === 'sim' ? 'yes' : 'no';
     if (forma && tab !== 'receipts') f.method = forma;
     return f;
-  }, [tab, empresa, mes, agendado, forma]);
+  }, [tab, empresa, mes, agendado, forma, busca]);
   const filtrosDoResumo = useMemo(() => {
     const f: Record<string, string> = {};
     if (empresa) f.company = empresa;
@@ -239,18 +247,27 @@ export default function ContasAPagar() {
   }, [empresa, mes]);
 
   const exemploDaLista = useCallback(() => {
+    if (busca) {
+      const r = listaDeExemplo('pending', empresa);
+      const todas = [...r.bills, ...listaDeExemplo('paid', empresa).bills];
+      const chave = busca.toLowerCase();
+      return {
+        ...r,
+        bills: todas.filter((b) => `${b.code} ${b.beneficiary ?? ''}`.toLowerCase().includes(chave)),
+      };
+    }
     const r = listaDeExemplo(tab ?? 'pending', empresa, agendado);
     return forma
       ? { ...r, bills: r.bills.filter((b) => (b.digitable_line ? 'boleto' : 'pix') === forma) }
       : r;
-  }, [tab, empresa, agendado, forma]);
+  }, [tab, empresa, agendado, forma, busca]);
   const exemploDoResumo = useCallback(() => RESUMO_DE_EXEMPLO, []);
   const lista = useDaApi<RespostaDaLista, ListaDeContas>(
     'ap_list',
     filtrosDaLista,
     listaDaApi,
     exemploDaLista,
-    tab !== null && aba !== 'enviar',
+    busca !== null || (tab !== null && aba !== 'enviar'),
   );
   const resumo = useDaApi<RespostaDoResumo, ResumoDasContas>(
     'ap_summary',
@@ -307,6 +324,7 @@ export default function ContasAPagar() {
 
       {aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
         <section className="yn-card mkt-filtros-do-resumo mkt-filtros-das-contas" aria-label="Filtros">
+          <CampoDePesquisa valor={buscaDaUrl ?? ''} aoMudar={(v) => definir('busca', v || null)} />
           <div className="mkt-filtro">
             <label className="yn-eyebrow" htmlFor="contas-empresa">
               Empresa
@@ -417,6 +435,35 @@ export default function ContasAPagar() {
             texto="Quem envia é o escritório. Veja os boletos em Pendentes."
           />
         )
+      ) : busca ? (
+        <Tela
+          resultado={lista.resultado}
+          aoTentarDeNovo={DO_BANCO ? lista.recarregar : undefined}
+          vazio={VAZIO_DAS_CONTAS}
+        >
+          {(d) => (
+            <Boletos
+              boletos={d.boletos}
+              pagos={false}
+              pesquisa={busca}
+              aoLimparPesquisa={() => definir('busca', null)}
+              soPendencias={false}
+              agendado={null}
+              aoFiltrarAgendado={() => undefined}
+              forma={null}
+              aoFiltrarForma={() => undefined}
+              mes={d.mes}
+              contagens={d.contagens}
+              podeEditar={podeEditar}
+              podeLigar={podeLigar}
+              aoAnexar={(b) => setJanela({ anexar: b })}
+              aoEditar={(b) => setJanela({ editar: b })}
+              aoFotos={(b) => setJanela({ fotos: b })}
+              aoDesconto={(b) => setJanela({ desconto: b })}
+              aoMudar={recarregarTudo}
+            />
+          )}
+        </Tela>
       ) : aba === 'lixeira' ? (
         podeConferir && DO_BANCO ? (
           <Lixeira aoMudar={recarregarTudo} />
@@ -620,8 +667,10 @@ function useEditarBoleto(aoMudar: () => void) {
 }
 
 function Boletos({
-  boletos,
+  boletos: recebidos,
   pagos,
+  pesquisa = null,
+  aoLimparPesquisa,
   soPendencias,
   agendado,
   aoFiltrarAgendado,
@@ -639,6 +688,9 @@ function Boletos({
 }: {
   boletos: Boleto[];
   pagos: boolean;
+  /** Pesquisa em todas as contas (decisão 0079): título, colunas de pago e em aberto juntas, sem os filtros da aba. */
+  pesquisa?: string | null;
+  aoLimparPesquisa?: () => void;
   soPendencias: boolean;
   agendado: 'sim' | 'nao' | null;
   aoFiltrarAgendado: (v: 'sim' | 'nao' | null) => void;
@@ -656,6 +708,8 @@ function Boletos({
   aoDesconto: (b: Boleto) => void;
   aoMudar: () => void;
 }) {
+  // Sempre na ordem do código (pedido do dono em 10/12/2026: "coloque para sempre aparecerem em ordem").
+  const boletos = useMemo(() => emOrdemDeCodigo(recebidos), [recebidos]);
   const editar = useEditarBoleto(aoMudar);
   const { avisar } = useToast();
   // "Copiar código para pagamento" (pedido do dono): a linha digitável, só números, para colar no app do banco.
@@ -683,6 +737,7 @@ function Boletos({
     }
   };
 
+  const ePago = (b: Boleto) => pagos || b.pagamento === 'paid';
   const colunas: Coluna<Boleto>[] = [
     {
       chave: 'codigo',
@@ -722,10 +777,12 @@ function Boletos({
       ? { chave: 'pago', titulo: 'Pago em', valor: (b) => b.pagoEm, render: (b) => data(b.pagoEm) }
       : {
           chave: 'vencimento',
-          titulo: 'Vencimento',
-          valor: (b) => b.vencimento,
+          titulo: pesquisa ? 'Vencimento ou pago em' : 'Vencimento',
+          valor: (b) => (pesquisa && b.pagamento === 'paid' ? b.pagoEm : b.vencimento),
           render: (b) =>
-            b.vencido ? (
+            pesquisa && b.pagamento === 'paid' ? (
+              `Pago em ${data(b.pagoEm)}`
+            ) : b.vencido ? (
               <span className="yn-deadline" data-state="late">
                 {data(b.vencimento)} · Vencido
               </span>
@@ -737,9 +794,9 @@ function Boletos({
       chave: 'valor',
       titulo: pagos ? 'Valor pago' : 'Valor',
       numerica: true,
-      valor: (b) => (pagos ? b.valorPago : b.valor),
+      valor: (b) => (ePago(b) ? b.valorPago : b.valor),
       render: (b) =>
-        pagos ? (
+        ePago(b) ? (
           dinheiro(b.valorPago)
         ) : b.valor === null ? (
           'A cadastrar'
@@ -820,7 +877,7 @@ function Boletos({
       titulo: 'Arquivos e ações',
       render: (b) => (
         <span className="mkt-actions mkt-acoes-da-linha">
-          {!pagos && codigoParaCopiar(b) ? (
+          {!ePago(b) && codigoParaCopiar(b) ? (
             <button
               className="yn-btn yn-btn--secondary yn-btn--sm"
               type="button"
@@ -851,7 +908,7 @@ function Boletos({
           <BotaoDaLinha rotulo={`Fotos do ${b.codigo}`} aoClicar={() => aoFotos(b)}>
             <Images strokeWidth={1.75} aria-hidden="true" />
           </BotaoDaLinha>
-          {!pagos && podeEditar ? (
+          {!ePago(b) && podeEditar ? (
             <BotaoDaLinha
               rotulo={b.agendadoEm ? `Desmarcar agendado do ${b.codigo}` : `Marcar ${b.codigo} como agendado`}
               aoClicar={() => void marcarAgendado(b, !b.agendadoEm)}
@@ -859,7 +916,7 @@ function Boletos({
               <CalendarCheck strokeWidth={1.75} aria-hidden="true" />
             </BotaoDaLinha>
           ) : null}
-          {podeEditar && !pagos ? (
+          {podeEditar && !ePago(b) ? (
             <BotaoDaLinha
               rotulo={`${b.desconto > 0 ? 'Mudar desconto' : 'Adicionar desconto'} no ${b.codigo}`}
               aoClicar={() => aoDesconto(b)}
@@ -881,42 +938,55 @@ function Boletos({
     <section className="yn-card mkt-stack mkt-contas-lista" aria-labelledby="contas-lista">
       <div>
         <h2 id="contas-lista">
-          {pagos
-            ? `Pagos em ${nomeDoMes(mes)}`
-            : soPendencias
-              ? 'Boletos com pendência'
-              : 'Boletos em aberto'}
+          {pesquisa
+            ? `Pesquisa: “${pesquisa}”`
+            : pagos
+              ? `Pagos em ${nomeDoMes(mes)}`
+              : soPendencias
+                ? 'Boletos com pendência'
+                : 'Boletos em aberto'}
         </h2>
         <p className="yn-muted text-sm">
-          {soPendencias
-            ? `${plural(contagens.comPendencia, 'boleto em aberto', 'boletos em aberto')} com dado faltando ou parecido com outro. Complete em Editar: ao completar, ele sai daqui sozinho.`
-            : pagos
-              ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
-              : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
+          {pesquisa
+            ? `${plural(boletos.length, 'conta encontrada', 'contas encontradas')} em todas as contas, pagas e em aberto, de qualquer mês.`
+            : soPendencias
+              ? `${plural(contagens.comPendencia, 'boleto em aberto', 'boletos em aberto')} com dado faltando ou parecido com outro. Complete em Editar: ao completar, ele sai daqui sozinho.`
+              : pagos
+                ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
+                : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
         </p>
       </div>
-      <div className="yn-segmented" role="group" aria-label="Forma de pagamento">
-        {(
-          [
-            ['boleto', 'Boletos'],
-            ['pix', 'Pix'],
-            [null, 'Todos'],
-          ] as const
-        ).map(([valor, nome]) => (
-          <button
-            key={nome}
-            type="button"
-            aria-pressed={forma === valor}
-            onClick={() => aoFiltrarForma(valor)}
-          >
-            {nome}
-            {!pagos && valor ? (
-              <span className="yn-count">{valor === 'pix' ? contagens.pix : contagens.boletos}</span>
-            ) : null}
+      {pesquisa ? (
+        <div className="mkt-actions">
+          <button className="yn-btn yn-btn--secondary" type="button" onClick={aoLimparPesquisa}>
+            <X strokeWidth={1.75} aria-hidden="true" />
+            Limpar pesquisa
           </button>
-        ))}
-      </div>
-      {!pagos ? (
+        </div>
+      ) : (
+        <div className="yn-segmented" role="group" aria-label="Forma de pagamento">
+          {(
+            [
+              ['boleto', 'Boletos'],
+              ['pix', 'Pix'],
+              [null, 'Todos'],
+            ] as const
+          ).map(([valor, nome]) => (
+            <button
+              key={nome}
+              type="button"
+              aria-pressed={forma === valor}
+              onClick={() => aoFiltrarForma(valor)}
+            >
+              {nome}
+              {!pagos && valor ? (
+                <span className="yn-count">{valor === 'pix' ? contagens.pix : contagens.boletos}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      )}
+      {!pagos && !pesquisa ? (
         <div className="yn-chips" role="group" aria-label="Filtrar por agendamento">
           {(
             [
@@ -944,23 +1014,27 @@ function Boletos({
         chaveDaLinha={(b) => b.id}
         empilhar
         porVez={50}
-        legenda={pagos ? 'Boletos pagos' : 'Boletos em aberto'}
+        legenda={pesquisa ? 'Resultado da pesquisa' : pagos ? 'Boletos pagos' : 'Boletos em aberto'}
         vazio={
           <Vazio
             icone={Inbox}
             titulo={
-              pagos
-                ? `Nenhum boleto pago em ${nomeDoMes(mes)}`
-                : soPendencias
-                  ? 'Nenhum boleto com pendência'
-                  : 'Nenhum boleto em aberto'
+              pesquisa
+                ? `Nada encontrado para “${pesquisa}”`
+                : pagos
+                  ? `Nenhum boleto pago em ${nomeDoMes(mes)}`
+                  : soPendencias
+                    ? 'Nenhum boleto com pendência'
+                    : 'Nenhum boleto em aberto'
             }
             texto={
-              pagos
-                ? 'Escolha outro mês no topo.'
-                : soPendencias
-                  ? 'Todos os boletos em aberto estão completos.'
-                  : 'Tudo pago. Os novos boletos aparecem aqui ao serem enviados.'
+              pesquisa
+                ? 'Procure pelo código, nome, valor (1.234,56), linha digitável, CNPJ ou código do comprovante.'
+                : pagos
+                  ? 'Escolha outro mês no topo.'
+                  : soPendencias
+                    ? 'Todos os boletos em aberto estão completos.'
+                    : 'Tudo pago. Os novos boletos aparecem aqui ao serem enviados.'
             }
           />
         }
@@ -1431,5 +1505,37 @@ function CompletarComprovante({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Pesquisa em todas as contas (decisão 0079, pedido do dono: "pesquisar todos de todos os boletos, até dos pagos e não
+ * pagos"). Guarda na URL (?busca=) depois de uma pausa na digitação.
+ */
+function CampoDePesquisa({ valor, aoMudar }: { valor: string; aoMudar: (v: string) => void }) {
+  const [texto, setTexto] = useState(valor);
+  useEffect(() => setTexto(valor), [valor]);
+  useEffect(() => {
+    if (texto.trim() === valor.trim()) return;
+    const t = window.setTimeout(() => aoMudar(texto.trim()), 350);
+    return () => window.clearTimeout(t);
+  }, [texto, valor, aoMudar]);
+  return (
+    <div className="mkt-filtro mkt-filtro--pesquisa">
+      <label className="yn-eyebrow" htmlFor="contas-pesquisa">
+        Pesquisar em todas
+      </label>
+      <div className="yn-input-wrap">
+        <Search strokeWidth={1.75} aria-hidden="true" />
+        <input
+          id="contas-pesquisa"
+          className="yn-input"
+          type="search"
+          placeholder="Código, nome, valor, linha ou CNPJ"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+      </div>
+    </div>
   );
 }
