@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-10, **Contas a Pagar no computador** (pedido do dono: "não tá responsivo no computador"): até 1150px de área (1280px de tela com o menu), as contas viram cards lado a lado em vez de a tabela rolar de lado; acima disso, a tabela com o texto quebrando linha. Sem migração.
 - 2026-12-10, **Contas a Pagar: pesquisa e ordem** (decisão [0079](docs/decisoes/0079-contas-pesquisa-e-ordem.md)): "Pesquisar em todas" (pagas e em aberto, qualquer mês) e contas e comprovantes sempre na ordem do código. Migração `20261210150000` (precisa aprovação do `producao`).
 - 2026-12-10, **Financeiro faz no Contas a Pagar o que o dono faz** (decisão [0078](docs/decisoes/0078-financeiro-confere-contas.md)): `finance` ganha `review_payables`/`conferir_contas`; fora do Contas a Pagar nada muda. Migração `20261210140000` (precisa aprovação do `producao`).
 - 2026-12-10, **Contas a Pagar: comprovante repetido** (decisão [0077](docs/decisoes/0077-contas-comprovante-repetido.md)): mesmo código só é repetido com a mesma data e valor; com data ou valor diferente a tela pergunta; "Enviar mesmo assim"; comprovantes em ordem de código. Migração `20261210130000` (precisa aprovação do `producao`).
