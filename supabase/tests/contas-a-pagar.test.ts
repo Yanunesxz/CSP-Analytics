@@ -50,7 +50,8 @@ describe('papel Financeiro', () => {
     await caso(db, usuario(FINANCEIRO), async (s) => {
       expect(await s.valor(`select authz.can('view_payables')`)).toBe(true);
       expect(await s.valor(`select authz.can('edit_payables')`)).toBe(true);
-      expect(await s.valor(`select authz.can('review_payables')`)).toBe(false);
+      // Decisão 0078: no Contas a Pagar, o mesmo que o dono.
+      expect(await s.valor(`select authz.can('review_payables')`)).toBe(true);
       expect(await s.valor(`select authz.can('view_numbers')`)).toBe(false);
       expect((await s.erro('PT403', `select api.kpi_months('{}')`)).message).toBe('KPI-403');
     });
@@ -705,7 +706,7 @@ describe('comprovantes e vínculo', () => {
     });
   });
 
-  it('o dono troca o modelo e o teto do dia; o financeiro não (decisão 0058)', async () => {
+  it('o dono e o financeiro trocam o modelo e o teto do dia; o gestor não (decisões 0058 e 0078)', async () => {
     await caso(db, postgres, async (s) => {
       await s.como(usuario(DONO));
       expect(await s.valor(`select api.ap_ai_settings() ->> 'model'`)).toBe('claude-sonnet-5-5');
@@ -718,6 +719,8 @@ describe('comprovantes e vínculo', () => {
       expect(await s.valor(`select api.ap_ai_ticket('boleto') ->> 'model'`)).toBe('claude-haiku-5-5');
       await s.erro('PT429', `select api.ap_ai_ticket('boleto')`);
       await s.como(usuario(FINANCEIRO));
+      expect(await s.valor(`select api.ap_ai_settings() ->> 'model'`)).toBe('claude-haiku-5-5');
+      await s.como(usuario(GESTOR));
       await s.erro('PT403', `select api.ap_ai_settings()`);
       await s.erro('PT403', `select api.ap_set_ai_settings('{"daily_cap": 2000}')`);
     });
@@ -1114,6 +1117,9 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
       const c = await comprovante(s, { file_path: ARQ('comprovantes', 1), amount_cents: 777 });
       const quando = await s.valor<string>(`select updated_at::text from mkt.ap_bills where id = $1`, [a.id]);
       await s.valor(`select api.ap_delete_bill($1, $2)`, [a.id, quando]);
+      // Decisão 0078: o financeiro também vê a Lixeira; o gestor não.
+      await s.valor(`select api.ap_trash()`);
+      await s.como(usuario(GESTOR));
       expect((await s.erro('PT403', `select api.ap_trash()`)).message).toBe('CAP-403');
       await s.como(usuario(DONO));
       await s.valor(`select api.ap_delete_receipt($1)`, [c.id]);
@@ -1145,6 +1151,7 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
       const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
       const um = await comprovante(s, { file_path: ARQ('comprovantes', 1) });
       const dois = await comprovante(s, { file_path: ARQ('comprovantes', 2) });
+      await s.como(usuario(GESTOR));
       expect((await s.erro('PT403', `select api.ap_delete_receipt($1)`, [um.id])).message).toBe('CAP-403');
       await s.como(usuario(DONO));
       await s.valor(`select api.ap_link_receipt($1, $2)`, [um.id, b.id]);

@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-10, **Financeiro faz no Contas a Pagar o que o dono faz** (decisão [0078](docs/decisoes/0078-financeiro-confere-contas.md)): `finance` ganha `review_payables`/`conferir_contas`; fora do Contas a Pagar nada muda. Migração `20261210140000` (precisa aprovação do `producao`).
 - 2026-12-10, **Contas a Pagar: comprovante repetido** (decisão [0077](docs/decisoes/0077-contas-comprovante-repetido.md)): mesmo código só é repetido com a mesma data e valor; com data ou valor diferente a tela pergunta; "Enviar mesmo assim"; comprovantes em ordem de código. Migração `20261210130000` (precisa aprovação do `producao`).
 - 2026-12-10, **Contas a Pagar no celular** (decisão [0076](docs/decisoes/0076-contas-no-celular.md)): cards das contas que cabem na tela, ações com 44px numa linha própria, filtros lado a lado e aba aberta à vista. Só abaixo de 768px; o PC não muda. Sem migração.
 - 2026-12-10, **Contas a Pagar: colar print ou arquivo** (decisão [0075](docs/decisoes/0075-contas-colar-arquivo.md)): Ctrl+V e botão "Colar" em Enviar boleto e Enviar comprovantes. Sem migração.

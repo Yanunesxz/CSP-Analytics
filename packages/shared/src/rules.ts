@@ -169,8 +169,9 @@ const PERMISSOES: Record<Role, readonly Acao[]> = {
   // api.kpi_months pede; aqui a tela só abre o Resumo e as Configurações.
   viewer: ['ver_numeros', 'editar_configuracoes'],
   // Financeiro, o escritório (decisão 0056): só o Contas a Pagar e as Configurações, sem número de marketing.
-  // Liga comprovante a boleto desde a decisão 0068 ("Coloca botão de ligar pra Paola").
-  finance: ['ver_contas', 'editar_contas', 'editar_configuracoes', 'ligar_contas'],
+  // Liga comprovante a boleto desde a decisão 0068 ("Coloca botão de ligar pra Paola") e, desde a 0078, faz no
+  // Contas a Pagar tudo o que o dono faz ("as mesmas funções do meu login APENAS na parte contas a pagar").
+  finance: ['ver_contas', 'editar_contas', 'editar_configuracoes', 'ligar_contas', 'conferir_contas'],
   // Sócio (decisão 0060, o Wesley): o Resumo simples, como o Visualizador, e o Contas a Pagar inteiro.
   partner: [
     'ver_numeros',
