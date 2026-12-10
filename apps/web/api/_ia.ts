@@ -43,6 +43,8 @@ export const EsquemaDoComprovante = z.object({
   quem_recebeu: z.string().nullable(),
   id_pix: z.string().nullable(),
   agendado: z.boolean(),
+  numero_cheque: z.string().nullable(),
+  banco_cheque: z.string().nullable(),
 });
 
 // Se o esquema e o tipo do shared se desencontrarem, o tsc acusa aqui.
@@ -75,7 +77,10 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - desconto_centavos: no boleto ou fatura, o desconto ou abatimento já concedido que está impresso ("Desconto",
   "Abatimento", "(-) Desconto/Abatimento"), em centavos; ou a diferença entre o valor do documento e o "Valor líquido"
   quando ele é menor. Sem desconto, null. Nunca juros nem multa.
-- agendado: true se o comprovante é de agendamento, não de pagamento feito.`;
+- agendado: true se o comprovante é de agendamento, não de pagamento feito.
+- numero_cheque e banco_cheque: se o documento é um cheque (ou o canhoto dele), o número do cheque e o nome do banco;
+  senão null. No cheque, valor_centavos é o valor do cheque, data_pagamento é a data escrita nele ("bom para") e
+  quem_recebeu é o nome escrito em "Pague a" / "à ordem de".`;
 
 export type Tipo = 'boleto' | 'comprovante';
 export type TipoDeImagem = 'image/jpeg' | 'image/png' | 'image/webp';

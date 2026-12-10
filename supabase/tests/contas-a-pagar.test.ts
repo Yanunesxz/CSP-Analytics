@@ -1220,6 +1220,47 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 
+  it('cheque (decisão 0083): sem foto, dá baixa com o número e o "bom para"; excluir volta a pendente', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 2);
+      await s.como(usuario(FINANCEIRO));
+      const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
+      await s.erro('PT422', `select api.ap_pay_by_check($1, '{}')`, [b.id]);
+      await s.erro('PT422', `select api.ap_pay_by_check($1, '{"check_number": "1", "category": "x"}')`, [
+        b.id,
+      ]);
+      const r = await s.valor<{ id: string; code: string; amount_cents: number; paid_on: string }>(
+        `select api.ap_pay_by_check($1, '{"check_number": " 000123 ", "check_bank": "Itaú", "good_for": "2026-12-20", "category": "suppliers"}')`,
+        [b.id],
+      );
+      expect([r.amount_cents, r.paid_on]).toEqual([48731, '2026-12-20']);
+      expect(await s.valor(`select category::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'suppliers',
+      );
+      const conta = await s.valor<{ payment_status: string; paid_on: string; paid_cents: number }>(
+        `select to_jsonb(x) from (select payment_status::text, paid_on::text, paid_cents from mkt.ap_bills where id = $1) x`,
+        [b.id],
+      );
+      expect(conta).toEqual({ payment_status: 'paid', paid_on: '2026-12-20', paid_cents: 48731 });
+      const ligados = await s.valor<{ payment_kind: string; check_number: string; file_path: null }[]>(
+        `select api.ap_bill_receipts($1)`,
+        [b.id],
+      );
+      expect(ligados).toMatchObject([{ payment_kind: 'cheque', check_number: '000123', file_path: null }]);
+      await s.erro('PT409', `select api.ap_pay_by_check($1, '{"check_number": "1"}')`, [b.id]);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_pay_by_check($1, '{"check_number": "1"}')`, [b.id]);
+      await s.como(usuario(DONO));
+      await s.valor(`select api.ap_delete_receipt($1)`, [r.id]);
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'pending',
+      );
+      // Documento sem arquivo continua proibido: só o cheque pode ficar sem foto.
+      await s.como(postgres);
+      await s.erro('23514', `insert into mkt.ap_receipts (amount_cents, paid_on) values (100, '2026-12-01')`);
+    });
+  });
+
   it('a limpeza da migração apaga os repetidos sem boleto, guarda a cópia e mantém o ligado', async () => {
     const { readFileSync } = await import('node:fs');
     const sql = readFileSync(

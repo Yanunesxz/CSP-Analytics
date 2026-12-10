@@ -628,6 +628,9 @@ export interface ComprovanteDaIa {
   quem_recebeu: string | null;
   id_pix: string | null;
   agendado: boolean;
+  /** Foto de cheque (decisão 0083). */
+  numero_cheque?: string | null;
+  banco_cheque?: string | null;
 }
 
 const DATA_ISO = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

@@ -9,6 +9,7 @@
  */
 
 import {
+  Banknote,
   CalendarCheck,
   Copy,
   FileText,
@@ -77,6 +78,7 @@ import { FotosDaConta } from './FotosDaConta';
 import { Lixeira } from './Lixeira';
 import { RelerPagos } from './RelerPagos';
 import { ConfirmarLigacao } from './ConfirmarLigacao';
+import { PagarComCheque } from './PagarComCheque';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -226,6 +228,7 @@ export default function ContasAPagar() {
     | { editar: Boleto }
     | { fotos: Boleto }
     | { desconto: Boleto }
+    | { cheque: Boleto }
     | null
   >(null);
 
@@ -461,6 +464,7 @@ export default function ContasAPagar() {
               aoEditar={(b) => setJanela({ editar: b })}
               aoFotos={(b) => setJanela({ fotos: b })}
               aoDesconto={(b) => setJanela({ desconto: b })}
+              aoCheque={(b) => setJanela({ cheque: b })}
               aoMudar={recarregarTudo}
             />
           )}
@@ -507,6 +511,7 @@ export default function ContasAPagar() {
                 aoEditar={(b) => setJanela({ editar: b })}
                 aoFotos={(b) => setJanela({ fotos: b })}
                 aoDesconto={(b) => setJanela({ desconto: b })}
+                aoCheque={(b) => setJanela({ cheque: b })}
                 aoMudar={recarregarTudo}
               />
             )
@@ -550,6 +555,17 @@ export default function ContasAPagar() {
       {janela !== null && typeof janela === 'object' && 'desconto' in janela ? (
         <AdicionarDesconto
           boleto={janela.desconto}
+          aoFechar={() => setJanela(null)}
+          aoSalvar={(texto) => {
+            setJanela(null);
+            avisar(texto);
+            recarregarTudo();
+          }}
+        />
+      ) : null}
+      {janela !== null && typeof janela === 'object' && 'cheque' in janela ? (
+        <PagarComCheque
+          boleto={janela.cheque}
           aoFechar={() => setJanela(null)}
           aoSalvar={(texto) => {
             setJanela(null);
@@ -685,6 +701,7 @@ function Boletos({
   aoEditar,
   aoFotos,
   aoDesconto,
+  aoCheque,
   aoMudar,
 }: {
   boletos: Boleto[];
@@ -707,6 +724,8 @@ function Boletos({
   aoFotos: (b: Boleto) => void;
   /** "Adicionar desconto" na linha (decisão 0069). */
   aoDesconto: (b: Boleto) => void;
+  /** Pagar com cheque (decisão 0083): quem liga comprovante. */
+  aoCheque: (b: Boleto) => void;
   aoMudar: () => void;
 }) {
   // Sempre na ordem do código (pedido do dono em 10/12/2026: "coloque para sempre aparecerem em ordem").
@@ -899,6 +918,11 @@ function Boletos({
               <Paperclip strokeWidth={1.75} aria-hidden="true" />
               Anexar
             </button>
+          ) : null}
+          {podeLigar && b.pagamento !== 'paid' ? (
+            <BotaoDaLinha rotulo={`Pagar ${b.codigo} com cheque`} aoClicar={() => aoCheque(b)}>
+              <Banknote strokeWidth={1.75} aria-hidden="true" />
+            </BotaoDaLinha>
           ) : null}
           {b.arquivoDoComprovante ? (
             <BotaoArquivo caminho={b.arquivoDoComprovante} rotulo={b.comprovante ?? 'Comprovante'} />
