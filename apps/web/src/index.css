@@ -765,3 +765,138 @@
 .mkt-filtros-das-contas > .mkt-filtro--pesquisa {
   grid-column: 1 / -1;
 }
+
+/* Contas a Pagar no computador (pedido do dono em 10/12/2026: "não tá responsivo no computador"): a lista cabe na
+   largura sem rolar de lado. O texto quebra linha, as listas de escolha encolhem e as ações quebram em duas linhas. */
+@media (min-width: 769px) {
+  .mkt-contas-lista .yn-table th,
+  .mkt-contas-lista .yn-table td {
+    padding-inline: var(--space-2);
+    white-space: normal;
+  }
+
+  .mkt-contas-lista .yn-table th:first-child,
+  .mkt-contas-lista .yn-table td:first-child {
+    padding-left: var(--space-4);
+  }
+
+  .mkt-contas-lista .yn-table td .yn-input {
+    width: 100%;
+    min-width: 96px;
+    max-width: 160px;
+    padding-inline: var(--space-2);
+  }
+
+  .mkt-contas-lista .yn-table td .yn-num,
+  .mkt-contas-lista .yn-table td.yn-num {
+    white-space: nowrap;
+  }
+
+  .mkt-contas-lista .mkt-acoes-da-linha {
+    flex-wrap: wrap;
+    max-width: 200px;
+  }
+
+  .mkt-contas-lista .yn-deadline,
+  .mkt-contas-lista .yn-badge {
+    white-space: normal;
+  }
+}
+
+/* Onde a tabela inteira não cabe (até 1150px de área, o caso de 1280px de tela com o menu aberto), cada conta vira um
+   card, em colunas lado a lado, em vez de a tabela rolar de lado. */
+@container (max-width: 1150px) {
+  .mkt-contas-lista .yn-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .mkt-contas-lista .yn-table-wrap {
+    overflow-x: visible;
+    border: 0;
+    background: none;
+  }
+
+  .mkt-contas-lista .yn-table--stack,
+  .mkt-contas-lista .yn-table--stack tbody {
+    display: block;
+  }
+
+  .mkt-contas-lista .yn-table--stack tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: var(--space-3);
+  }
+
+  .mkt-contas-lista .yn-table--stack tbody tr {
+    display: grid;
+    align-content: start;
+    padding: var(--space-3) 0;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .mkt-contas-lista .yn-table--stack tbody tr:hover {
+    background: var(--color-surface-raised);
+  }
+
+  .mkt-contas-lista .yn-table--stack td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-1) var(--space-4);
+    border-bottom: 0;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .mkt-contas-lista .yn-table--stack td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    text-align: left;
+    color: var(--color-text-muted);
+  }
+
+  .mkt-contas-lista .yn-table--stack td:first-child {
+    justify-content: flex-start;
+    font-weight: var(--weight-semibold);
+    text-align: left;
+  }
+
+  .mkt-contas-lista .yn-table--stack td:first-child::before,
+  .mkt-contas-lista .yn-table--stack td[data-label='Arquivos e ações']::before {
+    content: none;
+  }
+
+  .mkt-contas-lista .yn-table--stack td > .yn-input {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 62%;
+  }
+
+  .mkt-contas-lista .yn-table--stack td[data-label='Arquivos e ações'] {
+    margin-top: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .mkt-contas-lista .yn-table--stack .mkt-acoes-da-linha {
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  .mkt-contas-lista .mkt-pendencias {
+    max-width: 65%;
+  }
+}
