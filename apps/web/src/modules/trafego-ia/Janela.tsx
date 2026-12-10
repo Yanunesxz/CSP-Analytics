@@ -20,6 +20,8 @@ export interface JanelaProps {
   confirmar: ReactNode;
   /** `drawer` para formulário com mais campos (painel lateral). */
   variante?: 'modal' | 'drawer';
+  /** Janela larga (conferir dois arquivos lado a lado). */
+  larga?: boolean;
   children: ReactNode;
 }
 
@@ -30,6 +32,7 @@ export function Janela({
   sujo = false,
   confirmar,
   variante = 'modal',
+  larga = false,
   children,
 }: JanelaProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -65,7 +68,7 @@ export function Janela({
   return (
     <dialog
       ref={ref}
-      className={variante === 'drawer' ? 'yn-drawer' : 'yn-modal'}
+      className={variante === 'drawer' ? 'yn-drawer' : larga ? 'yn-modal mkt-janela-larga' : 'yn-modal'}
       style={variante === 'drawer' ? { overflowY: 'auto' } : undefined}
       aria-labelledby={idTitulo}
       onCancel={(evento) => {

@@ -5,7 +5,10 @@
  * diferente, cinza sem dado. Nada grava até "Ligar e dar baixa".
  */
 
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, FileX, TriangleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { arquivoDoBoleto, baixarArquivo } from './acoes';
+import { VerArquivo } from './VerArquivo';
 import type { Candidato, Comprovante } from '../../data/queries/contas';
 import { rotulo } from '@csp-mkt/shared';
 import { data, dinheiro } from '../../lib/format';
@@ -97,6 +100,58 @@ export function conferenciaDaLigacao(
   return linhas;
 }
 
+type Arquivo =
+  { estado: 'carregando' } | { estado: 'pronto'; arquivo: File } | { estado: 'sem'; motivo: string };
+
+/** Um arquivo guardado (comprovante ou boleto) para ver na conferência. */
+function ArquivoGuardado({
+  buscar,
+  rotulo,
+}: {
+  /** Devolve o caminho e o nome do arquivo; nulo quando não há arquivo. */
+  buscar: () => Promise<{ caminho: string; nome: string | null } | null>;
+  rotulo: string;
+}) {
+  const [a, setA] = useState<Arquivo>({ estado: 'carregando' });
+  useEffect(() => {
+    let ativo = true;
+    void (async () => {
+      const onde = await buscar();
+      if (!onde) {
+        if (ativo) setA({ estado: 'sem', motivo: `Sem arquivo do ${rotulo}.` });
+        return;
+      }
+      const f = await baixarArquivo(onde.caminho, onde.nome);
+      if (ativo)
+        setA(
+          f ? { estado: 'pronto', arquivo: f } : { estado: 'sem', motivo: `Não deu para abrir o ${rotulo}.` },
+        );
+    })();
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (a.estado === 'pronto') return <VerArquivo arquivo={a.arquivo} rotulo={rotulo} />;
+  return (
+    <div className="mkt-ver-arquivo">
+      <div className="mkt-ver-arquivo__vazio">
+        {a.estado === 'carregando' ? (
+          <>
+            <span className="yn-spinner" aria-hidden="true" />
+            <span className="yn-muted text-sm">Abrindo o {rotulo}</span>
+          </>
+        ) : (
+          <>
+            <FileX strokeWidth={1.75} aria-hidden="true" />
+            <span className="yn-muted text-sm">{a.motivo}</span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ConfirmarLigacao({
   comprovante: c,
   boleto: b,
@@ -114,7 +169,8 @@ export function ConfirmarLigacao({
   const diferentes = linhas.filter((l) => l.tom === 'warning');
   return (
     <Janela
-      titulo={`Ligar ${c.codigo} ao ${b.codigo}?`}
+      titulo={`Conferir ${c.codigo} com ${b.codigo}`}
+      larga
       aoFechar={aoFechar}
       aoEnviar={aoConfirmar}
       confirmar={
@@ -123,60 +179,81 @@ export function ConfirmarLigacao({
         </button>
       }
     >
-      <div className="mkt-stack">
-        {diferentes.length === 0 ? (
-          <div className="yn-alert" data-tone="success" role="status">
-            <CircleCheck strokeWidth={1.75} aria-hidden="true" />
-            <div>
-              <strong className="yn-alert__title">Tudo o que dá para comparar bate.</strong>
-              {c.agendado
-                ? `O ${b.codigo} fica com pagamento agendado.`
-                : `O ${b.codigo} fica pago com este comprovante.`}
+      <div className="mkt-conferir">
+        <div className="mkt-conferir__arquivos">
+          <section aria-label={`Comprovante ${c.codigo}`}>
+            <p className="yn-eyebrow">Comprovante {c.codigo}</p>
+            <ArquivoGuardado
+              rotulo="comprovante"
+              buscar={() => Promise.resolve({ caminho: c.arquivo, nome: c.nomeDoArquivo })}
+            />
+          </section>
+          <section aria-label={`Boleto ${b.codigo}`}>
+            <p className="yn-eyebrow">Boleto {b.codigo}</p>
+            <ArquivoGuardado
+              rotulo="boleto"
+              buscar={async () => {
+                const x = await arquivoDoBoleto(b.codigo);
+                return x?.arquivo ? { caminho: x.arquivo, nome: x.nomeDoArquivo } : null;
+              }}
+            />
+          </section>
+        </div>
+        <div className="mkt-stack">
+          {diferentes.length === 0 ? (
+            <div className="yn-alert" data-tone="success" role="status">
+              <CircleCheck strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <strong className="yn-alert__title">Tudo o que dá para comparar bate.</strong>
+                {c.agendado
+                  ? `O ${b.codigo} fica com pagamento agendado.`
+                  : `O ${b.codigo} fica pago com este comprovante.`}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="yn-alert" data-tone="warning" role="alert">
-            <TriangleAlert strokeWidth={1.75} aria-hidden="true" />
-            <div>
-              <strong className="yn-alert__title">
-                Confira: {diferentes.map((l) => l.item.toLowerCase()).join(' e ')}{' '}
-                {diferentes.length === 1 ? 'não bate' : 'não batem'}.
-              </strong>
-              {c.agendado
-                ? `Se confirmar, o ${b.codigo} fica com pagamento agendado.`
-                : `Se confirmar, o ${b.codigo} fica pago com este comprovante.`}
+          ) : (
+            <div className="yn-alert" data-tone="warning" role="alert">
+              <TriangleAlert strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <strong className="yn-alert__title">
+                  Confira: {diferentes.map((l) => l.item.toLowerCase()).join(' e ')}{' '}
+                  {diferentes.length === 1 ? 'não bate' : 'não batem'}.
+                </strong>
+                {c.agendado
+                  ? `Se confirmar, o ${b.codigo} fica com pagamento agendado.`
+                  : `Se confirmar, o ${b.codigo} fica pago com este comprovante.`}
+              </div>
             </div>
-          </div>
-        )}
-        <p className="yn-muted text-sm">
-          {b.codigo} · {rotulo('apCompany', b.empresa)}
-        </p>
-        <ul className="mkt-conferencia">
-          {linhas.map((l) => (
-            <li key={l.item} data-tone={l.tom}>
-              <p className="mkt-conferencia__item">
-                {l.tom === 'neutral' ? (
-                  <strong>{l.item}</strong>
-                ) : (
-                  <span className="yn-badge" data-tone={l.tom}>
-                    {l.item}
-                  </span>
-                )}
-                <span className="yn-muted">{l.nota}</span>
-              </p>
-              <dl className="mkt-conferencia__lados">
-                <div>
-                  <dt>Comprovante {c.codigo}</dt>
-                  <dd>{l.comprovante}</dd>
-                </div>
-                <div>
-                  <dt>Boleto {b.codigo}</dt>
-                  <dd>{l.boleto}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
+          )}
+          <p className="yn-muted text-sm">
+            {b.codigo} · {rotulo('apCompany', b.empresa)}
+          </p>
+          <ul className="mkt-conferencia">
+            {linhas.map((l) => (
+              <li key={l.item} data-tone={l.tom}>
+                <p className="mkt-conferencia__item">
+                  {l.tom === 'neutral' ? (
+                    <strong>{l.item}</strong>
+                  ) : (
+                    <span className="yn-badge" data-tone={l.tom}>
+                      {l.item}
+                    </span>
+                  )}
+                  <span className="yn-muted">{l.nota}</span>
+                </p>
+                <dl className="mkt-conferencia__lados">
+                  <div>
+                    <dt>Comprovante {c.codigo}</dt>
+                    <dd>{l.comprovante}</dd>
+                  </div>
+                  <div>
+                    <dt>Boleto {b.codigo}</dt>
+                    <dd>{l.boleto}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </Janela>
   );

@@ -681,13 +681,21 @@ export function juntarComprovanteDaIa(
   lido: ComprovanteDoPdf,
   ia: ComprovanteDaIa,
   hoje: Date = new Date(),
+  /**
+   * A IA leu o comprovante inteiro (decisão 0081): o valor, a data e quem recebeu dela valem mais que os do texto,
+   * que só ficam quando ela não achou. A linha e o id do Pix seguem do texto, que copia os números exatos.
+   */
+  preferirIa = false,
 ): ComprovanteDoPdf {
   const pix = ia.id_pix ? ID_PIX.exec(ia.id_pix.replace(/\s+/g, '')) : null;
+  const valorDaIa = centavosDaIa(ia.valor_centavos);
+  const dataDaLeitura = dataDaIa(ia.data_pagamento);
+  const nomeDaLeitura = nomeDaIa(ia.quem_recebeu);
   return {
     idPix: lido.idPix ?? pix?.[0] ?? null,
-    valorCentavos: lido.valorCentavos ?? centavosDaIa(ia.valor_centavos),
-    pagoEm: lido.pagoEm ?? dataDaIa(ia.data_pagamento),
-    recebedor: lido.recebedor ?? nomeDaIa(ia.quem_recebeu),
+    valorCentavos: preferirIa ? (valorDaIa ?? lido.valorCentavos) : (lido.valorCentavos ?? valorDaIa),
+    pagoEm: preferirIa ? (dataDaLeitura ?? lido.pagoEm) : (lido.pagoEm ?? dataDaLeitura),
+    recebedor: preferirIa ? (nomeDaLeitura ?? lido.recebedor) : (lido.recebedor ?? nomeDaLeitura),
     linha: lido.linha ?? procurarLinha(ia.linha_digitavel ?? '', hoje).linha?.linha ?? null,
     agendado: lido.agendado || ia.agendado,
   };

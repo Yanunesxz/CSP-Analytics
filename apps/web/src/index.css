@@ -958,3 +958,44 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+/* Conferir comprovante × boleto (decisão 0080): os dois arquivos lado a lado, a comparação embaixo. */
+.mkt-janela-larga {
+  width: min(1120px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.mkt-conferir {
+  display: grid;
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+
+.mkt-conferir__arquivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-4);
+}
+
+.mkt-conferir__arquivos > section {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mkt-conferir .mkt-ver-arquivo {
+  position: static;
+}
+
+.mkt-conferir .mkt-ver-arquivo img {
+  max-height: 55dvh;
+}
+
+.mkt-conferir .mkt-ver-arquivo__vazio {
+  min-height: 160px;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
