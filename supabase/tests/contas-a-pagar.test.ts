@@ -1226,11 +1226,17 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
       await s.como(usuario(FINANCEIRO));
       const b = await boleto(s, { file_path: ARQ('boletos', 1), beneficiary: 'Enel', amount_cents: 48731 });
       await s.erro('PT422', `select api.ap_pay_by_check($1, '{}')`, [b.id]);
+      await s.erro('PT422', `select api.ap_pay_by_check($1, '{"check_number": "1", "category": "x"}')`, [
+        b.id,
+      ]);
       const r = await s.valor<{ id: string; code: string; amount_cents: number; paid_on: string }>(
-        `select api.ap_pay_by_check($1, '{"check_number": " 000123 ", "check_bank": "Itaú", "good_for": "2026-12-20"}')`,
+        `select api.ap_pay_by_check($1, '{"check_number": " 000123 ", "check_bank": "Itaú", "good_for": "2026-12-20", "category": "suppliers"}')`,
         [b.id],
       );
       expect([r.amount_cents, r.paid_on]).toEqual([48731, '2026-12-20']);
+      expect(await s.valor(`select category::text from mkt.ap_bills where id = $1`, [b.id])).toBe(
+        'suppliers',
+      );
       const conta = await s.valor<{ payment_status: string; paid_on: string; paid_cents: number }>(
         `select to_jsonb(x) from (select payment_status::text, paid_on::text, paid_cents from mkt.ap_bills where id = $1) x`,
         [b.id],

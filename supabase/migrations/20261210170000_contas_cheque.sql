@@ -6,7 +6,7 @@
 --     comprovante digital: file_path passa a poder ficar vazio só no cheque (a foto do cheque é opcional).
 --   - api.ap_pay_by_check(p_bill, p) grava o cheque como comprovante já ligado à conta e dá baixa: número do cheque
 --     (obrigatório), banco, valor (padrão: o valor a pagar da conta), "bom para" (a data em que o cheque cai, que vira a
---     data paga) e a foto, se houver. Quem liga comprovante pode (dono, sócio e financeiro: link_payables).
+--     data paga), a categoria da conta, a observação e a foto, se houver (a IA lê a foto na tela e preenche). Quem liga comprovante pode (dono, sócio e financeiro: link_payables).
 --   - api.ap_bill_receipts devolve também o tipo, o número e o banco do cheque, para o "Editar" mostrar. Excluir o
 --     cheque (api.ap_delete_receipt, que já existe) volta a conta a pendente.
 -- Risco: baixo. Coluna nova com padrão; a regra do arquivo só afrouxa para o cheque.
@@ -57,8 +57,9 @@ begin
     v_valor := coalesce(nullif(p->>'amount_cents', '')::bigint,
                         b.amount_cents - coalesce(b.discount_cents, 0));
     v_dia := coalesce(nullif(p->>'good_for', '')::date, (now() at time zone 'America/Sao_Paulo')::date);
+    perform nullif(p->>'category', '')::mkt.ap_category;
   exception
-    when invalid_datetime_format or datetime_field_overflow or invalid_text_representation
+    when check_violation or invalid_datetime_format or datetime_field_overflow or invalid_text_representation
          or numeric_value_out_of_range then
       raise sqlstate 'PT422' using message = 'CAP-422', detail = 'field';
   end;
@@ -80,6 +81,7 @@ begin
   end;
   update mkt.ap_bills
      set payment_status = 'paid', paid_on = v_dia, paid_cents = v_valor,
+         category = coalesce(nullif(p->>'category', '')::mkt.ap_category, category),
          system_status = case when system_status = 'to_define' then 'to_post' else system_status end
    where id = p_bill;
   return jsonb_build_object('id', r.id, 'code', r.code, 'bill_code', b.code, 'paid_on', v_dia,
