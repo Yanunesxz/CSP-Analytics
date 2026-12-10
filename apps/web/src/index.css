@@ -756,3 +756,12 @@
     max-width: 100%;
   }
 }
+
+/* Contas a Pagar: a pesquisa ocupa a linha toda dos filtros (decisão 0079) */
+.mkt-filtro--pesquisa {
+  flex: 1 1 100%;
+}
+
+.mkt-filtros-das-contas > .mkt-filtro--pesquisa {
+  grid-column: 1 / -1;
+}
