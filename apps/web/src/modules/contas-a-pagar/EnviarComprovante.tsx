@@ -103,11 +103,18 @@ export async function lerComprovante(arquivo: File): Promise<{ lido: Comprovante
 export function ajusteDoComprovante(
   c: Pick<Comprovante, 'valor' | 'pagoEm' | 'recebedor' | 'agendado'>,
   lido: ComprovanteDoPdf,
+  /**
+   * "Reler todos com a IA" (decisão 0082, pedido do dono: "fazer todos de novo e arrumar direito"): o que a IA leu do
+   * comprovante inteiro corrige o que estava gravado, não só o que faltava. Só para comprovante ainda sem boleto.
+   */
+  corrigir = false,
 ): Record<string, string | number | boolean> | null {
   const p: Record<string, string | number | boolean> = {};
-  if (c.valor === null && lido.valorCentavos !== null) p.amount_cents = lido.valorCentavos;
-  if (c.pagoEm === null && lido.pagoEm) p.paid_on = lido.pagoEm;
-  if (!c.recebedor && lido.recebedor) p.payee = lido.recebedor;
+  const troca = <T,>(atual: T | null, novo: T | null) =>
+    novo !== null && novo !== '' && (atual === null || atual === '' || (corrigir && atual !== novo));
+  if (troca(c.valor, lido.valorCentavos)) p.amount_cents = lido.valorCentavos as number;
+  if (troca(c.pagoEm, lido.pagoEm)) p.paid_on = lido.pagoEm as string;
+  if (troca(c.recebedor, lido.recebedor)) p.payee = lido.recebedor as string;
   if (lido.linha) p.digitable_line = lido.linha;
   if (!c.agendado && lido.agendado) p.is_scheduled = true;
   return Object.keys(p).length ? p : null;
