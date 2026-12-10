@@ -91,7 +91,7 @@ const DO_BANCO = modoDeAcesso() === 'supabase';
 const COM_EXEMPLO = import.meta.env.VITE_SAMPLE_DATA === 'true';
 
 export const ABAS = [
-  { codigo: 'enviar', rotulo: 'Enviar boleto', tab: null },
+  { codigo: 'enviar', rotulo: 'Enviar documentos', tab: null },
   { codigo: 'enviar-comprovantes', rotulo: 'Enviar comprovantes', tab: null },
   { codigo: 'pendentes', rotulo: 'Pendentes', tab: 'pending' },
   { codigo: 'pendencias', rotulo: 'Com pendência', tab: 'issues' },
@@ -194,8 +194,8 @@ function useDaApi<R extends { has_data: boolean }, T>(
 }
 
 const VAZIO_DAS_CONTAS = {
-  titulo: 'Nenhum boleto ainda',
-  texto: 'Envie o primeiro boleto em "Enviar boleto": PDF, foto ou print. O sistema lê e preenche sozinho.',
+  titulo: 'Nenhum documento a pagar ainda',
+  texto: 'Envie o primeiro boleto, nota ou fatura em "Enviar documentos": PDF, foto ou print. O sistema lê e preenche sozinho.',
   icone: Inbox,
   acao: null,
 };
@@ -296,7 +296,7 @@ export default function ContasAPagar() {
       {aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
         <button className="yn-btn yn-btn--primary" type="button" onClick={() => irPara('enviar')}>
           <Upload strokeWidth={1.75} aria-hidden="true" />
-          Enviar boleto
+          Enviar documentos
         </button>
       ) : null}
     </span>
@@ -416,7 +416,7 @@ export default function ContasAPagar() {
           <Vazio
             icone={Inbox}
             titulo="Seu papel não envia comprovantes"
-            texto="Veja os boletos em Pendentes."
+            texto="Veja os documentos a pagar em Pendentes."
           />
         )
       ) : aba === 'enviar' ? (
@@ -435,8 +435,8 @@ export default function ContasAPagar() {
         ) : (
           <Vazio
             icone={Inbox}
-            titulo="Seu papel não envia boletos"
-            texto="Quem envia é o escritório. Veja os boletos em Pendentes."
+            titulo="Seu papel não envia documentos a pagar"
+            texto="Quem envia é o escritório. Veja os documentos a pagar em Pendentes."
           />
         )
       ) : busca ? (
@@ -975,9 +975,9 @@ function Boletos({
           {pesquisa
             ? `${plural(boletos.length, 'conta encontrada', 'contas encontradas')} em todas as contas, pagas e em aberto, de qualquer mês.`
             : soPendencias
-              ? `${plural(contagens.comPendencia, 'boleto em aberto', 'boletos em aberto')} com dado faltando ou parecido com outro. Complete em Editar: ao completar, ele sai daqui sozinho.`
+              ? `${plural(contagens.comPendencia, 'documento em aberto', 'documentos em aberto')} com dado faltando ou parecido com outro. Complete em Editar: ao completar, ele sai daqui sozinho.`
               : pagos
-                ? `${plural(boletos.length, 'boleto pago', 'boletos pagos')}, com comprovante, pela data do pagamento.`
+                ? `${plural(boletos.length, 'documento pago', 'documentos pagos')}, com comprovante, pela data do pagamento.`
                 : `${plural(contagens.pendentes, 'pendente', 'pendentes')}, ${plural(contagens.vencidos, 'vencido', 'vencidos')}. Os vencidos de meses anteriores também aparecem. Pago só sai daqui com o comprovante.`}
         </p>
       </div>
@@ -1047,10 +1047,10 @@ function Boletos({
               pesquisa
                 ? `Nada encontrado para “${pesquisa}”`
                 : pagos
-                  ? `Nenhum boleto pago em ${nomeDoMes(mes)}`
+                  ? `Nenhum documento pago em ${nomeDoMes(mes)}`
                   : soPendencias
-                    ? 'Nenhum boleto com pendência'
-                    : 'Nenhum boleto em aberto'
+                    ? 'Nenhum documento com pendência'
+                    : 'Nenhum documento em aberto'
             }
             texto={
               pesquisa
@@ -1058,8 +1058,8 @@ function Boletos({
                 : pagos
                   ? 'Escolha outro mês no topo.'
                   : soPendencias
-                    ? 'Todos os boletos em aberto estão completos.'
-                    : 'Tudo pago. Os novos boletos aparecem aqui ao serem enviados.'
+                    ? 'Todos os documentos em aberto estão completos.'
+                    : 'Tudo pago. Os novos documentos aparecem aqui ao serem enviados.'
             }
           />
         }
@@ -1204,7 +1204,7 @@ function Comprovantes({
       <Vazio
         icone={Receipt}
         titulo="Nenhum comprovante a conferir"
-        texto="Todo comprovante enviado já está ligado ao boleto dele."
+        texto="Todo comprovante enviado já está ligado ao documento dele."
       />
     );
   }
@@ -1317,7 +1317,7 @@ function Comprovantes({
             </dl>
           ) : (
             <p className="yn-muted text-sm">
-              Nenhum boleto em aberto bate com ele. Envie o boleto e ele aparece aqui.
+              Nenhum documento em aberto bate com ele. Envie o documento e ele aparece aqui.
             </p>
           )}
           <div className="yn-decision__actions">
@@ -1377,7 +1377,7 @@ function Resumo({ resumo: r }: { resumo: ResumoDasContas }) {
           nota={`${plural(r.boletosEmAberto, 'boleto', 'boletos')}, vencidos inclusive${r.semValor ? `; ${r.semValor} sem valor` : ''}.`}
         />
         <Numero
-          titulo="Comprovante sem boleto"
+          titulo="Comprovante sem documento"
           valor={dinheiro(r.valorSemBoleto)}
           nota={`${plural(r.comprovantesSemBoleto, 'comprovante', 'comprovantes')} a conferir.`}
         />

@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-10, **Contas a Pagar: "Documentos a pagar"** (decisão [0085](docs/decisoes/0085-contas-documentos-a-pagar.md)): o nome geral de boleto, nota e fatura na tela vira documento a pagar (aba "Enviar documentos"); "Boleto" fica só onde é o tipo de pagamento. Sem migração.
 - 2026-12-10, **Contas a Pagar: várias notas num PDF** (decisão [0084](docs/decisoes/0084-contas-varias-notas-num-pdf.md)): PDF de várias páginas sem linha digitável vai inteiro para a IA, e a conta entra com a soma das notas e a lista na observação, para conferir. Sem migração.
 - 2026-12-10, **Contas a Pagar: pagar com cheque** (decisão [0083](docs/decisoes/0083-contas-pagar-com-cheque.md)): botão na conta em aberto grava o cheque (número, banco, valor, "bom para", foto opcional) como comprovante ligado e dá baixa. Migração `20261210170000` (precisa aprovação do `producao`).
 - 2026-12-10, **Contas a Pagar: Reler todos com a IA** (decisão [0082](docs/decisoes/0082-contas-reler-todos-com-ia.md)): relê cada comprovante a conferir inteiro pela IA e corrige valor, data e quem recebeu. Sem migração.

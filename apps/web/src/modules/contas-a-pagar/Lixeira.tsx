@@ -110,7 +110,7 @@ export function Lixeira({ aoMudar }: { aoMudar: () => void }) {
       <Vazio
         icone={Trash2}
         titulo="A lixeira está vazia"
-        texto="O boleto ou comprovante excluído fica aqui por 90 dias, para restaurar se precisar."
+        texto="O documento ou comprovante excluído fica aqui por 90 dias, para restaurar se precisar."
       />
     );
   }
