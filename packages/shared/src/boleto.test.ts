@@ -341,6 +341,23 @@ describe('leitura da IA como reserva', () => {
       agendado: true,
     });
   });
+
+  it('comprovante lido inteiro pela IA (0081): o valor e a data dela valem mais; sem eles, fica o texto', () => {
+    const lido = lerComprovanteDoTexto('Comprovante\nValor R$ 50,00', HOJE);
+    const ia = {
+      linha_digitavel: null,
+      valor_centavos: 561833,
+      data_pagamento: '2026-11-22',
+      quem_recebeu: 'Manoel',
+      id_pix: null,
+      agendado: false,
+    };
+    expect(juntarComprovanteDaIa(lido, ia, HOJE, true)).toMatchObject({
+      valorCentavos: 561833,
+      pagoEm: '2026-11-22',
+    });
+    expect(juntarComprovanteDaIa(lido, { ...ia, valor_centavos: null }, HOJE, true).valorCentavos).toBe(5000);
+  });
 });
 
 describe('nomes', () => {

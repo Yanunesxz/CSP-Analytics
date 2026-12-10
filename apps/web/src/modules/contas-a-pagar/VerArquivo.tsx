@@ -11,7 +11,7 @@ import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 
 type Previa = { estado: 'carregando' } | { estado: 'pronta'; imagem: string } | { estado: 'sem-previa' };
 
-export function VerArquivo({ arquivo }: { arquivo: File }) {
+export function VerArquivo({ arquivo, rotulo = 'boleto' }: { arquivo: File; rotulo?: string }) {
   const [previa, setPrevia] = useState<Previa>({ estado: 'carregando' });
   const [original, setOriginal] = useState<string | null>(null);
 
@@ -41,17 +41,17 @@ export function VerArquivo({ arquivo }: { arquivo: File }) {
   }, [arquivo]);
 
   return (
-    <figure className="mkt-ver-arquivo" aria-label="O boleto enviado">
+    <figure className="mkt-ver-arquivo" aria-label={`O ${rotulo} enviado`}>
       {previa.estado === 'carregando' ? (
         <div className="mkt-ver-arquivo__vazio">
           <span className="yn-spinner" aria-hidden="true" />
-          <span className="yn-muted text-sm">Abrindo o boleto</span>
+          <span className="yn-muted text-sm">Abrindo o {rotulo}</span>
         </div>
       ) : previa.estado === 'pronta' ? (
-        <a href={original ?? undefined} target="_blank" rel="noopener" title="Ampliar o boleto">
+        <a href={original ?? undefined} target="_blank" rel="noopener" title={`Ampliar o ${rotulo}`}>
           <img
             src={previa.imagem}
-            alt={`Boleto ${arquivo.name}`}
+            alt={`${rotulo} ${arquivo.name}`}
             onError={() => setPrevia({ estado: 'sem-previa' })}
           />
         </a>

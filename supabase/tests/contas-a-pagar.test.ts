@@ -709,7 +709,7 @@ describe('comprovantes e vínculo', () => {
   it('o dono e o financeiro trocam o modelo e o teto do dia; o gestor não (decisões 0058 e 0078)', async () => {
     await caso(db, postgres, async (s) => {
       await s.como(usuario(DONO));
-      expect(await s.valor(`select api.ap_ai_settings() ->> 'model'`)).toBe('claude-sonnet-5-5');
+      expect(await s.valor(`select api.ap_ai_settings() ->> 'model'`)).toBe('claude-opus-5-5');
       const r = await s.valor<{ model: string; daily_cap: number }>(`select api.ap_set_ai_settings($1)`, [
         JSON.stringify({ model: 'claude-haiku-5-5', daily_cap: 1 }),
       ]);

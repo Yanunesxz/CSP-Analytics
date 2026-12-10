@@ -32,10 +32,10 @@ describe('pedido de leitura pela IA', () => {
 });
 
 describe('modelo da leitura', () => {
-  it('vale o do dono, se estiver na lista; senão a variável; senão o Sonnet 5.5', () => {
+  it('vale o do dono, se estiver na lista; senão a variável; senão o Opus 5.5', () => {
     expect(modeloDaLeitura('claude-haiku-5-5', 'claude-opus-5-5')).toBe('claude-haiku-5-5');
     expect(modeloDaLeitura('gpt-qualquer', 'claude-opus-5-5')).toBe('claude-opus-5-5');
-    expect(modeloDaLeitura(undefined, undefined)).toBe('claude-sonnet-5-5');
+    expect(modeloDaLeitura(undefined, undefined)).toBe('claude-opus-5-5');
   });
 });
 

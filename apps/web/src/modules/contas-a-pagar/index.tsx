@@ -1263,7 +1263,7 @@ function Comprovantes({
                           aria-busy={gravando === c.id}
                           onClick={() => setConfirmando({ c, b })}
                         >
-                          Ligar a {b.codigo}
+                          Conferir com {b.codigo}
                         </button>
                       ) : null}
                     </span>

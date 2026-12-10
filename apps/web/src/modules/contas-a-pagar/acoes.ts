@@ -211,6 +211,16 @@ export async function baixarArquivo(caminho: string, nome: string | null): Promi
   return new File([data], nome || caminho.split('/').pop() || 'arquivo', { type: tipo });
 }
 
+/** O arquivo de um boleto pelo código (a conferência do comprovante mostra o boleto ao lado). */
+export async function arquivoDoBoleto(
+  codigo: string,
+): Promise<{ arquivo: string | null; nomeDoArquivo: string | null } | null> {
+  const r = await chamar<RespostaDaLista>('ap_list', { p_filters: { search: codigo } });
+  if (!r.ok) return null;
+  const b = listaDaApi(r.dados).boletos.find((x) => x.codigo === codigo);
+  return b ? { arquivo: b.arquivo, nomeDoArquivo: b.nomeDoArquivo } : null;
+}
+
 /** A lista inteira de uma aba, sem os filtros da tela (Reler todos, Ligar todos). */
 export async function listarContas(tab: 'pending' | 'all'): Promise<Gravacao<ListaDeContas>> {
   const r = await chamar<RespostaDaLista>('ap_list', { p_filters: { tab } });

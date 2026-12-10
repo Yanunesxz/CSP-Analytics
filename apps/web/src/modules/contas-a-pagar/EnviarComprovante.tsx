@@ -64,8 +64,7 @@ export function textoDoResultado(r: Resultado): string {
 }
 
 /**
- * Lê o comprovante de qualquer jeito que vier (PDF, print, foto, de qualquer banco); a IA entra quando falta valor ou
- * data. Se a leitura no navegador falhar (PDF que não abre, OCR que não roda), a IA recebe o próprio arquivo: o PDF
+ * Lê o comprovante de qualquer jeito que vier (PDF, print, foto, de qualquer banco); a IA lê todos, inteiros (0081). Se a leitura no navegador falhar (PDF que não abre, OCR que não roda), a IA recebe o próprio arquivo: o PDF
  * inteiro ou a foto (pedido do dono em 09/12: "mandou um monte de PDF e não leu nenhum").
  */
 export async function lerComprovante(arquivo: File): Promise<{ lido: ComprovanteDoPdf; comIa: boolean }> {
@@ -78,7 +77,8 @@ export async function lerComprovante(arquivo: File): Promise<{ lido: Comprovante
     // Segue sem o texto: a IA lê o arquivo.
   }
   let lido = lerComprovanteDoTexto(texto);
-  if (lido.valorCentavos !== null && lido.pagoEm !== null) return { lido, comIa: false };
+  // Todo comprovante passa pela IA, inteiro (decisão 0081, pedido do dono: "analisar inteiro e com Opus todos").
+  // Sem IA (demonstração, teto do dia, fora do ar), fica o que o texto achou.
   // PDF pequeno vai inteiro; grande demais para o pedido, vai a imagem da primeira página.
   const pdfInteiro = Boolean(tipo && !tipo.foto) && arquivo.size <= 2_500_000;
   const imagem = tipo?.foto
@@ -91,7 +91,7 @@ export async function lerComprovante(arquivo: File): Promise<{ lido: Comprovante
     pdf: pdfInteiro ? arquivo : null,
     texto: porImagem ? null : texto,
   });
-  if (ia) lido = juntarComprovanteDaIa(lido, ia);
+  if (ia) lido = juntarComprovanteDaIa(lido, ia, new Date(), true);
   return { lido, comIa: ia !== null };
 }
 

@@ -110,7 +110,8 @@ export async function POST(request: Request): Promise<Response> {
           })
         : await cliente.messages.parse({
             ...comum,
-            output_config: { effort: 'low', format: zodOutputFormat(EsquemaDoComprovante) },
+            // O comprovante é lido inteiro, com mais cuidado (decisão 0081): é dele que sai o valor pago.
+            output_config: { effort: 'medium', format: zodOutputFormat(EsquemaDoComprovante) },
           });
     if (lida.stop_reason === 'refusal' || !lida.parsed_output)
       return resposta(502, { error: 'A IA não leu este documento', code: 'CAP-502' });

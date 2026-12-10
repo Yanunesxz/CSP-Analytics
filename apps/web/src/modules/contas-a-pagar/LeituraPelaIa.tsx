@@ -10,8 +10,12 @@ import { chamar } from './acoes';
 
 export const MODELOS_DA_LEITURA = [
   { codigo: 'claude-haiku-5-5', nome: 'Haiku 5.5', nota: 'o mais barato; bom para PDF e foto nítida' },
-  { codigo: 'claude-sonnet-5-5', nome: 'Sonnet 5.5', nota: 'padrão; lê melhor foto e papel' },
-  { codigo: 'claude-opus-5-5', nome: 'Opus 5.5', nota: 'o mais caro; só se os outros errarem' },
+  { codigo: 'claude-sonnet-5-5', nome: 'Sonnet 5.5', nota: 'lê bem foto e papel, mais barato que o Opus' },
+  {
+    codigo: 'claude-opus-5-5',
+    nome: 'Opus 5.5',
+    nota: 'padrão (decisão 0081); o que lê melhor, o mais caro',
+  },
 ] as const;
 
 interface Configuracao {

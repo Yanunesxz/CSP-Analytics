@@ -56,7 +56,10 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - valor_centavos: o valor em centavos, inteiro (R$ 1.523,90 = 152390). No boleto, o valor do documento. No comprovante,
   o valor que saiu da conta: "Valor a pagar", "Valor pago", "Valor líquido", "Total pago" ou "Valor debitado", já com
   desconto, abatimento, juros e multa. Nunca o "Valor do título" ou "Valor do documento" quando o pago é outro.
-- vencimento e data_pagamento: AAAA-MM-DD.
+  Em print de app de banco ("Pix enviado", "Transferência realizada", "Pagamento efetuado"), o valor em destaque
+  no topo é o valor pago, mesmo sem rótulo. Leia o documento inteiro, de cima a baixo, antes de responder.
+- vencimento e data_pagamento: AAAA-MM-DD. No comprovante, a data em que o dinheiro saiu (a data junto da hora,
+  como "22/11/2026 - 19:49:06"), ou a data agendada quando é agendamento.
 - beneficiario e quem_recebeu: o nome de quem recebe o dinheiro, como está escrito.
 - cnpj_beneficiario e cnpj_pagador: só dígitos.
 - pagador: o nome de quem paga o boleto (campo Pagador ou Sacado), como está escrito.
@@ -119,10 +122,10 @@ export function lerPedido(corpo: unknown): Pedido | null {
 
 /**
  * O modelo vem da configuração do dono no app (Contas a Pagar → Leitura pela IA, decisão 0058), que o banco devolve
- * com a licença. Sem ela, a variável ANTHROPIC_MODEL; sem nada, o Sonnet 5.5. Só os da lista fechada.
+ * com a licença. Sem ela, a variável ANTHROPIC_MODEL; sem nada, o Opus 5.5 (decisão 0081). Só os da lista fechada.
  */
 export const MODELOS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
-const MODELO_PADRAO = 'claude-sonnet-5-5';
+const MODELO_PADRAO = 'claude-opus-5-5';
 
 export function modeloDaLeitura(daConfiguracao: unknown, daVariavel: string | undefined): string {
   if (typeof daConfiguracao === 'string' && (MODELOS as readonly string[]).includes(daConfiguracao))
