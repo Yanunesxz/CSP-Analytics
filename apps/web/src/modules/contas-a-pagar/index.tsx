@@ -76,6 +76,7 @@ import { AdicionarDesconto } from './AdicionarDesconto';
 import { FotosDaConta } from './FotosDaConta';
 import { Lixeira } from './Lixeira';
 import { RelerPagos } from './RelerPagos';
+import { ConfirmarLigacao } from './ConfirmarLigacao';
 import {
   AnexarComprovante,
   EnviarComprovantes,
@@ -1144,10 +1145,16 @@ function Comprovantes({
     aoMudar();
   };
 
+  // Confirmação antes de ligar (pedido do dono em 10/12/2026), com o que bate e o que não bate.
+  const [confirmando, setConfirmando] = useState<{
+    c: Comprovante;
+    b: Comprovante['candidatos'][number];
+  } | null>(null);
   const ligar = async (c: Comprovante, boleto: { id: string; codigo: string }) => {
     setGravando(c.id);
     const r = await chamar('ap_link_receipt', { p_receipt: c.id, p_bill: boleto.id });
     setGravando(null);
+    setConfirmando(null);
     avisar(
       r.ok
         ? c.agendado
@@ -1170,6 +1177,15 @@ function Comprovantes({
 
   return (
     <section className="mkt-stack" aria-label="Comprovantes a conferir">
+      {confirmando ? (
+        <ConfirmarLigacao
+          comprovante={confirmando.c}
+          boleto={confirmando.b}
+          gravando={gravando === confirmando.c.id}
+          aoConfirmar={() => void ligar(confirmando.c, confirmando.b)}
+          aoFechar={() => setConfirmando(null)}
+        />
+      ) : null}
       {podeEditar && DO_BANCO && semLeitura.length > 0 ? (
         <div className="mkt-actions">
           <button
@@ -1245,7 +1261,7 @@ function Comprovantes({
                           type="button"
                           disabled={gravando === c.id}
                           aria-busy={gravando === c.id}
-                          onClick={() => void ligar(c, b)}
+                          onClick={() => setConfirmando({ c, b })}
                         >
                           Ligar a {b.codigo}
                         </button>
