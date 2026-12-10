@@ -24,7 +24,7 @@ import {
   Upload,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CATEGORIAS_DE_CONTA,
@@ -42,6 +42,7 @@ import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../compone
 import {
   boletoParaOComprovante,
   centavosDigitados,
+  emOrdemDeCodigo,
   valorAPagar,
   listaDaApi,
   valorNoCampo,
@@ -201,6 +202,15 @@ export default function ContasAPagar() {
   // Quem só envia (o escritório) abre na tela de enviar; quem confere, nos pendentes.
   const padrao: Aba = podeEditar && !podeConferir ? 'enviar' : 'pendentes';
   const { aba, empresa, mes, agendado, forma, definir } = useParametros(padrao);
+  // Celular: as abas não cabem na largura e rolam de lado; a aba aberta fica sempre à vista.
+  const abasRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const abas = abasRef.current;
+    const atual = abas?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!abas || !atual || abas.scrollWidth <= abas.clientWidth) return;
+    abas.scrollLeft = atual.offsetLeft - abas.offsetLeft - 16;
+  }, [aba]);
+
   const irPara = (destino: Aba) => definir('aba', destino === padrao ? null : destino);
   const [janela, setJanela] = useState<
     | 'comprovantes'
@@ -296,7 +306,7 @@ export default function ContasAPagar() {
       ) : null}
 
       {aba !== 'enviar' && aba !== 'enviar-comprovantes' ? (
-        <section className="yn-card mkt-filtros-do-resumo" aria-label="Filtros">
+        <section className="yn-card mkt-filtros-do-resumo mkt-filtros-das-contas" aria-label="Filtros">
           <div className="mkt-filtro">
             <label className="yn-eyebrow" htmlFor="contas-empresa">
               Empresa
@@ -351,7 +361,7 @@ export default function ContasAPagar() {
         </section>
       ) : null}
 
-      <div className="yn-tabs" role="tablist" aria-label="Contas">
+      <div className="yn-tabs" role="tablist" aria-label="Contas" ref={abasRef}>
         {ABAS.filter((a) => a.codigo !== 'lixeira' || (podeConferir && DO_BANCO)).map((a) => (
           <button
             key={a.codigo}
@@ -868,7 +878,7 @@ function Boletos({
   ];
 
   return (
-    <section className="yn-card mkt-stack" aria-labelledby="contas-lista">
+    <section className="yn-card mkt-stack mkt-contas-lista" aria-labelledby="contas-lista">
       <div>
         <h2 id="contas-lista">
           {pagos
@@ -960,7 +970,7 @@ function Boletos({
 }
 
 function Comprovantes({
-  comprovantes,
+  comprovantes: recebidos,
   podeConferir,
   podeLigar,
   podeEditar,
@@ -973,6 +983,7 @@ function Comprovantes({
   podeEditar: boolean;
   aoMudar: () => void;
 }) {
+  const comprovantes = useMemo(() => emOrdemDeCodigo(recebidos), [recebidos]);
   const { avisar } = useToast();
   const [gravando, setGravando] = useState<string | null>(null);
   // Excluir o comprovante repetido (pedido do dono): confirmação na própria linha; a cópia fica guardada no banco.

@@ -131,6 +131,8 @@ export function dadosDoComprovante(lido: ComprovanteDoPdf) {
 export async function gravarComprovante(
   arquivo: File,
   aoSalvar: () => void = () => undefined,
+  /** "Enviar mesmo assim" (decisão 0077): entra mesmo parecendo repetido, com a nota no comprovante. */
+  mesmoAssim = false,
 ): Promise<Gravacao<{ codigo: string; ligado: boolean; texto: string }>> {
   let lido: ComprovanteDoPdf;
   try {
@@ -148,7 +150,13 @@ export async function gravarComprovante(
     bill_code: string | null;
     scheduled?: boolean;
   }>('ap_add_receipt', {
-    p: { ...dadosDoComprovante(lido), file_path: subida.dados, file_name: arquivo.name, file_hash: hash },
+    p: {
+      ...dadosDoComprovante(lido),
+      file_path: subida.dados,
+      file_name: arquivo.name,
+      file_hash: hash,
+      ...(mesmoAssim ? { allow_duplicate: true } : {}),
+    },
   });
   if (!r.ok) return r;
   const resultado = {
@@ -174,7 +182,7 @@ export async function gravarComprovante(
 type Item =
   | { estado: 'espera' | 'lendo' | 'salvando'; arquivo: File }
   | { estado: 'feito'; arquivo: File; texto: string; ligado: boolean }
-  | { estado: 'erro'; arquivo: File; texto: string };
+  | { estado: 'erro'; arquivo: File; texto: string; repetido?: boolean };
 
 function situacaoDoItem(item: Item): string {
   if (item.estado === 'feito' || item.estado === 'erro') return item.texto;
@@ -245,16 +253,30 @@ export function EnviarComprovantes({
     // Um por vez: o OCR é pesado no celular e o banco liga um de cada vez, sem dois disputarem o mesmo boleto.
     for (const [indice, item] of itens.entries()) {
       if (item.estado !== 'espera') continue;
-      const arquivo = item.arquivo;
-      mudar(indice, { estado: 'lendo', arquivo });
-      const g = await gravarComprovante(arquivo, () => mudar(indice, { estado: 'salvando', arquivo }));
-      mudar(
-        indice,
-        g.ok
-          ? { estado: 'feito', arquivo, ligado: g.dados.ligado, texto: g.dados.texto }
-          : { estado: 'erro', arquivo, texto: g.mensagem },
-      );
+      await enviarUm(indice, item.arquivo, false);
     }
+    setEnviando(false);
+  };
+
+  const enviarUm = async (indice: number, arquivo: File, mesmoAssim: boolean) => {
+    mudar(indice, { estado: 'lendo', arquivo });
+    const g = await gravarComprovante(
+      arquivo,
+      () => mudar(indice, { estado: 'salvando', arquivo }),
+      mesmoAssim,
+    );
+    mudar(
+      indice,
+      g.ok
+        ? { estado: 'feito', arquivo, ligado: g.dados.ligado, texto: g.dados.texto }
+        : { estado: 'erro', arquivo, texto: g.mensagem, repetido: Boolean(g.repetido) },
+    );
+  };
+
+  /** "Enviar mesmo assim" no repetido ou na dúvida (pedido do dono em 10/12/2026). */
+  const mandarMesmoAssim = async (indice: number, arquivo: File) => {
+    setEnviando(true);
+    await enviarUm(indice, arquivo, true);
     setEnviando(false);
   };
 
@@ -344,6 +366,14 @@ export function EnviarComprovantes({
               </div>
               {item.estado === 'lendo' || item.estado === 'salvando' ? (
                 <span className="yn-spinner" aria-hidden="true" />
+              ) : item.estado === 'erro' && item.repetido && !enviando ? (
+                <button
+                  className="yn-btn yn-btn--secondary yn-btn--sm"
+                  type="button"
+                  onClick={() => void mandarMesmoAssim(i, item.arquivo)}
+                >
+                  Enviar mesmo assim
+                </button>
               ) : item.estado === 'espera' && !enviando ? (
                 <button
                   className="yn-btn yn-btn--ghost yn-btn--sm"

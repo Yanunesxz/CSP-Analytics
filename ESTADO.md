@@ -20,6 +20,8 @@
 
 ## Em andamento
 
+- 2026-12-10, **Contas a Pagar: comprovante repetido** (decisão [0077](docs/decisoes/0077-contas-comprovante-repetido.md)): mesmo código só é repetido com a mesma data e valor; com data ou valor diferente a tela pergunta; "Enviar mesmo assim"; comprovantes em ordem de código. Migração `20261210130000` (precisa aprovação do `producao`).
+- 2026-12-10, **Contas a Pagar no celular** (decisão [0076](docs/decisoes/0076-contas-no-celular.md)): cards das contas que cabem na tela, ações com 44px numa linha própria, filtros lado a lado e aba aberta à vista. Só abaixo de 768px; o PC não muda. Sem migração.
 - 2026-12-10, **Contas a Pagar: colar print ou arquivo** (decisão [0075](docs/decisoes/0075-contas-colar-arquivo.md)): Ctrl+V e botão "Colar" em Enviar boleto e Enviar comprovantes. Sem migração.
 - 2026-12-10, **Contas a Pagar: excluir comprovante ligado** (decisão [0074](docs/decisoes/0074-contas-excluir-comprovante-ligado.md)): "Comprovantes ligados" no Editar da conta, com Ver e Excluir (dono e sócio); a conta volta a pendente se era o único. Migração `20261210120000` (precisa aprovar o `producao`).
 - 2026-12-09, **Contas a Pagar: desconto impresso no boleto** (decisão [0073](docs/decisoes/0073-contas-desconto-impresso-no-boleto.md)): a leitura (texto e IA) acha o desconto ou abatimento e o "Valor líquido" da fatura; "Desconto no boleto" na conferência; "Reler só as pendentes" no card de releitura. Sem migração.

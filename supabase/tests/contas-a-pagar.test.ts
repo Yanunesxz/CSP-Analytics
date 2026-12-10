@@ -926,6 +926,66 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 
+  it('mesmo código com outra data ou valor é dúvida; "mesmo assim" entra com nota (decisão 0077)', async () => {
+    await caso(db, usuario(FINANCEIRO), async (s) => {
+      await arquivos(s, 5);
+      await s.como(usuario(FINANCEIRO));
+      const H = 'b'.repeat(64);
+      const LINHA = '34191090000012345678901234567890116650000152390';
+      const c1 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        file_hash: H,
+        paid_on: '2026-12-09',
+        amount_cents: 5000,
+        digitable_line: LINHA,
+      });
+      // Mesma linha, outra data: não é repetido certo, a tela pergunta.
+      const outraData = {
+        file_path: ARQ('comprovantes', 2),
+        paid_on: '2026-12-20',
+        amount_cents: 5000,
+        digitable_line: LINHA,
+      };
+      const d = await s.erro('PT409', `select api.ap_add_receipt($1)`, [JSON.stringify(outraData)]);
+      expect(d.detail).toBe(`doubt:${c1.code}`);
+      const outroValor = {
+        file_path: ARQ('comprovantes', 3),
+        paid_on: '2026-12-09',
+        amount_cents: 7000,
+        digitable_line: LINHA,
+      };
+      expect(
+        (await s.erro('PT409', `select api.ap_add_receipt($1)`, [JSON.stringify(outroValor)])).detail,
+      ).toBe(`doubt:${c1.code}`);
+      // Mesma linha, mesma data e valor: repetido.
+      const igual = {
+        file_path: ARQ('comprovantes', 4),
+        paid_on: '2026-12-09',
+        amount_cents: 5000,
+        digitable_line: LINHA,
+      };
+      expect((await s.erro('PT409', `select api.ap_add_receipt($1)`, [JSON.stringify(igual)])).detail).toBe(
+        c1.code,
+      );
+      // Mesmo assim: a dúvida e até o mesmo arquivo entram, com a nota.
+      const c2 = await comprovante(s, { ...outraData, allow_duplicate: true });
+      const c3 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 5),
+        file_hash: H,
+        allow_duplicate: true,
+      });
+      const notas = await s.linhas<{ code: string; notes: string; file_hash: string | null }>(
+        `select code, notes, file_hash from mkt.ap_receipts where code = any($1) order by code`,
+        [[c2.code, c3.code]],
+      );
+      expect(notas.map((n) => n.notes)).toEqual([
+        `Enviado mesmo repetido de ${c1.code}`,
+        `Enviado mesmo repetido de ${c1.code}`,
+      ]);
+      expect(notas.find((n) => n.code === c3.code)?.file_hash).toBeNull();
+    });
+  });
+
   it('marcar agendado, filtrar e desmarcar; pago não se marca', async () => {
     await caso(db, usuario(FINANCEIRO), async (s) => {
       await arquivos(s, 2);

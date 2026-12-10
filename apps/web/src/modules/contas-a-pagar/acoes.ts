@@ -9,6 +9,7 @@ import {
   caminhoDoArquivo,
   listaDaApi,
   mensagemDoErro,
+  repetidoDoErro,
   tipoDoArquivo,
   type ListaDeContas,
   type NomeConhecido,
@@ -17,7 +18,8 @@ import {
 } from '../../data/queries/contas';
 import { codigoDoErro, supabase } from '../../lib/supabase';
 
-export type Gravacao<T> = { ok: true; dados: T } | { ok: false; mensagem: string };
+export type Gravacao<T> =
+  { ok: true; dados: T } | { ok: false; mensagem: string; repetido?: { de: string; duvida: boolean } | null };
 
 const SEM_BANCO: Gravacao<never> = {
   ok: false,
@@ -31,7 +33,12 @@ export async function chamar<T>(funcao: string, argumentos: Record<string, unkno
   const { data, error } = await cliente.rpc(funcao, argumentos);
   if (error) {
     const detalhe = (error as { details?: string | null }).details ?? null;
-    return { ok: false, mensagem: mensagemDoErro(codigoDoErro(error), detalhe) };
+    const codigo = codigoDoErro(error);
+    return {
+      ok: false,
+      mensagem: mensagemDoErro(codigo, detalhe),
+      repetido: repetidoDoErro(codigo, detalhe),
+    };
   }
   return { ok: true, dados: data as T };
 }
