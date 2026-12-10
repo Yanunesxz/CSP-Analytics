@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-10, **Contas a Pagar: colar print ou arquivo** (decisão [0075](docs/decisoes/0075-contas-colar-arquivo.md)): Ctrl+V e botão "Colar" em Enviar boleto e Enviar comprovantes. Sem migração.
 - 2026-12-10, **Contas a Pagar: excluir comprovante ligado** (decisão [0074](docs/decisoes/0074-contas-excluir-comprovante-ligado.md)): "Comprovantes ligados" no Editar da conta, com Ver e Excluir (dono e sócio); a conta volta a pendente se era o único. Migração `20261210120000` (precisa aprovar o `producao`).
 - 2026-12-09, **Contas a Pagar: desconto impresso no boleto** (decisão [0073](docs/decisoes/0073-contas-desconto-impresso-no-boleto.md)): a leitura (texto e IA) acha o desconto ou abatimento e o "Valor líquido" da fatura; "Desconto no boleto" na conferência; "Reler só as pendentes" no card de releitura. Sem migração.
 - 2026-12-09, **Contas a Pagar: valor pago sempre líquido** (decisão [0072](docs/decisoes/0072-contas-valor-pago-liquido.md)): leitura do comprovante pega "Valor a pagar/pago/líquido" antes do valor do título; abatimento vira desconto da conta paga; "Reler valores pagos" na aba Pagos; "Valor pago (líquido)" no Editar de conta paga. Migração `20261209270000` (precisa aprovar o `producao`).

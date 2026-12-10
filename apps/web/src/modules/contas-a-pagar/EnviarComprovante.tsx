@@ -32,6 +32,8 @@ import { textoDoArquivo } from '../../lib/leitura';
 import { abrirZip, eZip } from '../../lib/zip';
 import { imagemDaPrimeiraPagina } from '../../lib/pdf';
 import { Janela } from '../trafego-ia/Janela';
+import { useColarArquivos } from '../../lib/colar';
+import { BotaoColar } from './BotaoColar';
 import { chamar, subirArquivo, type Gravacao } from './acoes';
 
 export interface Resultado {
@@ -200,6 +202,12 @@ export function EnviarComprovantes({
   const escolher = async (e: ChangeEvent<HTMLInputElement>) => {
     const escolhidos = Array.from(e.target.files ?? []);
     e.target.value = '';
+    await receber(escolhidos);
+  };
+  // Ctrl+V de print, foto ou PDF copiado (pedido do dono em 10/12/2026).
+  useColarArquivos((arquivos) => void receber(arquivos), !enviando);
+
+  const receber = async (escolhidos: File[]) => {
     // O .zip vira os arquivos de dentro, um envio cada.
     const abertos: File[] = [];
     for (const f of escolhidos) {
@@ -265,8 +273,8 @@ export function EnviarComprovantes({
           <Upload className="yn-icon-24" strokeWidth={1.75} aria-hidden="true" />
           <strong>Toque para escolher os comprovantes</strong>
           <span>
-            Pode escolher vários de uma vez: PDF, foto do papel, print ou um .zip com todos. O sistema acha o
-            boleto de cada um.
+            Pode escolher vários de uma vez: PDF, foto do papel, print ou um .zip com todos. No computador,
+            também dá para colar com Ctrl+V. O sistema acha o boleto de cada um.
           </span>
         </label>
         <input
@@ -284,6 +292,7 @@ export function EnviarComprovantes({
           <Camera strokeWidth={1.75} aria-hidden="true" />
           Tirar foto do comprovante
         </label>
+        <BotaoColar aoColar={(arquivos) => void receber(arquivos)} desligado={enviando} />
         <input
           id={`${id}-camera`}
           className="yn-sr-only"

@@ -56,6 +56,8 @@ import {
 } from './lote';
 import { CamposDoBoleto, VAZIOS, camposComErro, semErros, type Campos } from './CamposDoBoleto';
 import { VerArquivo } from './VerArquivo';
+import { useColarArquivos } from '../../lib/colar';
+import { BotaoColar } from './BotaoColar';
 import { gravarComprovante } from './EnviarComprovante';
 
 const EMPRESA_GUARDADA = 'contas-empresa';
@@ -402,6 +404,9 @@ export function EnviarBoleto({
   };
 
   /** Escolheu arquivos: um só vai para o formulário; vários (ou um .zip com vários) vão em massa. */
+  // Ctrl+V de print, foto ou PDF copiado (pedido do dono em 10/12/2026): igual a escolher o arquivo.
+  useColarArquivos((arquivos) => void receber(arquivos), !salvando);
+
   const receber = async (escolhidos: File[]) => {
     // Com o lote rodando, o que ela escolher entra no fim da fila (não espera, não apaga o andamento).
     if (emMassa) {
@@ -642,7 +647,7 @@ export function EnviarBoleto({
           <span>
             {arquivo
               ? 'Toque de novo para trocar.'
-              : 'PDF, foto da galeria, print ou .zip. Pode escolher vários. No computador, pode arrastar para cá.'}
+              : 'PDF, foto da galeria, print ou .zip. Pode escolher vários. No computador, pode arrastar para cá ou colar com Ctrl+V.'}
           </span>
         </label>
         <input
@@ -660,6 +665,7 @@ export function EnviarBoleto({
           <Camera strokeWidth={1.75} aria-hidden="true" />
           {fotos.length > 0 ? 'Tirar outra foto' : 'Tirar foto do boleto'}
         </label>
+        <BotaoColar aoColar={(arquivos) => void receber(arquivos)} desligado={salvando} />
         <input
           id={`${id}-camera`}
           className="yn-sr-only"
