@@ -440,6 +440,27 @@ export function valorNoCampo(cents: number | null): string {
   );
 }
 
+/**
+ * Comprovantes na ordem do código (pedido do dono em 10/12/2026: "deixe no padrão ordem de sku"): COMP-0002 antes de
+ * COMP-0010, pelo número.
+ */
+export function emOrdemDeCodigo<T extends { codigo: string }>(lista: readonly T[]): T[] {
+  return [...lista].sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
+}
+
+/**
+ * O comprovante recusado por repetido (decisão 0077): de qual ele parece e se é só dúvida (mesmo código, outra data
+ * ou valor). `null` quando o erro é outro. Nos dois casos a tela oferece "Enviar mesmo assim".
+ */
+export function repetidoDoErro(
+  codigo: string,
+  detalhe?: string | null,
+): { de: string; duvida: boolean } | null {
+  if (codigo !== 'CAP-409' || !detalhe) return null;
+  const m = /^(doubt:)?([A-Z]+-\d+)$/.exec(detalhe);
+  return m ? { de: m[2] as string, duvida: Boolean(m[1]) } : null;
+}
+
 /** O texto de cada erro das funções `api.ap_*`, na língua da operação. */
 export function mensagemDoErro(codigo: string, detalhe?: string | null): string {
   if (codigo === 'CAP-409' && detalhe === 'stale')
@@ -449,6 +470,8 @@ export function mensagemDoErro(codigo: string, detalhe?: string | null): string 
     return 'Não dá para restaurar: um igual (mesmo arquivo, Pix ou código) já está nas listas.';
   if (codigo === 'CAP-409' && detalhe === 'cannot_delete')
     return 'Boleto pago ou com comprovante não se exclui: ele já é histórico do caixa.';
+  if (codigo === 'CAP-409' && detalhe?.startsWith('doubt:'))
+    return `Parece o ${detalhe.slice(6)}: mesmo código de pagamento, mas com outra data ou outro valor. Confira e, se for outro pagamento, envie mesmo assim.`;
   if (codigo === 'CAP-409' && detalhe) return `Este arquivo já foi enviado: ${detalhe}.`;
   if (codigo === 'CAP-409') return 'Este arquivo já foi enviado.';
   if (codigo === 'CAP-403') return 'Seu papel não pode fazer isso. Peça ao dono.';

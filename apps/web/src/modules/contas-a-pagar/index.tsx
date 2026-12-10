@@ -42,6 +42,7 @@ import { Badge, Tabela, Tela, Vazio, useToast, type Coluna } from '../../compone
 import {
   boletoParaOComprovante,
   centavosDigitados,
+  emOrdemDeCodigo,
   valorAPagar,
   listaDaApi,
   valorNoCampo,
@@ -969,7 +970,7 @@ function Boletos({
 }
 
 function Comprovantes({
-  comprovantes,
+  comprovantes: recebidos,
   podeConferir,
   podeLigar,
   podeEditar,
@@ -982,6 +983,7 @@ function Comprovantes({
   podeEditar: boolean;
   aoMudar: () => void;
 }) {
+  const comprovantes = useMemo(() => emOrdemDeCodigo(recebidos), [recebidos]);
   const { avisar } = useToast();
   const [gravando, setGravando] = useState<string | null>(null);
   // Excluir o comprovante repetido (pedido do dono): confirmação na própria linha; a cópia fica guardada no banco.
