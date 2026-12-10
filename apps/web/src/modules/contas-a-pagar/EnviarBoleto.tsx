@@ -25,6 +25,7 @@ import { marcaUnicaAtual } from '../../lib/auth';
 import {
   ARQUIVOS_ACEITOS,
   centavosDigitados,
+  descontoDigitado,
   nomeConhecido,
   preencherBoleto,
   tipoDoArquivo,
@@ -205,6 +206,7 @@ export async function lerUmBoleto(
     linha: preenchido.linha ?? '',
     codigoDeBarras: preenchido.codigoDeBarras ?? '',
     codigoPix: preenchido.linha ? '' : (lido.codigoPix ?? ''),
+    desconto: lido.descontoCentavos ? valorNoCampo(lido.descontoCentavos) : '',
   };
   return { campos, comIa: ia !== null, incompleto: falta(campos) || lido.linhaInvalida, comprovante: false };
 }
@@ -245,6 +247,15 @@ export async function gravarBoleto(
       forma.method = campos.forma;
     if (campos.codigoPix.trim()) forma.pix_code = campos.codigoPix.trim();
     if (Object.keys(forma).length) await chamar('ap_set_payment', { p_id: gravado.dados.id, p: forma });
+    // Desconto impresso no boleto (decisão 0073).
+    const desconto = campos.desconto.trim()
+      ? descontoDigitado(campos.desconto, centavosDigitados(campos.valor))
+      : null;
+    if (desconto)
+      await chamar('ap_set_discount', {
+        p_id: gravado.dados.id,
+        p: { discount_cents: desconto, discount_note: 'Desconto impresso no boleto' },
+      });
   }
   return gravado;
 }
@@ -914,7 +925,7 @@ export function EnviarBoleto({
                 onToggle={(e) => setCorrigir((e.currentTarget as HTMLDetailsElement).open)}
               >
                 <summary>Ver e mudar os dados</summary>
-                <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} />
+                <CamposDoBoleto id={id} campos={campos} setCampos={setCampos} tentou={tentou} comDesconto />
               </details>
             </div>
           </div>

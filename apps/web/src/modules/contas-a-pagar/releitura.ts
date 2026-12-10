@@ -6,7 +6,8 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import { chaveDoNome, centavosDigitados, type Boleto } from '../../data/queries/contas';
+import { chaveDoNome, centavosDigitados, descontoDigitado, type Boleto } from '../../data/queries/contas';
+import { dinheiro } from '../../lib/format';
 import { avisoDaLinha, type Campos } from './CamposDoBoleto';
 
 export interface AjusteDaReleitura {
@@ -14,6 +15,8 @@ export interface AjusteDaReleitura {
   p: Record<string, string | number | null>;
   /** Código Pix novo, para api.ap_set_payment. */
   pix: string | null;
+  /** Desconto impresso que a conta em aberto ainda não tem (decisão 0073), para api.ap_set_discount. */
+  desconto: number | null;
   /** O que mudou, em português, para a lista. */
   mudancas: string[];
 }
@@ -55,7 +58,18 @@ export function ajusteDaReleitura(b: Boleto, lido: Campos): AjusteDaReleitura {
       ? lido.codigoPix.trim()
       : null;
   if (pix) mudancas.push('Código Pix');
-  return { p, pix, mudancas };
+  const valorDaConta = (p.amount_cents as number | undefined) ?? b.valor;
+  const lidoDesconto = lido.desconto.trim() ? descontoDigitado(lido.desconto, valorDaConta) : null;
+  const desconto =
+    b.pagamento !== 'paid' &&
+    !b.desconto &&
+    lidoDesconto &&
+    valorDaConta !== null &&
+    lidoDesconto < valorDaConta
+      ? lidoDesconto
+      : null;
+  if (desconto) mudancas.push(`Desconto: ${dinheiro(desconto)}`);
+  return { p, pix, desconto, mudancas };
 }
 
 export type ItemDaReleitura = {

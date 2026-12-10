@@ -39,6 +39,8 @@ export interface Campos {
   forma: FormaDePagamento | '';
   /** Chave Pix ou código copia e cola. */
   codigoPix: string;
+  /** Desconto ou abatimento impresso no boleto (decisão 0073), como 167,10; '' = sem desconto. */
+  desconto: string;
 }
 
 /** A forma que vale: a escolhida, ou pela linha. */
@@ -61,6 +63,7 @@ export const VAZIOS: Campos = {
   observacoes: '',
   forma: '',
   codigoPix: '',
+  desconto: '',
 };
 
 /** O que a linha digitada diz: o valor e o vencimento que ela traz, ou por que não fecha. */
@@ -118,11 +121,14 @@ export function CamposDoBoleto({
   campos,
   setCampos,
   tentou,
+  comDesconto = false,
 }: {
   id: string;
   campos: Campos;
   setCampos: Dispatch<SetStateAction<Campos>>;
   tentou: boolean;
+  /** Na conferência do boleto lido: mostra o desconto impresso (o Editar tem o campo dele). */
+  comDesconto?: boolean;
 }) {
   const [nomes, setNomes] = useState<NomeConhecido[]>([]);
   useEffect(() => {
@@ -279,6 +285,24 @@ export function CamposDoBoleto({
           </span>
         ) : null}
       </div>
+      {comDesconto ? (
+        <div className="yn-field">
+          <label className="yn-label" htmlFor={`${id}-desconto-lido`}>
+            Desconto no boleto
+          </label>
+          <input
+            id={`${id}-desconto-lido`}
+            className="yn-input"
+            inputMode="decimal"
+            placeholder="0,00"
+            value={campos.desconto}
+            onChange={mudar('desconto')}
+          />
+          <span className="yn-hint">
+            Desconto ou abatimento impresso. O valor fica; a pagar sai com o desconto.
+          </span>
+        </div>
+      ) : null}
       <div className="yn-field">
         <label className="yn-label" htmlFor={`${id}-vencimento`}>
           Vencimento

@@ -47,7 +47,7 @@ export async function relerUmaConta(b: Boleto): Promise<Omit<ItemDaReleitura, 'b
     };
   }
   const a = ajusteDaReleitura(b, r.campos);
-  if (Object.keys(a.p).length === 0 && !a.pix) return { estado: 'igual' };
+  if (Object.keys(a.p).length === 0 && !a.pix && !a.desconto) return { estado: 'igual' };
   if (Object.keys(a.p).length > 0) {
     const u = await chamar('ap_update_bill', { p_id: b.id, p: a.p, p_updated_at: b.atualizadoEm });
     if (!u.ok) return { estado: 'erro', texto: u.mensagem };
@@ -55,6 +55,13 @@ export async function relerUmaConta(b: Boleto): Promise<Omit<ItemDaReleitura, 'b
   if (a.pix) {
     const f = await chamar('ap_set_payment', { p_id: b.id, p: { pix_code: a.pix } });
     if (!f.ok) return { estado: 'erro', texto: f.mensagem };
+  }
+  if (a.desconto) {
+    const d = await chamar('ap_set_discount', {
+      p_id: b.id,
+      p: { discount_cents: a.desconto, discount_note: 'Desconto impresso no boleto' },
+    });
+    if (!d.ok) return { estado: 'erro', texto: d.mensagem };
   }
   return { estado: 'corrigido', texto: a.mudancas.join(' · ') || 'Ajustado' };
 }
@@ -75,8 +82,8 @@ export function ReleituraDasContas({ aoTerminar }: { aoTerminar: () => void }) {
   const corrigidos = itens?.filter((i) => i.estado === 'corrigido') ?? [];
   const erros = itens?.filter((i) => i.estado === 'erro') ?? [];
 
-  const comecar = async () => {
-    const lista = await listarContas('all');
+  const comecar = async (quais: 'pending' | 'all') => {
+    const lista = await listarContas(quais);
     if (!lista.ok) {
       avisar(lista.mensagem);
       return;
@@ -96,7 +103,8 @@ export function ReleituraDasContas({ aoTerminar }: { aoTerminar: () => void }) {
         <p className="yn-muted text-sm">
           Lê de novo o arquivo de cada conta já lançada: corrige o nome e o CNPJ, preenche o que ficou em
           branco, separa Pix e boleto e manda para os comprovantes o que era comprovante. O que alguém já
-          digitou não é apagado. Usa a leitura pela IA: confira o teto do dia acima antes de começar.
+          digitou não é apagado. Também acha o desconto ou abatimento impresso das contas em aberto. Usa a
+          leitura pela IA: confira o teto do dia acima antes de começar.
         </p>
       </div>
       {itens ? (
@@ -149,8 +157,16 @@ export function ReleituraDasContas({ aoTerminar }: { aoTerminar: () => void }) {
           className="yn-btn yn-btn--secondary"
           type="button"
           disabled={rodando}
+          onClick={() => void comecar('pending')}
+        >
+          Reler só as pendentes
+        </button>
+        <button
+          className="yn-btn yn-btn--secondary"
+          type="button"
+          disabled={rodando}
           aria-busy={rodando}
-          onClick={() => void comecar()}
+          onClick={() => void comecar('all')}
         >
           {rodando ? 'Relendo' : 'Reler todas'}
         </button>
