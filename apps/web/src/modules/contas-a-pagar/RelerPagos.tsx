@@ -12,7 +12,8 @@ import { lerComprovante } from './EnviarComprovante';
 export interface ComprovantePago {
   id: string;
   code: string;
-  file_path: string;
+  /** Cheque sem foto (decisão 0083): não tem o que reler. */
+  file_path: string | null;
   file_name: string | null;
   amount_cents: number | null;
   paid_on: string | null;
@@ -46,7 +47,7 @@ export function RelerPagos({ mes, aoMudar }: { mes: string; aoMudar: () => void 
       avisar(r.mensagem);
       return;
     }
-    const lista = r.dados;
+    const lista = r.dados.filter((c): c is ComprovantePago & { file_path: string } => c.file_path !== null);
     let corrigidos = 0;
     let falhas = 0;
     for (const [i, c] of lista.entries()) {

@@ -15,8 +15,12 @@ export interface ComprovanteDaConta {
   is_scheduled: boolean;
   amount_cents: number | null;
   paid_on: string | null;
-  file_path: string;
+  /** Cheque sem foto (decisão 0083) não tem arquivo. */
+  file_path: string | null;
   file_name: string | null;
+  payment_kind?: 'document' | 'cheque';
+  check_number?: string | null;
+  check_bank?: string | null;
 }
 
 /** O que a conta vira ao excluir: só o último do tipo muda a conta. */
@@ -80,18 +84,25 @@ export function ComprovantesDaConta({
         <div key={c.id} className="mkt-stack">
           <div className="mkt-actions">
             <span className="text-sm">
-              {c.code} · {c.is_scheduled ? 'Agendamento' : 'Pagamento'}
+              {c.code} ·{' '}
+              {c.payment_kind === 'cheque'
+                ? `Cheque nº ${c.check_number ?? ''}${c.check_bank ? ` (${c.check_bank})` : ''}`
+                : c.is_scheduled
+                  ? 'Agendamento'
+                  : 'Pagamento'}
               {c.amount_cents !== null ? ` · ${dinheiro(c.amount_cents)}` : ''}
               {c.paid_on ? ` · ${data(c.paid_on)}` : ''}
             </span>
-            <button
-              className="yn-btn yn-btn--ghost yn-btn--sm"
-              type="button"
-              onClick={() => void abrirArquivo(c.file_path)}
-            >
-              <FileText strokeWidth={1.75} aria-hidden="true" />
-              Ver
-            </button>
+            {c.file_path ? (
+              <button
+                className="yn-btn yn-btn--ghost yn-btn--sm"
+                type="button"
+                onClick={() => c.file_path && void abrirArquivo(c.file_path)}
+              >
+                <FileText strokeWidth={1.75} aria-hidden="true" />
+                Ver
+              </button>
+            ) : null}
             {podeExcluir ? (
               <button
                 className="yn-btn yn-btn--danger yn-btn--sm"
