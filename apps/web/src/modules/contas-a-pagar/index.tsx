@@ -306,13 +306,15 @@ export default function ContasAPagar() {
     if (!DO_BANCO || baixaDosAgendados.current) return;
     baixaDosAgendados.current = true;
     void chamar<{ settled: number }>('ap_settle_scheduled', {}).then((r) => {
+      // Falhou (sessão ainda carregando, por exemplo): tenta de novo na próxima vez; o banco também roda de hora em hora.
+      if (!r.ok) baixaDosAgendados.current = false;
       if (r.ok && r.dados.settled > 0) {
         lista.recarregar();
         resumo.recarregar();
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ao abrir; se falhou, de novo ao trocar de aba
+  }, [aba]);
 
   // "Lançar Pix" (decisão 0066) fica à vista para quem envia, inclusive na tela de enviar boleto.
   const acao = podeEditar ? (

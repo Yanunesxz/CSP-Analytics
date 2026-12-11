@@ -13,3 +13,8 @@
 ## Como reverter
 
 Migração `20261211120000_contas_agendado_vira_pago.sql` (instruções no cabeçalho) e tirar a chamada na tela.
+
+## Ajuste (11/12, à tarde)
+
+- Vários comprovantes de agendamento na mesma conta: vale a data **mais nova**, e nunca antes do vencimento (comprovante lido com a data da operação, como 30/11 numa conta de 28/12, não dá baixa antes da hora). Uma baixa só por conta.
+- A baixa roda também de hora em hora no banco (pg_cron, `contas-agendado-vira-pago`), sem depender de abrir a tela. Migração `20261211130000`.

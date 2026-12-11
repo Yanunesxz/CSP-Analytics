@@ -1311,6 +1311,42 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
       expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [passou.id])).toBe(
         'pending',
       );
+      // Data da operação antes do vencimento não dá baixa antes da hora; vários comprovantes, uma baixa só.
+      await s.como(postgres);
+      await s.exec(`insert into storage.objects (bucket_id, name) values ('contas-a-pagar', '${ARQ('boletos', 9)}'),
+                    ('contas-a-pagar', '${ARQ('comprovantes', 8)}'), ('contas-a-pagar', '${ARQ('comprovantes', 9)}')`);
+      await s.como(usuario(DONO));
+      const dois = await boleto(s, {
+        file_path: ARQ('boletos', 9),
+        beneficiary: 'Light',
+        amount_cents: 3000,
+        due_on: '2099-01-10',
+      });
+      const v1 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 8),
+        paid_on: '2026-01-01',
+        amount_cents: 3000,
+        payee: 'Light',
+        is_scheduled: true,
+      });
+      const v2 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 9),
+        paid_on: '2026-01-02',
+        amount_cents: 3000,
+        payee: 'Light',
+        is_scheduled: true,
+        allow_duplicate: true,
+      });
+      await s.valor(`select api.ap_link_receipt($1, $2)`, [v1.id, dois.id]);
+      await s.valor(`select api.ap_link_receipt($1, $2)`, [v2.id, dois.id]);
+      expect(await s.valor(`select api.ap_settle_scheduled() ->> 'settled'`)).toBe('0');
+      await s.como(postgres);
+      await s.exec(`update mkt.ap_bills set due_on = '2026-01-05' where id = '${dois.id}'`);
+      await s.como(usuario(DONO));
+      expect(await s.valor(`select api.ap_settle_scheduled() ->> 'settled'`)).toBe('1');
+      expect(await s.valor(`select paid_on::text from mkt.ap_bills where id = $1`, [dois.id])).toBe(
+        '2026-01-05',
+      );
     });
   });
 
