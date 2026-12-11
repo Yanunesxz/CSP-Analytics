@@ -176,6 +176,7 @@ const GRUPOS: ReadonlyArray<[readonly PapelDoCatalogo[], readonly string[]]> = [
       'private.ap_bills_discount_from_paid()',
       'private.ap_bills_only_brand()',
       'private.ap_bills_payment_method()',
+      'private.ap_settle_scheduled()',
       'private.append_only()',
       'private.campaigns_managed_by_audit()',
       'private.campaigns_managed_by_guard()',

@@ -1261,6 +1261,59 @@ describe('comprovante repetido e pagamento agendado (pedidos do dono em 09/12)',
     });
   });
 
+  it('agendado (decisão 0086): vira pago na data agendada, depois do vencimento também; antes dela, não', async () => {
+    await caso(db, usuario(DONO), async (s) => {
+      await arquivos(s, 3);
+      await s.como(usuario(DONO));
+      const passou = await boleto(s, {
+        file_path: ARQ('boletos', 1),
+        beneficiary: 'Enel',
+        amount_cents: 1000,
+        due_on: '2026-01-05',
+      });
+      const futuro = await boleto(s, {
+        file_path: ARQ('boletos', 2),
+        beneficiary: 'Sabesp',
+        amount_cents: 2000,
+        due_on: '2026-01-05',
+      });
+      const a1 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 1),
+        paid_on: '2026-01-06',
+        amount_cents: 1000,
+        payee: 'Enel',
+        is_scheduled: true,
+      });
+      const a2 = await comprovante(s, {
+        file_path: ARQ('comprovantes', 2),
+        paid_on: '2099-01-06',
+        amount_cents: 2000,
+        payee: 'Sabesp',
+        is_scheduled: true,
+      });
+      await s.valor(`select api.ap_link_receipt($1, $2)`, [a1.id, passou.id]);
+      await s.valor(`select api.ap_link_receipt($1, $2)`, [a2.id, futuro.id]);
+      await s.como(usuario(GESTOR));
+      await s.erro('PT403', `select api.ap_settle_scheduled()`);
+      await s.como(usuario(DONO));
+      expect(await s.valor(`select api.ap_settle_scheduled() ->> 'settled'`)).toBe('1');
+      const conta = await s.valor<{ payment_status: string; paid_on: string; paid_cents: number }>(
+        `select to_jsonb(x) from (select payment_status::text, paid_on::text, paid_cents from mkt.ap_bills where id = $1) x`,
+        [passou.id],
+      );
+      expect(conta).toEqual({ payment_status: 'paid', paid_on: '2026-01-06', paid_cents: 1000 });
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [futuro.id])).toBe(
+        'pending',
+      );
+      // De novo não faz nada; desligar o comprovante volta a conta a pendente.
+      expect(await s.valor(`select api.ap_settle_scheduled() ->> 'settled'`)).toBe('0');
+      await s.valor(`select api.ap_link_receipt($1, null)`, [a1.id]);
+      expect(await s.valor(`select payment_status::text from mkt.ap_bills where id = $1`, [passou.id])).toBe(
+        'pending',
+      );
+    });
+  });
+
   it('a limpeza da migração apaga os repetidos sem boleto, guarda a cópia e mantém o ligado', async () => {
     const { readFileSync } = await import('node:fs');
     const sql = readFileSync(
