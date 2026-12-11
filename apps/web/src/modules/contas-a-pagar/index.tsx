@@ -90,6 +90,19 @@ import { RESUMO_DE_EXEMPLO, listaDeExemplo } from './exemplo';
 const DO_BANCO = modoDeAcesso() === 'supabase';
 const COM_EXEMPLO = import.meta.env.VITE_SAMPLE_DATA === 'true';
 
+/** Pago depois do vencimento (o agendado para depois do vencimento, decisão 0086) aparece como atraso. */
+function dataDoPagamento(b: { pagoEm: string | null; vencimento: string | null }, prefixo = ''): ReactNode {
+  if (b.pagoEm && b.vencimento && b.pagoEm > b.vencimento) {
+    return (
+      <span className="yn-deadline" data-state="late">
+        {prefixo}
+        {data(b.pagoEm)} · Pago com atraso
+      </span>
+    );
+  }
+  return `${prefixo}${data(b.pagoEm)}`;
+}
+
 export const ABAS = [
   { codigo: 'enviar', rotulo: 'Enviar documentos', tab: null },
   { codigo: 'enviar-comprovantes', rotulo: 'Enviar comprovantes', tab: null },
@@ -195,7 +208,8 @@ function useDaApi<R extends { has_data: boolean }, T>(
 
 const VAZIO_DAS_CONTAS = {
   titulo: 'Nenhum documento a pagar ainda',
-  texto: 'Envie o primeiro boleto, nota ou fatura em "Enviar documentos": PDF, foto ou print. O sistema lê e preenche sozinho.',
+  texto:
+    'Envie o primeiro boleto, nota ou fatura em "Enviar documentos": PDF, foto ou print. O sistema lê e preenche sozinho.',
   icone: Inbox,
   acao: null,
 };
@@ -285,6 +299,20 @@ export default function ContasAPagar() {
     lista.recarregar();
     resumo.recarregar();
   };
+
+  // Agendado cuja data já chegou vira pago (decisão 0086). Uma vez ao abrir a tela; se algum virou, recarrega.
+  const baixaDosAgendados = useRef(false);
+  useEffect(() => {
+    if (!DO_BANCO || baixaDosAgendados.current) return;
+    baixaDosAgendados.current = true;
+    void chamar<{ settled: number }>('ap_settle_scheduled', {}).then((r) => {
+      if (r.ok && r.dados.settled > 0) {
+        lista.recarregar();
+        resumo.recarregar();
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
+  }, []);
 
   // "Lançar Pix" (decisão 0066) fica à vista para quem envia, inclusive na tela de enviar boleto.
   const acao = podeEditar ? (
@@ -794,14 +822,14 @@ function Boletos({
           },
         ]),
     pagos
-      ? { chave: 'pago', titulo: 'Pago em', valor: (b) => b.pagoEm, render: (b) => data(b.pagoEm) }
+      ? { chave: 'pago', titulo: 'Pago em', valor: (b) => b.pagoEm, render: (b) => dataDoPagamento(b) }
       : {
           chave: 'vencimento',
           titulo: pesquisa ? 'Vencimento ou pago em' : 'Vencimento',
           valor: (b) => (pesquisa && b.pagamento === 'paid' ? b.pagoEm : b.vencimento),
           render: (b) =>
             pesquisa && b.pagamento === 'paid' ? (
-              `Pago em ${data(b.pagoEm)}`
+              dataDoPagamento(b, 'Pago em ')
             ) : b.vencido ? (
               <span className="yn-deadline" data-state="late">
                 {data(b.vencimento)} · Vencido
