@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-11, **Contas a Pagar: agendado, data certa e de hora em hora** (decisão [0086](docs/decisoes/0086-contas-agendado-vira-pago.md)): data agendada mais nova, nunca antes do vencimento; pg_cron de hora em hora. Migração `20261211130000`.
 - 2026-12-11, **Contas a Pagar: agendado vira pago** (decisão [0086](docs/decisoes/0086-contas-agendado-vira-pago.md)): ao abrir a tela, conta agendada cuja data agendada chegou vira paga nessa data (pago com atraso se passou do vencimento). Migração `20261211120000`.
 - 2026-12-10, **Contas a Pagar: "Documentos a pagar"** (decisão [0085](docs/decisoes/0085-contas-documentos-a-pagar.md)): o nome geral de boleto, nota e fatura na tela vira documento a pagar (aba "Enviar documentos"); "Boleto" fica só onde é o tipo de pagamento. Sem migração.
 - 2026-12-10, **Contas a Pagar: várias notas num PDF** (decisão [0084](docs/decisoes/0084-contas-varias-notas-num-pdf.md)): PDF de várias páginas sem linha digitável vai inteiro para a IA, e a conta entra com a soma das notas e a lista na observação, para conferir. Sem migração.
