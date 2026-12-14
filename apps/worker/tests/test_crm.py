@@ -107,6 +107,33 @@ def dados():
             {"id": PROD, "marca_id": CS, "codigo": "REF-1", "nome": "Peça de mentira"},
             {"id": "prod-sem-marca", "marca_id": "marca-que-nao-existe", "codigo": "X", "nome": "X"},
         ],
+        "atendimento_canais": [{"id": "k1", "usuario_id": USU}, {"id": "k2", "usuario_id": None}],
+        "atendimento_dia": [
+            {
+                "dia": "2026-11-26",
+                "conversa_id": "v1",
+                "canal_id": "k1",
+                "tipo_contato": "externo",
+                "cliente_id": CLI1,
+                "enviadas": 2,
+                "primeira_enviada_em": "2026-11-26T10:05:00Z",
+                "ultima_enviada_em": "2026-11-26T10:30:00Z",
+            },
+            {
+                "dia": "2026-11-26",
+                "conversa_id": "v2",
+                "canal_id": "k2",
+                "tipo_contato": "externo",
+                "cliente_id": CLI2,
+                "enviadas": 1,
+                "primeira_enviada_em": "2026-11-26T11:00:00Z",
+                "ultima_enviada_em": None,
+            },
+        ],
+        "negocios_contatos": [
+            {"id": "a:1", "negocio_id": "n1", "tipo": "ligacao", "em": "2026-11-26T10:10:00Z", "usuario_id": USU},
+            {"id": "a:2", "negocio_id": "n1", "tipo": "observacao", "em": "2026-11-26T10:11:00Z", "usuario_id": None},
+        ],
         "sincronizacoes": [
             {
                 "id": "y1",
@@ -136,6 +163,8 @@ def chamada_falsa(tabelas, erro=None):
         assert parametros["select"] == ",".join(VIEWS[view])  # sempre a lista exata de colunas
         if erro is not None:
             raise erro
+        if view in getattr(chamar, "faltam", ()):
+            raise ErroDoCrm("SCHEMA_DRIFT", f"{view}: falta")
         if parametros.get("limit") == "0":
             return []
         linhas = list(tabelas.get(view, []))
@@ -199,6 +228,7 @@ def test_passada_completa_grava_tudo_na_ordem_e_apaga_o_que_sumiu():
     assert list(banco.gravado) == [
         "upsert_brands", "upsert_crm_funnels", "upsert_sales_reps", "upsert_sales_rep_app_logins",
         "upsert_crm_customers", "upsert_crm_customer_brands", "upsert_crm_customer_reps", "upsert_crm_leads",
+        "upsert_crm_contacts",
         "upsert_crm_products", "upsert_crm_orders", "replace_crm_order_items", "upsert_crm_upstream_runs",
     ]  # fmt: skip
     assert [b["brand"] for b in banco.gravado["upsert_brands"]] == ["cs", "plumene"]
@@ -265,6 +295,45 @@ def test_rodada_de_5_min_le_a_janela_e_so_os_clientes_citados():
     assert "atualizado_em.is.null" in pedidos[0]["or"]
     clientes = [p for v, p in chamar.feitas if v == "clientes" and p.get("limit") != "0"]
     assert clientes[0]["id"] == f"in.({CLI1},{CLI2})"
+
+
+def test_contatos_da_equipe_so_horarios_e_quem():
+    banco = BancoFalso()
+    rodar(banco, chamada_falsa(dados()), Conversor(CHAVE), True, date(2026, 11, 27))
+    contatos = banco.gravado["upsert_crm_contacts"]
+    assert [(c["key"]["kind"], c["key"]["external_id"]) for c in contatos] == [
+        ("whatsapp_day", "v1:2026-11-26"),
+        ("whatsapp_day", "v2:2026-11-26"),
+        ("deal_activity", "a:1"),
+    ]
+    # O número compartilhado fica sem dona; a última enviada que falta vale a primeira; observação não é contato.
+    assert contatos[0]["values"]["rep_external_id"] == USU
+    assert contatos[1]["values"] == {
+        "customer_external_id": CLI2,
+        "rep_external_id": None,
+        "first_at": "2026-11-26T11:00:00Z",
+        "last_at": "2026-11-26T11:00:00Z",
+        "sent": 1,
+    }
+    assert contatos[2]["values"]["activity_type"] == "ligacao"
+
+
+def test_view_de_contato_que_falta_nao_para_a_rodada():
+    banco = BancoFalso()
+    chamar = chamada_falsa(dados())
+    chamar.faltam = {"negocios_contatos"}
+    rodar(banco, chamar, Conversor(CHAVE), True, date(2026, 11, 27))
+    assert banco.fechada[0] == "succeeded"
+    assert {c["key"]["kind"] for c in banco.gravado["upsert_crm_contacts"]} == {"whatsapp_day"}
+
+
+def test_rodada_de_5_min_le_os_contatos_da_janela():
+    chamar = chamada_falsa(dados())
+    rodar(BancoFalso(), chamar, Conversor(CHAVE), False, date(2026, 11, 27))
+    pedidos = {v: p for v, p in chamar.feitas if v in ("atendimento_dia", "negocios_contatos") and p["limit"] != "0"}
+    assert pedidos["atendimento_dia"]["dia"] == "gte.2026-11-25"
+    assert pedidos["atendimento_dia"]["tipo_contato"] == "eq.externo"
+    assert pedidos["negocios_contatos"]["em"] == "gte.2026-11-25T00:00:00Z"
 
 
 def test_view_que_mudou_falha_antes_de_gravar():

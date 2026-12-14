@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { DiaDoResumo } from '../../data/queries/dia-a-dia-api';
-import { internasDoDia, parteDoTotal, representantesDoDia, vendaDoDia } from './DiaADia';
+import {
+  internasDoDia,
+  leadsDoVendedor,
+  parteDoTotal,
+  representantesDoDia,
+  tempoAte,
+  vendaDoDia,
+} from './DiaADia';
 
 const DIA = {
   vendedores: [
@@ -10,6 +17,7 @@ const DIA = {
       nomeNoCrm: 'Ana',
       tipo: 'internal_seller',
       interessados: 3,
+      atendidos: 2,
       pedidos: 0,
       valorDosPedidos: 0,
     },
@@ -19,6 +27,7 @@ const DIA = {
       nomeNoCrm: 'Carlos',
       tipo: 'field_rep',
       interessados: 2,
+      atendidos: null,
       pedidos: 2,
       valorDosPedidos: 45000,
     },
@@ -42,5 +51,16 @@ describe('Dia a dia', () => {
     expect(parteDoTotal(2, 4)).toBe('2 de 4');
     expect(parteDoTotal(0, 0)).toBeNull();
     expect(parteDoTotal(null, 4)).toBeNull();
+  });
+
+  it('atendidos só quando o contato foi lido, e o tempo em texto curto', () => {
+    const [ana] = internasDoDia(DIA);
+    const [carlos] = representantesDoDia(DIA);
+    expect(leadsDoVendedor(ana!)).toBe('Recebeu 3 leads · 2 atendidos');
+    expect(leadsDoVendedor(carlos!)).toBe('Recebeu 2 leads');
+    expect(tempoAte(40)).toBe('40 min');
+    expect(tempoAte(130)).toBe('2 h 10 min');
+    expect(tempoAte(120)).toBe('2 h');
+    expect(tempoAte(27 * 60)).toBe('1 dia e 3 h');
   });
 });

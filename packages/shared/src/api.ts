@@ -323,6 +323,13 @@ export interface ApiKpiDay {
   leads_internal_seller: number | null;
   leads_field_rep: number | null;
   leads_unassigned: number | null;
+  /**
+   * Desses, quantos a equipe procurou depois que chegaram: WhatsApp enviado ou ligação, e-mail, reunião ou cadência
+   * registrada no negócio, por qualquer pessoa da equipe (decisão 0087). Nulo = nenhum contato lido ainda.
+   */
+  leads_contacted: number | null;
+  /** Mediana dos minutos da chegada ao 1º contato, só dos leads com hora de chegada. Nulo = sem base. */
+  first_contact_minutes_median: number | null;
   new_customers: number | null;
   orders: number | null;
   orders_total_cents: number | null;
@@ -338,6 +345,8 @@ export interface ApiKpiDay {
     name: string | null;
     kind: Exclude<ApiSellerKind, 'none'>;
     leads: number;
+    /** Dos leads com ele, quantos a equipe procurou (decisão 0087). Nulo = nenhum contato lido ainda. */
+    leads_contacted: number | null;
     orders: number;
     orders_total_cents: number;
   }> | null;
@@ -348,7 +357,7 @@ export interface ApiKpiDays {
   days: ApiKpiDay[];
   /** Hoje em São Paulo, `AAAA-MM-DD`. */
   today: string;
-  coverage: { csp360: boolean; ads: boolean };
+  coverage: { csp360: boolean; ads: boolean; contacts: boolean };
   has_data: boolean;
   /** A última leitura boa do CSP 360: antes de hoje, os leads de hoje ainda não chegaram. */
   crm_read_at: string | null;

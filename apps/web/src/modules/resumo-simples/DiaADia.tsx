@@ -4,8 +4,8 @@
  * da tela), mais os clientes novos, os pedidos e o gasto do dia.
  * O dia escolhido fica em `?dia=`. Os números vêm prontos de `api.kpi_days`: a tela só escreve (decisão 0034).
  *
- * "Com vendedora interna" é o responsável ATUAL do negócio no CRM: o CRM não manda a hora do atendimento, então o
- * número diz "está com uma interna", não "foi atendido". O texto do card diz isso.
+ * "Com vendedora interna" é o responsável ATUAL do negócio no CRM. "Atendido" é o lead que a equipe procurou depois
+ * que ele chegou: WhatsApp enviado ou ligação, e-mail, reunião ou cadência registrada no negócio (decisão 0087).
  */
 
 import { CalendarDays } from 'lucide-react';
@@ -36,6 +36,26 @@ export function parteDoTotal(parte: number | null, total: number | null): string
   return `${numero(parte)} de ${numero(total)}`;
 }
 
+/** Minutos até o 1º contato em texto curto: "40 min", "2 h 10 min", "1 dia e 3 h". */
+export function tempoAte(minutos: number): string {
+  if (minutos < 60) return `${numero(Math.max(minutos, 0))} min`;
+  if (minutos < 24 * 60) {
+    const h = Math.floor(minutos / 60);
+    const m = minutos % 60;
+    return m === 0 ? `${h} h` : `${h} h ${m} min`;
+  }
+  const d = Math.floor(minutos / (24 * 60));
+  const h = Math.floor((minutos % (24 * 60)) / 60);
+  return `${plural(d, 'dia', 'dias')}${h > 0 ? ` e ${h} h` : ''}`;
+}
+
+/** "Recebeu 3 leads · 2 atendidos" (ou só "Recebeu 3 leads" quando o contato ainda não foi lido). */
+export function leadsDoVendedor(v: VendedorDoDia): string {
+  const recebeu = `Recebeu ${plural(v.interessados, 'lead', 'leads')}`;
+  if (v.atendidos === null || v.interessados === 0) return recebeu;
+  return `${recebeu} · ${plural(v.atendidos, 'atendido', 'atendidos')}`;
+}
+
 /** O dia da URL, se está entre os dias da resposta; senão hoje (o primeiro). */
 export function diaEscolhido(dias: DiaDoResumo[], daUrl: string | null): DiaDoResumo | undefined {
   return dias.find((d) => d.chave === daUrl) ?? dias[0];
@@ -56,6 +76,13 @@ const COLUNAS: Coluna<DiaDoResumo>[] = [
     numerica: true,
     ordenavel: false,
     render: (d) => contagem(d.comInterna),
+  },
+  {
+    chave: 'atendidos',
+    titulo: 'Atendidos',
+    numerica: true,
+    ordenavel: false,
+    render: (d) => contagem(d.atendidos),
   },
   {
     chave: 'novos',
@@ -102,9 +129,7 @@ function CartaoDoVendedor({ v }: { v: VendedorDoDia }) {
   return (
     <li className="yn-card mkt-vendedor-do-dia">
       <p className="m-0 font-semibold">{nomeDoVendedorDoDia(v)}</p>
-      <p className="yn-muted m-0 text-sm">
-        Recebeu {plural(v.interessados, 'lead', 'leads')} (sem saber se atendeu)
-      </p>
+      <p className="yn-muted m-0 text-sm">{leadsDoVendedor(v)}</p>
       <span className="yn-badge justify-self-start" data-tone={v.pedidos > 0 ? 'success' : undefined}>
         {vendaDoDia(v)}
       </span>
@@ -197,6 +222,15 @@ function Numero({ titulo, valor, nota }: { titulo: string; valor: string | null;
   );
 }
 
+function notaDosAtendidos(d: DiaDoResumo): string {
+  if (d.atendidos === null) return 'O CRM ainda não mandou os contatos da equipe.';
+  const parte = parteDoTotal(d.atendidos, d.interessados);
+  if (!parte) return 'Leads que a equipe procurou depois que chegaram.';
+  const tempo =
+    d.minutosAte1oContato === null ? '' : ` 1º contato em ${tempoAte(d.minutosAte1oContato)} (mediana).`;
+  return `${parte} procurados pela equipe depois que chegaram.${tempo}`;
+}
+
 function DoDia({ d }: { d: DiaDoResumo }) {
   const deInterna = parteDoTotal(d.comInterna, d.interessados);
   return (
@@ -211,6 +245,11 @@ function DoDia({ d }: { d: DiaDoResumo }) {
           titulo="Com vendedora interna"
           valor={d.comInterna === null ? null : numero(d.comInterna)}
           nota={deInterna ? `${deInterna} estão com uma interna no CRM.` : 'Responsável atual no CRM.'}
+        />
+        <Numero
+          titulo="Atendidos"
+          valor={d.atendidos === null ? null : numero(d.atendidos)}
+          nota={notaDosAtendidos(d)}
         />
         <Numero
           titulo="Clientes novos"
@@ -329,8 +368,10 @@ export function DiaADiaDoBanco() {
               </details>
               <p className="yn-muted m-0 text-xs">
                 Interessado é o lead que chegou ao CRM no dia. "Com vendedora interna" é quem está como
-                responsável no CRM agora, não a hora do atendimento: o CRM ainda não manda quando cada lead
-                foi atendido. O lead do SDR conta para a interna que tem o negócio que ele virou.
+                responsável no CRM agora. Atendido é o lead que alguém da equipe procurou depois que ele
+                chegou: WhatsApp enviado pelo número conectado ao CRM, ou ligação, e-mail, reunião ou
+                tentativa de cadência registrada no negócio. WhatsApp mandado de número fora do CRM não
+                aparece. O lead do SDR conta para a interna que tem o negócio que ele virou.
               </p>
             </>
           );

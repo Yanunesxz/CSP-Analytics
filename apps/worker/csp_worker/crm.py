@@ -25,6 +25,7 @@ PAPEL_DO_USUARIO = {
     "atendimento": "customer_service",
 }
 DISPAROS = {"cron", "manual", "script"}
+TIPOS_DE_CONTATO = {"ligacao", "whatsapp", "email", "reuniao", "cadencia"}
 
 
 def evento(tipo: str, chave: dict[str, Any], valores: dict[str, Any], marca: str | None = None) -> dict[str, Any]:
@@ -301,6 +302,44 @@ class Conversor:
                 "is_ok": bool(s["ok"]),
             },
             self.marca(s.get("marca_id")),
+        )
+
+    # ---------- contatos da equipe (decisão 0087) ----------
+
+    @staticmethod
+    def contato_whatsapp(linha: dict, dona_do_numero: dict[str, str]) -> dict | None:
+        """Uma conversa num dia (atendimento_dia) com mensagem enviada a um cliente: só horários e a contagem, de quem
+        é o número. Sem cliente ou sem enviada, nada."""
+        cliente = _texto(linha.get("cliente_id"))
+        primeira = linha.get("primeira_enviada_em")
+        if cliente is None or primeira is None or not linha.get("enviadas") or linha.get("tipo_contato") != "externo":
+            return None
+        return evento(
+            "crm_contact",
+            {"kind": "whatsapp_day", "external_id": f"{linha['conversa_id']}:{linha['dia']}"},
+            {
+                "customer_external_id": cliente,
+                "rep_external_id": dona_do_numero.get(str(linha.get("canal_id"))),
+                "first_at": primeira,
+                "last_at": linha.get("ultima_enviada_em") or primeira,
+                "sent": int(linha["enviadas"]),
+            },
+        )
+
+    @staticmethod
+    def contato_atividade(linha: dict) -> dict | None:
+        """Ligação, WhatsApp, e-mail, reunião ou tentativa de cadência registrada no negócio (negocios_contatos)."""
+        if linha.get("em") is None or linha.get("tipo") not in TIPOS_DE_CONTATO:
+            return None
+        return evento(
+            "crm_contact",
+            {"kind": "deal_activity", "external_id": str(linha["id"])},
+            {
+                "deal_external_id": str(linha["negocio_id"]),
+                "rep_external_id": _texto(linha.get("usuario_id")),
+                "activity_type": linha["tipo"],
+                "first_at": linha["em"],
+            },
         )
 
 

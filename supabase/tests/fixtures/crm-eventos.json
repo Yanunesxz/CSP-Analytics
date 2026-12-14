@@ -181,6 +181,52 @@
       }
     }
   ],
+  "upsert_crm_contacts": [
+    {
+      "kind": "crm_contact",
+      "source": "csp360",
+      "key": {
+        "kind": "whatsapp_day",
+        "external_id": "v1:2026-11-26"
+      },
+      "values": {
+        "customer_external_id": "c0000000-0000-0000-0000-000000000001",
+        "rep_external_id": "u0000000-0000-0000-0000-000000000001",
+        "first_at": "2026-11-26T10:05:00Z",
+        "last_at": "2026-11-26T10:30:00Z",
+        "sent": 2
+      }
+    },
+    {
+      "kind": "crm_contact",
+      "source": "csp360",
+      "key": {
+        "kind": "whatsapp_day",
+        "external_id": "v2:2026-11-26"
+      },
+      "values": {
+        "customer_external_id": "c0000000-0000-0000-0000-000000000002",
+        "rep_external_id": null,
+        "first_at": "2026-11-26T11:00:00Z",
+        "last_at": "2026-11-26T11:00:00Z",
+        "sent": 1
+      }
+    },
+    {
+      "kind": "crm_contact",
+      "source": "csp360",
+      "key": {
+        "kind": "deal_activity",
+        "external_id": "a:1"
+      },
+      "values": {
+        "deal_external_id": "n1",
+        "rep_external_id": "u0000000-0000-0000-0000-000000000001",
+        "activity_type": "ligacao",
+        "first_at": "2026-11-26T10:10:00Z"
+      }
+    }
+  ],
   "upsert_crm_products": [
     {
       "kind": "crm_product",

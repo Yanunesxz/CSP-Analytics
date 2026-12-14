@@ -204,6 +204,9 @@ A primeira carga é uma rodada `backfill`, em blocos (no TikTok, 30 dias por cha
 | view `clientes_utm` | `cliente_id, utm_source, utm_medium, utm_campaign` (das chaves `utm-source`, `utm-medium` e `utm-campaign` dos campos personalizados do cliente; sem `utm-term` nem `pagina-site`; já vêm limpas, nota abaixo) | `crm_customers.first_utm_*` | com os clientes |
 | view `clientes_compras_marca` | `cliente_id, marca_id, primeira_compra, ultima_compra, total_comprado` (`primeira_compra` vem sempre nula) | `crm_customer_brands` (`erp_first_purchase_on`, `erp_last_purchase_on`, `erp_total_purchased_cents` e, calculada na gravação, `erp_earliest_purchase_on`, decisão 0042) | com os clientes |
 | view `negocios_responsavel` | `negocio_id, responsavel_id` (só o negócio cujo responsável é o nome de uma pessoa só) | `crm_leads.assigned_rep_id` (nulo quando o negócio não vem) | com os negócios |
+| view `atendimento_canais` (opcional) | `id, usuario_id` (a dona de cada número de WhatsApp; nulo = número compartilhado) | só a conversão de `canal_id` em quem, na rodada | inteira em toda rodada |
+| view `atendimento_dia` (opcional) | `dia, conversa_id, canal_id, tipo_contato, cliente_id, enviadas, primeira_enviada_em, ultima_enviada_em` (só `tipo_contato = externo`, `enviadas > 0` e com cliente) | `crm_contacts` (`kind = whatsapp_day`, decisão 0087) | inteira na passada completa; na de 5 min, pelo `dia` da janela de 3 dias |
+| view `negocios_contatos` (opcional) | `id, negocio_id, tipo, em, usuario_id` (ligação, WhatsApp, e-mail, reunião e tentativa de cadência registradas no negócio; sem texto) | `crm_contacts` (`kind = deal_activity`, decisão 0087) | inteira na passada completa; na de 5 min, pelo `em` da janela de 3 dias |
 
 Notas do quadro (conferido no código do CRM em 10/11/2026; nada foi lido do banco):
 

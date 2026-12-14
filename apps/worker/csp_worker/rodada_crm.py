@@ -2,7 +2,8 @@
 `crm_full_pass` (uma vez por dia, tudo, apagando o que sumiu do CRM).
 
 Ordem na rodada: marcas → funis → representantes → clientes e as views deles → leads → produtos → pedidos → itens
-dos pedidos → rodadas apps → CRM. Antes de ler, confere as 13 views com a lista exata de colunas (SCHEMA_DRIFT).
+dos pedidos → rodadas apps → CRM. Depois dos leads, os contatos da equipe (WhatsApp e atividades, decisão 0087), de
+views opcionais. Antes de ler, confere as 13 views obrigatórias com a lista exata de colunas (SCHEMA_DRIFT).
 Na passada completa, `clientes`, `pedidos` ou `negocios` vazios terminam a rodada `failed` com EMPTY_SOURCE, sem
 apagar nada.
 """
@@ -15,7 +16,17 @@ from datetime import date, timedelta
 from typing import Protocol
 
 from .crm import Conversor
-from .crm_http import PAGINA, Chamada, ErroDoCrm, colunas, conferir_views, por_chave, por_ids
+from .crm_http import (
+    PAGINA,
+    Chamada,
+    ErroDoCrm,
+    colunas,
+    conferir_views,
+    por_chave,
+    por_ids,
+    por_par,
+    views_opcionais,
+)
 
 LIMITE_DO_LOTE = 1000  # o mesmo de private.ingest_batch
 DIAS_DA_JANELA = 3
@@ -178,6 +189,8 @@ def _ler_e_gravar(chamar: Chamada, conv: Conversor, completa: bool, hoje_utc: da
     leads.extend(conv.lead_sdr(s) for s in sdr)
     gravar("upsert_crm_leads", leads)
 
+    _contatos(chamar, conv, completa, hoje_utc, gravar, contar)
+
     itens_do_pedido: dict[str, list[dict]] = {}
     for item in contar(
         "pedido_itens", list(por_ids(chamar, "pedido_itens", "pedido_id", [str(p["id"]) for p in pedidos]))
@@ -206,6 +219,32 @@ def _ler_e_gravar(chamar: Chamada, conv: Conversor, completa: bool, hoje_utc: da
         chamar("sincronizacoes", {"select": colunas("sincronizacoes"), "order": "iniciada_em.desc", "limit": "20"}),
     )
     gravar("upsert_crm_upstream_runs", [e for e in (conv.sincronizacao(s) for s in sincronizacoes) if e is not None])
+
+
+def _contatos(chamar: Chamada, conv: Conversor, completa: bool, hoje_utc: date, gravar, contar) -> None:
+    """Os contatos da equipe com o cliente (decisão 0087): o WhatsApp enviado e as atividades do negócio. Views
+    opcionais: a que o CRM ainda não entrega fica de fora sem parar a rodada. Depois dos clientes e dos leads, que os
+    contatos citam."""
+    disponiveis = views_opcionais(chamar)
+    for view in sorted({"atendimento_canais", "atendimento_dia", "negocios_contatos"} - disponiveis):
+        log.warning("view %s fora do CRM ou sem leitura: contatos dela ficam de fora", view)
+    eventos: list[dict] = []
+    if {"atendimento_canais", "atendimento_dia"} <= disponiveis:
+        dona = {
+            str(c["id"]): str(c["usuario_id"])
+            for c in contar("atendimento_canais", list(por_chave(chamar, "atendimento_canais")))
+            if c.get("usuario_id") is not None
+        }
+        filtros = {"tipo_contato": "eq.externo", "enviadas": "gt.0", "cliente_id": "not.is.null"}
+        if not completa:
+            filtros["dia"] = f"gte.{inicio_da_janela(hoje_utc)[:10]}"
+        linhas = contar("atendimento_dia", list(por_par(chamar, "atendimento_dia", ("dia", "conversa_id"), filtros)))
+        eventos.extend(e for e in (conv.contato_whatsapp(x, dona) for x in linhas) if e is not None)
+    if "negocios_contatos" in disponiveis:
+        filtros = {} if completa else {"em": f"gte.{inicio_da_janela(hoje_utc)}"}
+        linhas = contar("negocios_contatos", list(por_chave(chamar, "negocios_contatos", filtros=filtros)))
+        eventos.extend(e for e in (conv.contato_atividade(x) for x in linhas) if e is not None)
+    gravar("upsert_crm_contacts", eventos)
 
 
 def _compras_todas(chamar: Chamada) -> list[dict]:
