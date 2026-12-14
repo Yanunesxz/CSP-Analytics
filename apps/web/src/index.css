@@ -999,3 +999,28 @@
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
 }
+
+/* Contas a Pagar, Resumo por empresa (decisão 0088): um card por empresa, lado a lado quando cabem. */
+.mkt-contas-empresas {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+}
+.mkt-linha-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.mkt-linha-titulo h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.yn-dl dd.mkt-valor-grande {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}

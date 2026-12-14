@@ -215,6 +215,10 @@ export const CATEGORIAS_DE_CONTA = [
   'taxes',
   'services',
   'other',
+  'commission',
+  'sewing',
+  'printing',
+  'payroll',
 ] as const;
 export type CategoriaDeConta = (typeof CATEGORIAS_DE_CONTA)[number];
 

@@ -5,6 +5,7 @@
  */
 
 import type { Pendencia, RespostaDaLista, RespostaDoResumo } from '../../data/queries/contas';
+import type { RespostaPorEmpresa } from './PorEmpresa';
 
 const ARQ = (n: number) => `boletos/2026/12/00000000-0000-4000-8000-${String(n).padStart(12, '0')}.pdf`;
 
@@ -209,3 +210,30 @@ function pendenciasDeExemplo(b: (typeof BOLETOS)[number]): Pendencia[] {
   if (!b.digitable_line) p.push('line');
   return p;
 }
+
+/** "Por empresa" do Resumo (decisão 0088), na demonstração com exemplo. Valores inventados. */
+export const POR_EMPRESA_DE_EXEMPLO: RespostaPorEmpresa = {
+  month: '2026-12',
+  companies: (['plumene', 'alune', 'corpo_natural', 'cs'] as const).map((company, i) => ({
+    company,
+    paid_cents: [1850000, 420000, 90000, 9800000][i] ?? 0,
+    paid_bills: [6, 3, 1, 41][i] ?? 0,
+    history_cents: [0, 0, 0, 2500000][i] ?? 0,
+    open_cents: [730000, 120000, 0, 3100000][i] ?? 0,
+    open_bills: [3, 1, 0, 12][i] ?? 0,
+    overdue_cents: [210000, 0, 0, 0][i] ?? 0,
+    overdue_bills: [1, 0, 0, 0][i] ?? 0,
+    next_7_cents: [320000, 120000, 0, 1400000][i] ?? 0,
+    next_7_bills: [1, 1, 0, 5][i] ?? 0,
+    scheduled_bills: [1, 0, 0, 4][i] ?? 0,
+    by_category: [
+      { category: 'printing' as const, paid_cents: Math.round(([1850000, 420000, 90000, 9800000][i] ?? 0) * 0.5), paid_bills: 2 },
+      { category: 'suppliers' as const, paid_cents: Math.round(([1850000, 420000, 90000, 9800000][i] ?? 0) * 0.3), paid_bills: 2 },
+      { category: 'freight' as const, paid_cents: Math.round(([1850000, 420000, 90000, 9800000][i] ?? 0) * 0.2), paid_bills: 1 },
+    ],
+    months: Array.from({ length: 12 }, (_, m) => ({
+      month: `2026-${String(12 - m).padStart(2, '0')}`,
+      paid_cents: Math.round(([1850000, 420000, 90000, 9800000][i] ?? 0) * (0.7 + ((m * 37) % 60) / 100)),
+    })),
+  })),
+};
