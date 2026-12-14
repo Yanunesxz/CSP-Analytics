@@ -9,7 +9,8 @@
  *
  * No modo Supabase: filtros no topo (marca, ver dia a dia ou mês, enviado ou faturado), depois o mês corrente em
  * poucas palavras, o enviado e o faturado lado a lado, e embaixo o dia a dia dos últimos 14 dias (api.kpi_days) ou
- * o mês (api.kpi_months: números, gráfico, funil, canais, vendedores e uma linha por mês). O modo demonstração continua com o resumo do período, sobre o store.
+ * o mês (api.kpi_months: números, gráfico, funil, canais, vendedores e uma linha por mês); no fim, para quem vê as
+ * contas, quanto entrou e quanto saiu (api.ap_in_out, decisão 0088). O modo demonstração continua com o resumo do período, sobre o store.
  */
 
 import { Copy, RefreshCw } from 'lucide-react';
@@ -25,8 +26,8 @@ import {
   type MesAMes,
 } from '../../data/queries/mes-a-mes-api';
 import { useConsulta } from '../../data/store';
-import { modoDeAcesso } from '../../lib/auth';
-import type { ApiKpiMonths, ApiKpiMonthsCompare } from '@csp-mkt/shared';
+import { modoDeAcesso, useSessao } from '../../lib/auth';
+import { pode, type ApiKpiMonths, type ApiKpiMonthsCompare } from '@csp-mkt/shared';
 import { EmPoucasPalavras } from './EmPoucasPalavras';
 import { Numeros } from './Numeros';
 import { OndeFoiGasto } from './OndeFoiGasto';
@@ -39,6 +40,7 @@ import { EnviadoEFaturado } from './EnviadoEFaturado';
 import { DiaADiaDoBanco } from './DiaADia';
 import { filtroDoPedido, useTipoDePedido } from './pedido';
 import { linkDoResumo } from './textos';
+import { EntrouESaiu } from './EntrouESaiu';
 
 // O modo não muda com a página aberta: a escolha é feita uma vez, fora do componente.
 const DO_BANCO = modoDeAcesso() === 'supabase';
@@ -118,6 +120,8 @@ function BotaoAtualizar({ aoAtualizar, lendo }: { aoAtualizar: () => void; lendo
 function ResumoDoBanco() {
   const { principal, enviado, faturado } = useMesAMes();
   const { resultado, recarregar } = principal;
+  const { perfil } = useSessao();
+  const veContas = pode(perfil?.role, 'ver_contas');
   const ver = useVerNoResumo();
   // Trocar a chave monta o Dia a dia de novo, e ele lê de novo do banco.
   const [vez, setVez] = useState(0);
@@ -164,6 +168,8 @@ function ResumoDoBanco() {
           <NoCelular />
         </>
       ) : null}
+      {/* Pedido do dono (14/12/2026, decisão 0088): no final, quanto entrou e quanto saiu. Só quem vê as contas. */}
+      {veContas ? <EntrouESaiu key={vez} /> : null}
     </>
   );
 }

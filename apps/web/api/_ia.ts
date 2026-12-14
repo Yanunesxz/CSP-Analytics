@@ -19,6 +19,10 @@ export const CATEGORIAS = [
   'taxes',
   'services',
   'other',
+  'commission',
+  'sewing',
+  'printing',
+  'payroll',
 ] as const satisfies readonly CategoriaDeConta[];
 
 export const EsquemaDoBoleto = z.object({
@@ -67,7 +71,8 @@ Copie só o que está escrito no documento. Campo que não aparece ou não dá p
 - cnpj_beneficiario e cnpj_pagador: só dígitos.
 - pagador: o nome de quem paga o boleto (campo Pagador ou Sacado), como está escrito.
 - categoria: water (água), electricity (luz), phone_internet, rent (aluguel), software, suppliers (fornecedor de produto
-  ou matéria-prima), trims (aviamentos), freight (frete), taxes (imposto, guia), services (prestação de serviço), other.
+  ou matéria-prima), trims (aviamentos), freight (frete), taxes (imposto, guia), services (prestação de serviço), commission (comissão de
+  vendedor), sewing (facção, costura), printing (estamparia), payroll (salário), other.
   Na dúvida, null.
 - descricao: até 60 caracteres dizendo o que é a conta, sem nome de pessoa nem documento (ex.: "Conta de luz da fábrica").
 - codigo_pix: se a conta é para pagar por Pix (sem linha digitável), o código copia e cola completo (começa com 000201)

@@ -214,6 +214,10 @@ export const LISTAS = {
     taxes: status('muted', 'Impostos e taxas'),
     services: status('muted', 'Serviços'),
     other: status('muted', 'Outras despesas'),
+    commission: status('muted', 'Comissão'),
+    sewing: status('muted', 'Facção'),
+    printing: status('muted', 'Estamparia'),
+    payroll: status('muted', 'Salários'),
   } satisfies Tabela<CategoriaDeConta>,
 
   apPaymentStatus: {

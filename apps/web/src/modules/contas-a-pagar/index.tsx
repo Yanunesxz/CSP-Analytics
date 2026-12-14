@@ -85,7 +85,8 @@ import {
   textoDoResultado,
   type Resultado as ResultadoDoComprovante,
 } from './EnviarComprovante';
-import { RESUMO_DE_EXEMPLO, listaDeExemplo } from './exemplo';
+import { POR_EMPRESA_DE_EXEMPLO, RESUMO_DE_EXEMPLO, listaDeExemplo } from './exemplo';
+import { PorEmpresa } from './PorEmpresa';
 
 const DO_BANCO = modoDeAcesso() === 'supabase';
 const COM_EXEMPLO = import.meta.env.VITE_SAMPLE_DATA === 'true';
@@ -553,7 +554,21 @@ export default function ContasAPagar() {
           aoTentarDeNovo={DO_BANCO ? resumo.recarregar : undefined}
           vazio={VAZIO_DAS_CONTAS}
         >
-          {(d) => <Resumo resumo={d} />}
+          {(d) => (
+            <Resumo
+              resumo={d}
+              porEmpresa={
+                DO_BANCO || COM_EXEMPLO ? (
+                  <PorEmpresa
+                    mes={d.mes}
+                    empresa={empresa}
+                    exemplo={DO_BANCO ? null : POR_EMPRESA_DE_EXEMPLO}
+                    aoEscolher={(e) => definir('empresa', e)}
+                  />
+                ) : null
+              }
+            />
+          )}
         </Tela>
       )}
 
@@ -1392,7 +1407,7 @@ function Comprovantes({
   );
 }
 
-function Resumo({ resumo: r }: { resumo: ResumoDasContas }) {
+function Resumo({ resumo: r, porEmpresa }: { resumo: ResumoDasContas; porEmpresa: ReactNode }) {
   return (
     <>
       <section className="mkt-grid-kpis" aria-label={`Resumo de ${nomeDoMes(r.mes)}`}>
@@ -1423,8 +1438,10 @@ function Resumo({ resumo: r }: { resumo: ResumoDasContas }) {
         />
       </section>
 
+      {porEmpresa}
+
       <section className="yn-card mkt-stack" aria-labelledby="contas-por-empresa">
-        <h2 id="contas-por-empresa">Pago por empresa e categoria</h2>
+        <h2 id="contas-por-empresa">Pago por empresa e categoria (contas do sistema)</h2>
         <Tabela
           colunas={[
             { chave: 'empresa', titulo: 'Empresa', valor: (l) => rotulo('apCompany', l.empresa) },

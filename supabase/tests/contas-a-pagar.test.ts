@@ -1456,3 +1456,69 @@ describe('sócio de uma empresa só (decisão 0062)', () => {
     });
   });
 });
+
+describe('resumo por empresa e quanto entrou e quanto saiu (decisão 0088)', () => {
+  it('separa por empresa, soma as planilhas dos meses anteriores e o sócio de uma empresa vê só a dele', async () => {
+    const ALVARO = '00000000-0000-4000-8000-0000000000c3';
+    await caso(db, postgres, async (s) => {
+      await s.exec(`insert into test.clock (now_at) values ('2026-12-20 10:00:00-03')`);
+      await arquivos(s, 3);
+      await s.exec(`
+        insert into mkt.invitations (email_normalized, display_name, role, invited_by, expires_at)
+        values ('socio.p2@example.com', 'Sócio Plumene 2', 'partner', '${DONO}', now() + interval '7 days');
+        insert into auth.users (id, email, invited_at) values ('${ALVARO}', 'socio.p2@example.com', now());
+        update mkt.profiles set only_brand = 'plumene' where id = '${ALVARO}';
+        insert into mkt.ap_history (month, company, category, payee, amount_cents, source, source_ref)
+        values ('2026-11-01', 'cs', 'sewing', 'Facção A', 300000, 'planilha', 'faccao-1'),
+               ('2026-12-01', 'cs', 'commission', 'Vendedor', 50000, 'planilha', 'comissao-1'),
+               ('2026-11-01', 'plumene', 'printing', 'Estamparia', 40000, 'planilha', 'estamparia-1');
+      `);
+      await s.como(usuario(FINANCEIRO));
+      await boleto(s, { file_path: ARQ('boletos', 1), category: 'water', beneficiary: 'Sabesp', amount_cents: 10000 });
+      await boleto(s, { file_path: ARQ('boletos', 2), company: 'plumene', due_on: '2026-12-10', amount_cents: 7000 });
+      await boleto(s, { file_path: ARQ('boletos', 3), company: 'plumene', due_on: '2026-12-24', amount_cents: 3000 });
+      await comprovante(s, { file_path: ARQ('comprovantes', 1), paid_on: '2026-12-15', amount_cents: 10000, payee: 'Sabesp' });
+
+      await s.como(usuario(DONO));
+      type Empresa = {
+        company: string;
+        paid_cents: number;
+        history_cents: number;
+        open_bills: number;
+        overdue_cents: number;
+        next_7_bills: number;
+        by_category: { category: string; paid_cents: number }[];
+        months: { month: string; paid_cents: number }[];
+      };
+      const r = await s.valor<{ month: string; companies: Empresa[] }>(`select api.ap_overview('{"month": "2026-12"}')`);
+      expect(r.companies.map((c) => c.company)).toEqual(['plumene', 'alune', 'corpo_natural', 'cs']);
+      const cs = r.companies.find((c) => c.company === 'cs');
+      expect(cs).toMatchObject({ paid_cents: 60000, history_cents: 50000 });
+      expect(cs?.by_category).toEqual([
+        { category: 'commission', paid_cents: 50000, paid_bills: 1 },
+        { category: 'water', paid_cents: 10000, paid_bills: 1 },
+      ]);
+      expect(cs?.months.slice(0, 2)).toEqual([
+        { month: '2026-12', paid_cents: 60000 },
+        { month: '2026-11', paid_cents: 300000 },
+      ]);
+      expect(r.companies[0]).toMatchObject({ open_bills: 2, overdue_cents: 7000, next_7_bills: 1 });
+      expect((await s.erro('PT400', `select api.ap_overview('{"company": "x"}')`)).message).toBe('CAP-400');
+
+      type Mes = { month: string; in_cents: number; out_cents: number; balance_cents: number };
+      const io = await s.valor<{ months: Mes[] }>(`select api.ap_in_out('{}')`);
+      const dez = io.months.find((m) => m.month === '2026-12');
+      expect(dez).toBeDefined();
+      if (dez) expect(dez).toMatchObject({ out_cents: 60000, balance_cents: dez.in_cents - 60000 });
+
+      await s.como(usuario(ALVARO));
+      const so = await s.valor<{ companies: Empresa[] }>(`select api.ap_overview('{"month": "2026-11"}')`);
+      expect(so.companies.map((c) => [c.company, c.paid_cents])).toEqual([['plumene', 40000]]);
+      expect(await s.valor(`select count(*)::int from mkt.ap_history`)).toBe(1);
+
+      await s.como(usuario(GESTOR));
+      expect((await s.erro('PT403', `select api.ap_overview('{}')`)).message).toBe('CAP-403');
+      expect(await s.valor(`select count(*)::int from mkt.ap_history`)).toBe(0);
+    });
+  });
+});
