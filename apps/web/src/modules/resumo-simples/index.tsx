@@ -2,7 +2,7 @@
  * Resumo simples (rota /resumo): uma tela para mandar a quem não trabalha com marketing. Diz, em
  * frases e em quatro números, quanto foi gasto em anúncio, o que esse gasto trouxe (pessoas
  * interessadas e clientes novos), quanto custou cada cliente novo e quanto voltou; depois, para onde
- * o dinheiro foi (canal, marca e campanha por campanha) e o que cada palavra quer dizer.
+ * o dinheiro foi (canal, marca e campanha por campanha).
  *
  * Os números são os mesmos da Visão geral e da Chegada de clientes (tarefa T1), com outro nome.
  * A tela só lê: a única ação é copiar o link, com a marca e o período, para enviar.
@@ -32,7 +32,6 @@ import { EmPoucasPalavras } from './EmPoucasPalavras';
 import { Numeros } from './Numeros';
 import { OndeFoiGasto } from './OndeFoiGasto';
 import { NoCelular } from './NoCelular';
-import { Palavras } from './Palavras';
 import { Campanhas, PorCanalEMarca } from './Tabelas';
 import { EmPoucasPalavrasDoBanco, MesAMesDoBanco, mesesComDado } from './MesAMes';
 import { FiltrosDoResumo, useVerNoResumo } from './Filtros';
@@ -162,12 +161,7 @@ function ResumoDoBanco() {
       ) : resultado.dados && resultado.estado !== 'carregando' && resultado.estado !== 'erro' ? (
         <MesAMesDoBanco r={resultado.dados} />
       ) : null}
-      {resultado.dados ? (
-        <>
-          <Palavras />
-          <NoCelular />
-        </>
-      ) : null}
+      {resultado.dados ? <NoCelular /> : null}
       {/* Pedido do dono (14/12/2026, decisão 0088): no final, quanto entrou e quanto saiu. Só quem vê as contas. */}
       {veContas ? <EntrouESaiu key={vez} /> : null}
     </>
@@ -190,7 +184,6 @@ function ResumoDaDemonstracao() {
             <OndeFoiGasto r={r} semDados={estado === 'sem-dados'} />
             <PorCanalEMarca r={r} />
             <Campanhas r={r} semDados={estado === 'sem-dados'} />
-            <Palavras />
             <NoCelular />
           </>
         )}

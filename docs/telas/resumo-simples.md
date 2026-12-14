@@ -62,9 +62,7 @@ principal, como na Visão geral em Visualizador.
    no período, da que mais gastou para a que menos gastou. Com mais de 10, aparecem as 8 que mais gastaram e as
    outras ficam em **Ver as outras N campanhas**. O nome leva à tela do canal, já na campanha. Campanha que gastou e
    não trouxe cliente mostra "Sem cliente novo" no custo.
-7. **O que cada palavra quer dizer** (cartão): gasto, canal, campanha, pessoa interessada (lead), cliente novo,
-   custo de cada cliente novo, quanto voltou (ROAS) e "veio de anúncio".
-8. **Deixe o resumo na tela do celular** (cartão): o convite para instalar o CSP MKT como app, como o app dos
+7. **Deixe o resumo na tela do celular** (cartão): o convite para instalar o CSP MKT como app, como o app dos
    representantes. Onde o navegador oferece (Chrome, Edge, Samsung Internet), o botão **Instalar o app** abre o
    convite dele ("App instalado. O ícone do CSP MKT já está na tela."). No iPhone, o texto ensina o caminho pelo
    Compartilhar do Safari; nos outros navegadores, pelo menu. Aberto pelo ícone, o cartão some.
@@ -90,7 +88,6 @@ principal, como na Visão geral em Visualizador.
 | Subiu ou caiu? | A diferença embaixo de cada um dos quatro números | 0 |
 | Onde gastei? | Barras por canal e por marca | 0 (rolagem no celular) |
 | Qual campanha está cara? | "Campanha por campanha", coluna "Custo por cliente" | 0 (rolagem) |
-| O que é lead? E ROAS? | "O que cada palavra quer dizer" | 0 (rolagem) |
 
 ## Estados
 
@@ -161,8 +158,8 @@ Toda conta vive em `data/queries/resumo-simples.ts`. A tela não soma linhas.
 2. **Funciona como os sites que a pessoa já usa?** Lê-se como um extrato: frases em cima, números grandes, barras
    e tabela. Nada de gesto escondido.
 3. **Dá para entender os grupos sem ler tudo?** Cada bloco tem título em forma de pergunta respondida: "Em poucas
-   palavras", "Onde o dinheiro foi gasto", "O que cada canal trouxe", "Campanha por campanha", "O que cada palavra
-   quer dizer".
+   palavras", "Onde o dinheiro foi gasto", "O que cada canal trouxe", "Campanha por campanha". O cartão "O que cada
+   palavra quer dizer" saiu a pedido do dono (14/12/2026).
 4. **Tem algo que dá para tirar?** Saíram os centavos, a ordenação das tabelas, o botão "Filtros" e as campanhas
    sem nada no período; gráfico e tabela de uma linha só somem; as campanhas menores ficam recolhidas.
 5. **O sistema fez o trabalho chato e aceitou o que a pessoa digitou?** As contas vêm prontas e em frase; a
