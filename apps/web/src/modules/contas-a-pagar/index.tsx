@@ -61,7 +61,7 @@ import {
 } from '../../data/queries/contas';
 import type { Resultado } from '../../data/store';
 import { marcaUnicaAtual, modoDeAcesso, useSessao } from '../../lib/auth';
-import { data, dinheiro, plural, VAZIO } from '../../lib/format';
+import { data, dinheiro, plural } from '../../lib/format';
 import { codigoDoErro, supabase } from '../../lib/supabase';
 import { useFiltros } from '../../lib/url-state';
 import { nomeDoMes } from '../vendas-do-mes/textos';
@@ -1414,7 +1414,7 @@ function Resumo({ resumo: r, porEmpresa }: { resumo: ResumoDasContas; porEmpresa
         <Numero
           titulo="Pago no mês"
           valor={dinheiro(r.pago)}
-          nota={`${plural(r.boletosPagos, 'boleto', 'boletos')} com comprovante.`}
+          nota={`${plural(r.boletosPagos, 'boleto', 'boletos')} com comprovante no sistema; as planilhas entram por empresa, abaixo.`}
         />
         <Numero
           titulo="Em aberto até o fim do mês"
@@ -1440,34 +1440,9 @@ function Resumo({ resumo: r, porEmpresa }: { resumo: ResumoDasContas; porEmpresa
 
       {porEmpresa}
 
-      <section className="yn-card mkt-stack" aria-labelledby="contas-por-empresa">
-        <h2 id="contas-por-empresa">Pago por empresa e categoria (contas do sistema)</h2>
-        <Tabela
-          colunas={[
-            { chave: 'empresa', titulo: 'Empresa', valor: (l) => rotulo('apCompany', l.empresa) },
-            { chave: 'categoria', titulo: 'Categoria', valor: (l) => rotulo('apCategory', l.categoria) },
-            { chave: 'boletos', titulo: 'Boletos', numerica: true, valor: (l) => l.boletos },
-            {
-              chave: 'pago',
-              titulo: 'Pago',
-              numerica: true,
-              valor: (l) => l.pago,
-              render: (l) => dinheiro(l.pago),
-            },
-          ]}
-          linhas={r.porCategoria}
-          chaveDaLinha={(l) => `${l.empresa}-${l.categoria}`}
-          empilhar
-          legenda="Pago por empresa e categoria"
-          vazio={
-            <Vazio
-              icone={Inbox}
-              titulo={`Nada pago em ${nomeDoMes(r.mes)}`}
-              texto="Os pagos com comprovante aparecem aqui."
-            />
-          }
-        />
-        {r.porForma.length > 0 ? (
+      {r.porForma.length > 0 ? (
+        <section className="yn-card mkt-stack" aria-labelledby="contas-por-forma">
+          <h2 id="contas-por-forma">Pago em Pix e em boleto (contas do sistema)</h2>
           <dl className="yn-dl">
             {r.porForma.map((f) => (
               <div key={f.forma}>
@@ -1478,39 +1453,8 @@ function Resumo({ resumo: r, porEmpresa }: { resumo: ResumoDasContas; porEmpresa
               </div>
             ))}
           </dl>
-        ) : null}
-        {r.porEmpresa.length > 1 ? (
-          <dl className="yn-dl">
-            {r.porEmpresa.map((e) => (
-              <div key={e.empresa}>
-                <dt>{rotulo('apCompany', e.empresa)}</dt>
-                <dd>{dinheiro(e.pago)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-      </section>
-
-      <section className="yn-card mkt-stack" aria-labelledby="contas-meses">
-        <h2 id="contas-meses">Pago nos últimos 6 meses</h2>
-        <Tabela
-          colunas={[
-            { chave: 'mes', titulo: 'Mês', valor: (m) => m.mes, render: (m) => nomeDoMes(m.mes) },
-            { chave: 'boletos', titulo: 'Boletos', numerica: true, valor: (m) => m.boletos },
-            {
-              chave: 'pago',
-              titulo: 'Pago',
-              numerica: true,
-              valor: (m) => m.pago,
-              render: (m) => (m.boletos ? dinheiro(m.pago) : VAZIO),
-            },
-          ]}
-          linhas={r.meses}
-          chaveDaLinha={(m) => m.mes}
-          empilhar
-          legenda="Pago por mês"
-        />
-      </section>
+        </section>
+      ) : null}
     </>
   );
 }

@@ -8,7 +8,7 @@
 import { Eye, Factory } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { rotulo, type CategoriaDeConta, type EmpresaDeConta } from '@csp-mkt/shared';
-import { AsTable } from '../../components/ui';
+import { AsTable, Tabela } from '../../components/ui';
 import { dinheiro, plural } from '../../lib/format';
 import { nomeDoMes } from '../vendas-do-mes/textos';
 import { chamar } from './acoes';
@@ -141,8 +141,84 @@ export function PorEmpresa({
           />
         ))}
       </div>
+
+      <section className="yn-card mkt-stack" aria-labelledby="contas-empresa-categoria">
+        <h2 id="contas-empresa-categoria">Pago por empresa e categoria</h2>
+        <Tabela
+          colunas={[
+            {
+              chave: 'empresa',
+              titulo: 'Empresa',
+              valor: (l: LinhaDeCategoria) => rotulo('apCompany', l.empresa),
+            },
+            { chave: 'categoria', titulo: 'Categoria', valor: (l) => rotulo('apCategory', l.categoria) },
+            {
+              chave: 'pago',
+              titulo: 'Pago',
+              numerica: true,
+              valor: (l) => l.pago,
+              render: (l) => dinheiro(l.pago),
+            },
+          ]}
+          linhas={linhasDeCategoria(empresas)}
+          chaveDaLinha={(l) => `${l.empresa}-${l.categoria}`}
+          empilhar
+          legenda={`Pago por empresa e categoria em ${nomeDoMes(mes)}`}
+        />
+      </section>
+
+      <section className="yn-card mkt-stack" aria-labelledby="contas-meses-empresas">
+        <h2 id="contas-meses-empresas">Pago nos últimos 12 meses, por empresa</h2>
+        <p className="yn-muted text-sm">Contas pagas no sistema mais as planilhas dos meses anteriores.</p>
+        <Tabela
+          colunas={[
+            { chave: 'mes', titulo: 'Mês', valor: (m: LinhaDoMes) => m.mes, render: (m) => nomeDoMes(m.mes) },
+            ...empresas.map((e) => ({
+              chave: e.empresa,
+              titulo: rotulo('apCompany', e.empresa),
+              numerica: true,
+              valor: (m: LinhaDoMes) => m.porEmpresa[e.empresa] ?? 0,
+              render: (m: LinhaDoMes) => dinheiro(m.porEmpresa[e.empresa] ?? 0),
+            })),
+          ]}
+          linhas={linhasDosMeses(empresas)}
+          chaveDaLinha={(m) => m.mes}
+          empilhar
+          legenda="Pago por mês e por empresa"
+        />
+      </section>
     </section>
   );
+}
+
+interface LinhaDeCategoria {
+  empresa: EmpresaDeConta;
+  categoria: CategoriaDeConta;
+  pago: number;
+}
+
+/** Uma linha por empresa e categoria do mês, na ordem dos cards. */
+export function linhasDeCategoria(empresas: Empresa[]): LinhaDeCategoria[] {
+  return empresas.flatMap((e) =>
+    e.categorias.map((c) => ({ empresa: e.empresa, categoria: c.categoria, pago: c.pago })),
+  );
+}
+
+interface LinhaDoMes {
+  mes: string;
+  porEmpresa: Partial<Record<EmpresaDeConta, number>>;
+}
+
+/** Os 12 meses, do mais novo ao mais antigo, com o pago de cada empresa (o valor vem do banco, sem somar). */
+export function linhasDosMeses(empresas: Empresa[]): LinhaDoMes[] {
+  const meses = new Map<string, LinhaDoMes>();
+  for (const e of empresas)
+    for (const m of e.meses) {
+      const linha = meses.get(m.mes) ?? { mes: m.mes, porEmpresa: {} };
+      linha.porEmpresa[e.empresa] = m.pago;
+      meses.set(m.mes, linha);
+    }
+  return [...meses.values()].sort((a, b) => b.mes.localeCompare(a.mes));
 }
 
 function CartaoDaEmpresa({ e, aoVerSo }: { e: Empresa; aoVerSo: (() => void) | null }) {
