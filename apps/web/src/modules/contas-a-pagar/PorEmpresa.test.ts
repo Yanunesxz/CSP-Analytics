@@ -20,3 +20,15 @@ describe('resumo por empresa (decisão 0088)', () => {
     expect(natural && alertaDaEmpresa(natural).tom).toBeNull();
   });
 });
+
+describe('tabelas por empresa (decisão 0088)', () => {
+  it('um mês por linha, do mais novo, com uma coluna por empresa', async () => {
+    const { linhasDosMeses, linhasDeCategoria } = await import('./PorEmpresa');
+    const e = empresasDaApi(POR_EMPRESA_DE_EXEMPLO);
+    const meses = linhasDosMeses(e);
+    expect(meses).toHaveLength(12);
+    expect(meses[0]?.mes).toBe('2026-12');
+    expect(Object.keys(meses[0]?.porEmpresa ?? {})).toEqual(['plumene', 'alune', 'corpo_natural', 'cs']);
+    expect(linhasDeCategoria(e)[0]).toMatchObject({ empresa: 'plumene', categoria: 'printing' });
+  });
+});

@@ -14,3 +14,7 @@
 ## Como reverter
 
 Migração `20261214140000_contas_por_empresa_e_entrou_saiu.sql` (instruções no cabeçalho), tirar `PorEmpresa` do Resumo do Contas a Pagar e `EntrouESaiu` do Resumo simples.
+
+## Ajuste (14/12, à tarde)
+
+- As tabelas antigas do Resumo ("Pago por empresa e categoria" e "Pago nos últimos 6 meses") só viam as contas do sistema e mostravam os meses anteriores zerados. Saíram; no lugar, "Pago por empresa e categoria" e "Pago nos últimos 12 meses, por empresa" (uma coluna por empresa), as duas de `api.ap_overview`, com as planilhas.
