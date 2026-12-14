@@ -11,8 +11,10 @@ export interface VendedorDoDia {
   apelido: string | null;
   nomeNoCrm: string | null;
   tipo: Exclude<ApiSellerKind, 'none'>;
-  /** Os leads do dia que estão com ele no CRM (o "atendeu" da decisão 0053). */
+  /** Os leads do dia que estão com ele no CRM (o responsável atual, decisão 0053). */
   interessados: number;
+  /** Desses, quantos a equipe procurou depois que chegaram (decisão 0087). Nulo = sem contato lido. */
+  atendidos: number | null;
   /** Pedidos enviados por ele no dia (o vendedor do app no pedido). */
   pedidos: number;
   valorDosPedidos: number;
@@ -29,6 +31,10 @@ export interface DiaDoResumo {
   comInterna: number | null;
   comRepresentante: number | null;
   semVendedor: number | null;
+  /** Leads do dia que a equipe procurou depois que chegaram (decisão 0087). Nulo = "Sem dados". */
+  atendidos: number | null;
+  /** Mediana, em minutos, da chegada ao 1º contato. */
+  minutosAte1oContato: number | null;
   clientesNovos: number | null;
   pedidos: number | null;
   valorDosPedidos: number | null;
@@ -100,6 +106,8 @@ export function diaADiaDaApi(r: ApiKpiDays, _filtros?: unknown, agora: Date = ne
       comInterna: d.leads_internal_seller,
       comRepresentante: d.leads_field_rep,
       semVendedor: d.leads_unassigned,
+      atendidos: d.leads_contacted,
+      minutosAte1oContato: d.first_contact_minutes_median,
       clientesNovos: d.new_customers,
       pedidos: d.orders,
       valorDosPedidos: d.orders_total_cents,
@@ -112,6 +120,7 @@ export function diaADiaDaApi(r: ApiKpiDays, _filtros?: unknown, agora: Date = ne
           nomeNoCrm: v.name,
           tipo: v.kind,
           interessados: v.leads,
+          atendidos: v.leads_contacted,
           pedidos: v.orders,
           valorDosPedidos: v.orders_total_cents,
         })) ?? null,

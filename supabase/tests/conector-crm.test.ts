@@ -138,6 +138,42 @@ describe('conector do CSP 360: o que o worker gera, o banco grava', () => {
             where c.external_id = 'c0000000-0000-0000-0000-000000000002'`,
         ),
       ).toBe(true);
+      // Contatos da equipe (decisão 0087): o WhatsApp é do cliente, com a dona do número; a ligação, do negócio.
+      expect(
+        await s.linhas(
+          `select k.kind, k.external_id, k.customer_id is not null as do_cliente, k.lead_id is not null as do_negocio,
+                  k.sales_rep_id is not null as com_quem, k.activity_type, k.sent
+             from mkt.crm_contacts k order by k.kind desc, k.external_id`,
+        ),
+      ).toEqual([
+        {
+          kind: 'whatsapp_day',
+          external_id: 'v1:2026-11-26',
+          do_cliente: true,
+          do_negocio: false,
+          com_quem: true,
+          activity_type: null,
+          sent: 2,
+        },
+        {
+          kind: 'whatsapp_day',
+          external_id: 'v2:2026-11-26',
+          do_cliente: true,
+          do_negocio: false,
+          com_quem: false,
+          activity_type: null,
+          sent: 1,
+        },
+        {
+          kind: 'deal_activity',
+          external_id: 'a:1',
+          do_cliente: false,
+          do_negocio: true,
+          com_quem: true,
+          activity_type: 'ligacao',
+          sent: null,
+        },
+      ]);
     });
   });
 

@@ -615,6 +615,8 @@ describe('funções, gatilhos e índices da migração 05', () => {
             and indexname not like '%\\_key' order by 1`,
       );
       expect(indices.map((i) => i.indexname)).toEqual([
+        'crm_contacts_customer',
+        'crm_contacts_lead',
         'crm_customer_brands_brand',
         'crm_customer_reps_rep',
         'crm_customers_code',

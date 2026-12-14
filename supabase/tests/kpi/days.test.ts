@@ -12,6 +12,8 @@ interface Dia {
   leads_internal_seller: number | null;
   leads_field_rep: number | null;
   leads_unassigned: number | null;
+  leads_contacted: number | null;
+  first_contact_minutes_median: number | null;
   new_customers: number | null;
   orders: number | null;
   orders_total_cents: number | null;
@@ -24,6 +26,7 @@ interface Dia {
         name: string | null;
         kind: string;
         leads: number;
+        leads_contacted: number | null;
         orders: number;
         orders_total_cents: number;
       }[]
@@ -158,6 +161,42 @@ describe('api.kpi_days', () => {
       const r = await dias(s);
       expect(r.has_data).toBe(false);
       expect(r.days[0]).toMatchObject({ leads: null, by_seller: null, investment_cents: null });
+    });
+  });
+
+  it('atendeu: o contato da equipe depois da chegada, por WhatsApp ou atividade (decisão 0087)', async () => {
+    await caso(db, postgres, async (s) => {
+      const { ana, bia } = await preparar(s);
+      await s.como(usuario(DONO));
+      // Sem nenhum contato lido: "Sem dados", nunca 0.
+      const antes = await dias(s);
+      expect(antes.days[0]).toMatchObject({ leads_contacted: null, first_contact_minutes_median: null });
+      expect(antes.days[0]?.by_seller?.[0]?.leads_contacted).toBeNull();
+
+      await s.como(postgres);
+      // CLI-1 (NEG-1 às 09 h e NEG-4 às 12 h): WhatsApp de 08 h às 09h30 nesse dia. Para o NEG-1, o 1º depois da
+      //   chegada sai pela última do dia (09h30, 30 min); para o NEG-4, nada depois das 12 h: não atendido.
+      // CLI-3 (SDR-3 às 11 h, com a Bia): ligação registrada no NEG-3 às 11h20 (20 min).
+      // CLI-2 (NEG-2, do representante): WhatsApp só de ontem, antes da chegada: não atendido.
+      await s.exec(`
+        insert into mkt.crm_contacts (kind, external_id, customer_id, lead_id, activity_type, first_at, last_at, sent,
+                                      last_seen_at)
+        values ('whatsapp_day', 'k1:2026-11-20', '${C1}', null, null, '2026-11-20 08:00:00-03',
+                '2026-11-20 09:30:00-03', 3, now()),
+               ('whatsapp_day', 'k2:2026-11-19', '${C2}', null, null, '2026-11-19 16:00:00-03',
+                '2026-11-19 16:00:00-03', 1, now()),
+               ('deal_activity', 'a1', null, (select id from mkt.crm_leads where external_id = 'n3'), 'ligacao',
+                '2026-11-20 11:20:00-03', '2026-11-20 11:20:00-03', null, now());`);
+      await s.como(usuario(DONO));
+      const r = await dias(s);
+      expect(r.days[0]).toMatchObject({ leads: 4, leads_contacted: 2, first_contact_minutes_median: 25 });
+      const porCodigo = Object.fromEntries(
+        (r.days[0]?.by_seller ?? []).map((v) => [v.code, v.leads_contacted]),
+      );
+      expect(porCodigo[ana]).toBe(1);
+      expect(porCodigo[bia]).toBe(1);
+      // O NEG-5 de ontem, de outro cliente, não foi procurado.
+      expect(r.days[1]).toMatchObject({ leads: 1, leads_contacted: 0, first_contact_minutes_median: null });
     });
   });
 

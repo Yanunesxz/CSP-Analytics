@@ -1,6 +1,6 @@
 # Estado do projeto — CSP-MKT
 
-> **Atualizado em:** 2026-12-07 · **por:** sessão de IA (Claude Code), branch `claude/project-thread-63nduw`
+> **Atualizado em:** 2026-12-14 · **por:** sessão de IA (Claude Code), branch `claude/project-thread-wsxnqj`
 > Atualize este arquivo em **todo PR**. Ele é o que a próxima pessoa ou IA lê primeiro.
 > Nada de senha, token ou dado pessoal aqui.
 
@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-14, **Dia a dia: "atendeu" pelo contato da equipe** (decisão [0087](docs/decisoes/0087-atendeu-pelo-contato-da-equipe.md)): o worker lê o WhatsApp (`atendimento_dia`, pronto no CRM desde 04/12) e as atividades do negócio (`negocios_contatos`, view nova no CRM, opcional) para `mkt.crm_contacts`; `api.kpi_days` traz `leads_contacted` por dia e por vendedor e a mediana até o 1º contato; o card mostra "Recebeu 3 leads · 2 atendidos" no lugar de "(sem saber se atendeu)". Migração `20261214120000` (precisa aprovação do `producao`).
 - 2026-12-11, **Contas a Pagar: agendado, data certa e de hora em hora** (decisão [0086](docs/decisoes/0086-contas-agendado-vira-pago.md)): data agendada mais nova, nunca antes do vencimento; pg_cron de hora em hora. Migração `20261211130000`.
 - 2026-12-11, **Contas a Pagar: agendado vira pago** (decisão [0086](docs/decisoes/0086-contas-agendado-vira-pago.md)): ao abrir a tela, conta agendada cuja data agendada chegou vira paga nessa data (pago com atraso se passou do vencimento). Migração `20261211120000`.
 - 2026-12-10, **Contas a Pagar: "Documentos a pagar"** (decisão [0085](docs/decisoes/0085-contas-documentos-a-pagar.md)): o nome geral de boleto, nota e fatura na tela vira documento a pagar (aba "Enviar documentos"); "Boleto" fica só onde é o tipo de pagamento. Sem migração.

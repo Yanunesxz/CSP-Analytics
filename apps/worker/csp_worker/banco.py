@@ -40,6 +40,7 @@ FUNCOES_DE_GRAVACAO = (
     "upsert_crm_customer_brands",
     "upsert_crm_customer_reps",
     "upsert_crm_leads",
+    "upsert_crm_contacts",
     "upsert_crm_orders",
     "upsert_crm_products",
     "replace_crm_order_items",

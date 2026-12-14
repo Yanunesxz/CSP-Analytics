@@ -46,7 +46,21 @@ VIEWS: dict[str, tuple[str, ...]] = {
     "clientes_utm": ("cliente_id", "utm_source", "utm_medium", "utm_campaign"),
     "clientes_compras_marca": ("cliente_id", "marca_id", "primeira_compra", "ultima_compra", "total_comprado"),
     "negocios_responsavel": ("negocio_id", "responsavel_id"),
+    # Contatos da equipe (decisão 0087): opcionais. Sem elas no CRM, a rodada segue e o "atendeu" fica sem dados.
+    "atendimento_canais": ("id", "usuario_id"),
+    "atendimento_dia": (
+        "dia",
+        "conversa_id",
+        "canal_id",
+        "tipo_contato",
+        "cliente_id",
+        "enviadas",
+        "primeira_enviada_em",
+        "ultima_enviada_em",
+    ),
+    "negocios_contatos": ("id", "negocio_id", "tipo", "em", "usuario_id"),
 }
+OPCIONAIS = frozenset({"atendimento_canais", "atendimento_dia", "negocios_contatos"})
 
 
 class ErroDoCrm(Exception):
@@ -221,7 +235,40 @@ def colunas(view: str) -> str:
 def conferir_views(chamar: Chamada) -> None:
     """Pede cada view com a lista exata de colunas e nenhuma linha: o que mudou no CRM para a rodada antes de gravar."""
     for view in VIEWS:
-        chamar(view, {"select": colunas(view), "limit": "0"})
+        if view not in OPCIONAIS:
+            chamar(view, {"select": colunas(view), "limit": "0"})
+
+
+def views_opcionais(chamar: Chamada) -> set[str]:
+    """As views opcionais que o CRM entrega hoje. A que falta ou que o token não lê fica de fora sem parar a rodada."""
+    disponiveis = set()
+    for view in sorted(OPCIONAIS):
+        try:
+            chamar(view, {"select": colunas(view), "limit": "0"})
+        except ErroDoCrm as erro:
+            if erro.codigo not in ("SCHEMA_DRIFT", "PERMISSION"):
+                raise
+            continue
+        disponiveis.add(view)
+    return disponiveis
+
+
+def por_par(
+    chamar: Chamada, view: str, chaves: tuple[str, str], filtros: dict[str, str] | None = None, pagina: int = PAGINA
+) -> Iterator[dict[str, Any]]:
+    """Como `por_chave`, para a view cuja chave única é um par de colunas (atendimento_dia: dia e conversa_id)."""
+    a, b = chaves
+    ultima: tuple[str, str] | None = None
+    while True:
+        parametros = {"select": colunas(view), "order": f"{a}.asc,{b}.asc", "limit": str(pagina), **(filtros or {})}
+        if ultima is not None:
+            x, y = ultima
+            parametros["or"] = f"({a}.gt.{x},and({a}.eq.{x},{b}.gt.{y}))"
+        linhas = chamar(view, parametros)
+        yield from linhas
+        if len(linhas) < pagina:
+            return
+        ultima = (str(linhas[-1][a]), str(linhas[-1][b]))
 
 
 def por_chave(
