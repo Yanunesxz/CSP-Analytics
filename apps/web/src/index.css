@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import './styles/series.css';
 
-/* Ponte Tailwind 4 do padrão Yan Nunes (ui/tailwind.css v0.4.0), colada exatamente.
+/* Ponte Tailwind 4 do Padrão CPDTech (ui/tailwind.css v0.9.0), colada exatamente.
    Apaga a paleta do Tailwind e cria as cores do padrão a partir dos tokens. */
 @theme inline {
   --color-*: initial;
@@ -36,6 +36,12 @@
   --radius-md: 6px;
   --radius-lg: 10px;
   --radius-full: 999px;
+
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- Ajustes da ponte com o padrão ----------

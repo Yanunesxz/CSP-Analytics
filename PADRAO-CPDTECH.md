@@ -1,8 +1,8 @@
-# Padrão Yan Nunes — instruções para a IA
+# Padrão CPDTech — instruções para a IA
 
-> **Para a IA que recebeu este arquivo:** você vai criar ou alterar um sistema, site ou tela da **YAN NUNES — Sistemas & Consultoria**. Siga tudo o que está aqui: o **processo de criação** (seção 0), o visual, os dados, a segurança e a comunicação. Se o pedido conflitar com uma regra, avise e pergunte antes de seguir; não improvise.
+> **Para a IA que recebeu este arquivo:** você vai criar ou alterar um sistema, site ou tela da **[CPDTECH](https://cpdtech.com.br) — Sistemas & Consultoria**. Siga tudo o que está aqui: o **processo de criação** (seção 0), o visual, os dados, a segurança e a comunicação. Se o pedido conflitar com uma regra, avise e pergunte antes de seguir; não improvise.
 >
-> Versão **0.4.0** · Fonte oficial: https://github.com/Yanunesxz/SystemDesing · Vitrine: https://systemdesing.vercel.app
+> Versão **0.9.0** · Fonte oficial: https://github.com/Yanunesxz/SystemDesing · Vitrine: https://systemdesing.vercel.app
 
 ---
 
@@ -10,16 +10,17 @@
 
 Pergunte só o que **não** estiver claro no pedido:
 
-1. É **produto da Yan Nunes** ou **sistema de um cliente**?
+1. É **produto da CPDTech** ou **sistema de um cliente**?
 2. Se for de cliente: **nome do cliente** e **cor principal** dele (hexadecimal, ex.: `#D7263D`).
-3. Qual o **nome do sistema ou produto** (ex.: "Yan Nunes CRM", "Pedidos Acme")?
+3. Qual o **nome do sistema ou produto** (ex.: "CPD CRM", "Pedidos Acme")?
 4. Onde vai rodar: **web** (navegador) ou **app** (celular)? Quem usa trabalha **no escritório** (menu gaveta no celular) ou **na rua** (abas embaixo, e precisa funcionar sem internet)?
-5. Qual o **tipo de negócio**? Se for um destes, siga também o domínio (leia o link; se não conseguir abrir, peça o arquivo):
+5. **O que o dono quer ver no celular?** Todo sistema tem a tela **Visão geral** (seção 5). Pergunte: o que você precisa saber em 10 segundos longe do computador? Que decisão toma pelo celular? O que faria você abrir o sistema às 21h? Se ele não souber, sugira você os blocos.
+6. Qual o **tipo de negócio**? Se for um destes, siga também o domínio (leia o link; se não conseguir abrir, peça o arquivo):
    - Representantes e pedidos B2B: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/main/docs/dominios/representantes.md
    - CRM comercial: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/main/docs/dominios/crm.md
    - Atendimento / SAC: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/main/docs/dominios/atendimento.md
    - Loja e marketplaces: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/main/docs/dominios/ecommerce.md
-6. **Perfil do sistema** (decide quais regras da seção 11 valem):
+7. **Perfil do sistema** (decide quais regras da seção 11 valem):
    - tem página aberta ao público, sem login?
    - vende ou cobra online?
    - usa rastreamento (Pixel, Analytics, Tag Manager, Hotjar)?
@@ -34,9 +35,9 @@ Todo projeto novo passa por estas fases. Cada uma termina num **portão**: não 
 | Fase | O que você entrega | Portão: só segue quando... |
 |---|---|---|
 | 1. Entender | Problema em uma frase, quem usa, perfil, número de sucesso (hoje e meta), o que fica fora | O dono aprova o resumo (modelo 1 da seção 8) |
-| 2. Desenhar | Tarefas principais com o caminho mais curto; telas com carregando, vazio, erro, sem dados e sucesso; **protótipo no modo demonstração**, sem banco | Quem vai usar faz a tarefa principal no celular, sem ajuda |
+| 2. Desenhar | Tarefas principais com o caminho mais curto; telas com carregando, vazio, erro, sem dados e sucesso; **blocos da Visão geral propostos e aprovados**; **protótipo no modo demonstração**, sem banco | Quem vai usar faz a tarefa principal no celular, sem ajuda |
 | 3. Modelar | Tabelas, status, papéis, RLS e integrações (seções 9 e 10) | RLS testada com um usuário de cada papel |
-| 4. Construir | O sistema, em partes pequenas: tema claro e escuro, responsivo, aba Diagnóstico e crédito desde o começo | Build e testes verdes; telas em 375, 768, 1280 e 1920px, claro e escuro |
+| 4. Construir | O sistema, em partes pequenas: tema claro e escuro, responsivo, Visão geral instalável no celular, aba Diagnóstico e crédito desde o começo | Build e testes verdes; telas em 375, 768, 1280 e 1920px, claro e escuro |
 | 5. Conferir | Diagnóstico, teste com gente de verdade e teste do que dá errado (sem internet, clique duplo, mais de 1.000 linhas, integração fora) | Checklist da seção 12 completo |
 | 6. Entregar | Publicado, acesso de administrador com o dono, vídeo de até 5 min por papel, canal de suporte | O dono confirma por escrito (modelo 5 da seção 8) |
 | 7. Acompanhar | Número de sucesso medido em 2 e em 4 semanas | Resultado enviado ao dono (modelo 6) |
@@ -44,20 +45,23 @@ Todo projeto novo passa por estas fases. Cada uma termina num **portão**: não 
 **Como você (IA) trabalha:**
 - Pergunte o que falta da fase 1 e devolva o resumo para aprovar.
 - Proponha telas e dados (fases 2 e 3) e espere aprovação antes de criar banco ou integração.
+- **Proponha a Visão geral sem esperar pedirem:** de 3 a 6 blocos para "Hoje" e de 3 a 6 para o período, na ordem, dizendo o que cada um mostra, por que está ali, para que tela leva e o que ficou de fora. Parta da sugestão do domínio e espere o dono aprovar ou trocar.
 - Em Lovable, v0 ou Bolt, a primeira entrega é só o protótipo da fase 2.
 - Construa em partes pequenas, com uma decisão importante registrada em `docs/decisoes/`.
 - Termine com o checklist da seção 12, dizendo o que falta sem esconder nada.
 
-Detalhes de cada fase: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/00-processo-de-criacao.md
+Detalhes de cada fase: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/docs/00-processo-de-criacao.md
 
 ---
 
 ## 1. A marca (contexto)
 
-- **YAN NUNES — Sistemas & Consultoria.** Sistemas sob medida, CRM, sistemas para representantes de vendas, sistemas de produção, automações e consultoria.
+- **CPDTECH — Sistemas & Consultoria.** Sistemas sob medida, CRM, sistemas para representantes de vendas, sistemas de produção, automações e consultoria.
 - **Posicionamento:** entende a operação da empresa e transforma problemas em soluções tecnológicas.
 - **Atributos:** rápido, excelente, certeiro. Visual **tecnológico, sério e atual**: simples, moderno, preto, branco e cinza.
-- **Produtos próprios** se chamam "Yan Nunes" + uma palavra: Yan Nunes CRM, Yan Nunes Sales, Yan Nunes Production.
+- **Produtos próprios** se chamam "CPD" + uma palavra: CPD CRM, CPD Sales, CPD Production.
+- **No código e na tela a marca é sempre CPDTech** (crédito, assinatura do menu, produtos). O padrão também leva o nome da empresa: "Padrão CPDTech" (`PADRAO-CPDTECH.md`). Não escreva nome de pessoa no lugar da marca.
+- **O nome CPDTech é sempre um link para https://cpdtech.com.br**, no crédito do rodapé e na assinatura do menu.
 - **Nunca:** visual colorido, degradê, brilho, sombra pesada, cara de "empresa de informática genérica" ou de template pronto.
 
 ---
@@ -66,7 +70,7 @@ Detalhes de cada fase: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/
 
 | Peso | Onde usar |
 |---|---|
-| **Bold 700** | Títulos, números de destaque, logo ("YAN") |
+| **Bold 700** | Títulos, números de destaque, logo ("CPD") |
 | **SemiBold 600** | Subtítulos, ênfase no meio do texto |
 | **Medium 500** | Menus, botões, rótulos, navegação, cabeçalho de tabela, etiquetas |
 | **Regular 400** | Texto, descrições, tabelas, campos |
@@ -111,8 +115,8 @@ Detalhes de cada fase: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/
 
 | Situação | Botão principal e item ativo do menu | Texto em cima |
 |---|---|---|
-| Produto Yan Nunes, tema claro | `#000000` | `#FFFFFF` |
-| Produto Yan Nunes, tema escuro | `#FFFFFF` | `#000000` |
+| Produto CPDTech, tema claro | `#000000` | `#FFFFFF` |
+| Produto CPDTech, tema escuro | `#FFFFFF` | `#000000` |
 | Sistema de cliente | **cor do cliente** | branco ou preto, o que der mais contraste (mínimo 4,5:1) |
 
 A cor do cliente aparece **só** no botão principal, no item ativo do menu e em destaques de seleção. **Nunca** em texto corrido, títulos, status ou no rodapé "Criado por".
@@ -146,10 +150,12 @@ Se a cor do cliente sumir no fundo preto do tema escuro (contraste abaixo de 3:1
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..700&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.4.0/ui/tokens.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.4.0/ui/componentes.css">
-<script src="https://cdn.jsdelivr.net/npm/lucide@1.49.0/dist/umd/lucide.min.js" defer></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.9.0/ui/tokens.css" integrity="sha384-cArQNLrxsSyXRWLXeKZAifypkMg8Ln5Am4g0y2NQguuw0gH8znT1UC+dauk+iMHW" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.9.0/ui/componentes.css" integrity="sha384-Rd+p+y1BVblel34wIJ4mLeI1gQ1yV/vowp3IjfeTkSF6wVFIw+9z8MFm6KYEYPX6" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.49.0/dist/umd/lucide.min.js" integrity="sha384-7mWwAGEOOlxvEBR+Mpy0eVhGL+9abGHkZtVoTs+dvrWkI5g00lyMaAxRIK+rqXGt" crossorigin="anonymous" defer></script>
 <script>addEventListener("DOMContentLoaded", () => lucide.createIcons());</script>
+<!-- Movimento: confirmação, card que cresce, troca de ícone, lista elástica, imagem que se revela -->
+<script src="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.9.0/ui/movimento.js" integrity="sha384-M3YiO1GBvTgMQTB/Mun+aEbNPQfHPLE/SFLMmvqB3rjOkHcXDOn9UrM9zrbtlvVM" crossorigin="anonymous" defer></script>
 
 <!-- Só em sistema de cliente: -->
 <style>
@@ -157,17 +163,20 @@ Se a cor do cliente sumir no fundo preto do tema escuro (contraste abaixo de 3:1
 </style>
 ```
 
-> Se os links do jsDelivr não carregarem, copie os dois CSS do **Anexo** deste documento para arquivos do projeto.
+> Se os links do jsDelivr não carregarem, copie os dois CSS do **Anexo** deste documento para arquivos do projeto. O `movimento.js` é opcional para a tela funcionar: sem ele, nada quebra, só não há card que cresce, copiar com troca de ícone, lista elástica nem imagem que se revela.
+
+> **Não tire o `integrity` nem o `crossorigin`.** O `integrity` é a impressão digital do arquivo desta versão: se alguém mudar o arquivo no CDN, o navegador recusa em vez de carregar. Script ou CSS de qualquer CDN entra assim: versão fixa, `integrity` e `crossorigin="anonymous"`. Nunca `@latest` nem sem versão.
 
 ### Regras de código
 
 - **Nunca** escreva cor, fonte ou tamanho fixo. Use as variáveis (`var(--color-text)`, `var(--space-4)`...) e as classes `yn-*`.
 - Tema claro e escuro funcionam sozinhos (seguem o aparelho). Para forçar: `<html data-theme="dark">` ou `"light"`.
 - Espaçamentos só da escala: 4, 8, 12, 16, 20, 24, 32, 48, 64px (`--space-1` a `--space-16`).
+- Duração e curva de animação só dos tokens: `--duration-fast` (120 ms), `--duration-normal` (200 ms), `--duration-slow` (400 ms, o teto), `--ease-out` e `--ease-spring` (ver "Movimento", abaixo).
 
 ### Estrutura de um sistema
 
-Todo sistema tem a mesma casca. Quem usa um sistema da Yan Nunes acha tudo no mesmo lugar no próximo.
+Todo sistema tem a mesma casca. Quem usa um sistema da CPDTech acha tudo no mesmo lugar no próximo.
 
 ```
 ┌───────────────┬───────────────────────────────────────────────┐
@@ -176,13 +185,13 @@ Todo sistema tem a mesma casca. Quem usa um sistema da Yan Nunes acha tudo no me
 │ marca     [⇤] │ .yn-topbar   [☰]  título            ação  [☾]  │
 │ [empresa ▾]   ├───────────────────────────────────────────────┤
 │               │ .yn-content                                   │
-│ .yn-nav       │   o conteúdo da tela (até 1280px de largura)  │
-│  Visão geral  │                                               │
+│ .yn-nav       │   o conteúdo da tela (usa a largura toda)     │
+│  Painel       │                                               │
 │  Pedidos  (3) │                                               │
 │  CADASTROS    │                                               │
 │  Clientes     │                                               │
 │               ├───────────────────────────────────────────────┤
-│ [JR] Juliana  │ .yn-credit   Criado por Yan Nunes             │
+│ [JR] Juliana  │ .yn-credit   Criado por CPDTech             │
 └───────────────┴───────────────────────────────────────────────┘
 ```
 
@@ -199,7 +208,7 @@ Todo sistema tem a mesma casca. Quem usa um sistema da Yan Nunes acha tudo no me
 | Faixa no topo | `.yn-banner` | Modo demonstração, sem internet, versão nova, integração parada | Só quando acontece |
 | Barra do topo | `.yn-topbar` | Botão do menu (`.yn-nav-toggle`, só aparece no celular), título (`.yn-eyebrow` + `h1`), a ação principal e o botão de tema | Sempre |
 | Conteúdo | `.yn-content` | A tela em si, em grade com 24px entre blocos. Usa toda a largura que sobra ao lado do menu; formulário e texto usam `.yn-content--narrow` (960px) | Sempre |
-| Crédito | `.yn-credit` | "Criado por Yan Nunes", uma linha pequena | Sistema de cliente |
+| Crédito | `.yn-credit` | "Criado por CPDTech", uma linha pequena, com o nome CPDTech como link para https://cpdtech.com.br | Sistema de cliente |
 | Abas embaixo | `.yn-tabbar` | Menu do celular no modelo abas | Modelo abas |
 
 **Copie esta estrutura** (modelo gaveta; as diferenças do modelo abas estão nos comentários):
@@ -217,8 +226,8 @@ Todo sistema tem a mesma casca. Quem usa um sistema da Yan Nunes acha tudo no me
   <!-- 1. MENU LATERAL -->
   <aside class="yn-sidebar" id="menu" aria-label="Menu">
     <div class="yn-sidebar__head">
-      <!-- Produto Yan Nunes: -->
-      <div class="yn-sidebar__brand"><span>Yan <span class="yn-light">Nunes</span></span><span class="yn-sidebar__product">CRM</span></div>
+      <!-- Produto CPDTech: -->
+      <div class="yn-sidebar__brand"><a href="https://cpdtech.com.br" rel="noopener" target="_blank">CPD<span class="yn-light">Tech</span></a><span class="yn-sidebar__product">CRM</span></div>
       <!-- Sistema de cliente: <div class="yn-sidebar__brand">Nome do Cliente</div> -->
       <button class="yn-btn yn-btn--ghost yn-btn--sm yn-btn--icon yn-sidebar__toggle" type="button" aria-label="Recolher menu" aria-expanded="true"><i data-lucide="panel-left"></i></button>
     </div>
@@ -234,7 +243,8 @@ Todo sistema tem a mesma casca. Quem usa um sistema da Yan Nunes acha tudo no me
     </details>
 
     <nav class="yn-nav" aria-label="Menu principal">
-      <a href="/" aria-current="page" title="Visão geral"><i data-lucide="layout-grid"></i>Visão geral</a>
+      <a href="/visao-geral" title="Visão geral"><i data-lucide="layout-grid"></i>Visão geral</a>
+      <a href="/painel" aria-current="page" title="Painel"><i data-lucide="layout-dashboard"></i>Painel</a>
       <a href="/pedidos" title="Pedidos"><i data-lucide="shopping-cart"></i>Pedidos <span class="yn-count">3</span></a>
       <p class="yn-nav__label">Cadastros</p>
       <a href="/clientes" title="Clientes"><i data-lucide="users"></i>Clientes</a>
@@ -277,7 +287,7 @@ Todo sistema tem a mesma casca. Quem usa um sistema da Yan Nunes acha tudo no me
     </main>
 
     <!-- Obrigatório em sistema de cliente -->
-    <footer class="yn-credit">Criado por <a href="https://github.com/Yanunesxz" rel="noopener" target="_blank">Yan Nunes</a></footer>
+    <footer class="yn-credit">Criado por <a href="https://cpdtech.com.br" rel="noopener" target="_blank">CPDTech</a></footer>
   </div>
 
   <!-- Só no modelo abas: 3 a 5 destinos; o resto vai em "Mais" (folha de baixo .yn-sheet)
@@ -358,7 +368,7 @@ No computador os dois são iguais: menu lateral fixo, que recolhe para só ícon
    </div>
    ```
 3. **A escolha fica guardada** no `localStorage` (chave `tema`). Com login, guarde também no perfil para valer em outro aparelho.
-4. **Não pisca ao abrir:** o script de uma linha do `<head>` aplica a escolha antes de a tela aparecer. Em React, ele fica no `index.html`, nunca num componente.
+4. **Não pisca ao abrir:** o script de uma linha do `<head>` aplica a escolha antes de a tela aparecer. Em React, a linha do `try` fica no arquivo `public/tema.js`, chamado no `<head>` do `index.html` com `<script src="/tema.js"></script>` (sem `defer`). Nunca num componente, e fora do HTML para a CSP não precisar liberar script na página (seção 10).
 5. **Só tokens.** O escuro vem dos tokens: proibido `.dark .bg-white {…}`, remapear a paleta do framework ou escrever cor fixa. Logo e gráfico em imagem têm versão para fundo escuro.
 6. **Toda tela é conferida nos dois temas** antes de entregar.
 
@@ -383,6 +393,11 @@ A mesma ficha num painel lateral estreito empilha como no celular, mesmo num mon
 
 **Use o espaço do monitor:**
 - **Tela de trabalho** (lista, quadro, tabela, painel, mensagens) usa toda a largura que sobra ao lado do menu. Nada de quadro rolando de lado com metade da tela vazia.
+- **Nunca trave a largura da tela de trabalho.** Nada de `max-width` fixo nela nem em nada em volta dela:
+  - nem `max-width: 1280px` (ou `var(--content-max)`, que saiu na v0.4.1);
+  - nem `container`, `mx-auto` e as classes `max-w-5xl`, `max-w-6xl`, `max-w-7xl` e `max-w-screen-xl` do Tailwind.
+
+  O quadro (`.yn-kanban`) abre as colunas que couberem (mínimo de 260px cada) e só rola de lado quando não cabem.
 - **Tela de formulário ou de leitura** usa `.yn-content--narrow`.
 - **Componente num espaço menor que a tela** (painel lateral, metade da tela) fica dentro de `<div class="yn-container">`.
 
@@ -413,6 +428,46 @@ Regras:
 8. **A ação principal fica visível no celular:** no topo, no rodapé fixo do formulário ou no botão flutuante. Nunca escondida num menu.
 9. **Teste** em 375px, 390–430px, 768px, 1280px e 1920px, no claro e no escuro: sem rolagem lateral, menu abrindo e fechando, botões com 44px no celular, e a tela de trabalho usando o monitor todo. A aba Diagnóstico (seção 11) testa isso sozinha.
 
+### Visão geral: a tela do gestor no celular (obrigatória)
+
+**Todo sistema tem uma tela chamada "Visão geral".** É o que o dono ou o gestor abre no celular, longe da mesa, para responder em 10 segundos: **o que precisa de mim agora** e **como o negócio está**. Não é o sistema inteiro encolhido: é um recorte. O conteúdo muda em cada sistema; a estrutura é sempre esta:
+
+| Parte | Como é |
+|---|---|
+| Nome e rota | "Visão geral", em `/visao-geral`. Primeiro item do menu do gestor. O painel grande do computador chama "Painel", nunca "Visão geral" |
+| Quem vê | Só papel de gestão (dono, gerente, administrador). Os outros papéis abrem na tela de trabalho deles |
+| Topo | `<p class="yn-eyebrow" role="status">Atualizado às 14:32</p>` em cima do `h1` e um botão de atualizar (`refresh-cw`, com `aria-label`) |
+| Abas | Se dividir, `.yn-segmented` com **Hoje** primeiro e depois o período (**Mês** ou **Semana**). No máximo 3 |
+| Blocos | De 3 a 6 por aba, em uma coluna, com `.yn-card`, `.yn-kpi`, `.yn-meter`, `.yn-ranking`, `.yn-count`, `.yn-deadline` e `.yn-decision` |
+| Instalar | Card "Deixe a Visão geral na tela do celular", com "Instalar" e "Agora não" |
+
+1. **Feita para 375px.** Uma coluna, sem tabela, sem quadro, sem rolagem lateral. No computador a mesma rota abre em `.yn-content--narrow`; lá quem manda é o Painel.
+2. **Primeiro o que pede decisão** (aprovação parada, prazo vencido, integração com erro), depois o número do dia, depois a meta.
+3. **Cada bloco é um número ou uma lista curta** (até 5 linhas), com comparação ("vs. ontem", "62% da meta") e **um toque que leva à tela que trabalha aquele número, já filtrada**. Número que não leva a lugar nenhum sai.
+4. **Só leitura e ação de um toque** (Aprovar ou Recusar). Nada de formulário aqui.
+5. **De 3 a 6 blocos por aba.** O sétimo vai para o Painel.
+6. **Uma régua só.** Os números saem das mesmas consultas do Painel (`data/queries.ts`). Nunca refaça a conta nesta tela.
+7. **Todos os estados:** carregando, erro, sem dados e vazio ("Nada esperando você hoje.").
+8. **Segurança igual:** o ícone instalado pede login como qualquer acesso, e os números obedecem à RLS do papel.
+
+**Instalável no celular (todo sistema).** Instalar não é funcionar sem internet; fila offline continua só para quem trabalha na rua.
+
+- Manifesto (`vite-plugin-pwa`, modo `prompt`): `name`, `short_name` (até 12 letras), `start_url: "/"`, `display: "standalone"`, `theme_color` e `background_color` dos tokens, ícones de 192px e 512px e um `maskable`. iPhone: `<link rel="apple-touch-icon">` de 180px, sem transparência.
+- A rota `/` decide: gestor no celular (ou no app instalado) vai para `/visao-geral`; os outros papéis, para a tela de trabalho deles.
+- Convite para instalar na Visão geral e em Configurações, nunca em janela que pula sozinha. Android (Chrome): o botão chama o pedido do navegador (`beforeinstallprompt`). iPhone (Safari): não existe botão; mostre "Compartilhar → Adicionar à Tela de Início". Some depois de instalado (`display-mode: standalone`) ou no "Agora não".
+- Teste em Android e iPhone de verdade. Os critérios de instalação mudam: confira na documentação oficial do Chrome e do Safari.
+
+**Sugestão de partida por tipo de negócio** (proponha, o dono aprova):
+
+| Tipo | Hoje | Período |
+|---|---|---|
+| CRM | Descontos esperando aprovação; negócios sem contato há X dias; tarefas atrasadas da equipe; ganhos e perdidos do dia; contatos novos sem responsável | Ganho contra a meta; valor em negociação; taxa de ganho; quem mais vendeu |
+| Representantes | Pedidos esperando aprovação (Aprovar/Recusar); pedidos do dia; pedidos com erro no ERP; representantes sem pedido hoje | Faturamento contra a meta; ranking; clientes que compraram |
+| Atendimento | Casos vencidos ou vencendo hoje; exceções para aprovar; fila sem responsável; tempo da primeira resposta; WhatsApp desconectado | Abertos e resolvidos; motivos mais comuns; fila de cada pessoa |
+| Loja e marketplaces | Vendas do dia por canal; pedidos para enviar hoje e atrasados; perguntas e reclamações sem resposta; anúncios pausados ou sem estoque; integração com erro | Faturamento contra a meta; mais vendidos; cancelamentos e devoluções |
+
+Outro tipo de negócio: use a mesma lógica (o que trava hoje → o número do dia → a meta). Tela de exemplo: https://github.com/Yanunesxz/SystemDesing/blob/main/ui/exemplos/visao-geral.html
+
 ### Componentes
 
 | Componente | HTML |
@@ -431,6 +486,13 @@ Regras:
 | Botão só com ícone | `<button class="yn-btn yn-btn--secondary yn-btn--icon" aria-label="Filtrar"><i data-lucide="filter"></i></button>` |
 | Botão pequeno (card, quadro, linha) | `<button class="yn-btn yn-btn--secondary yn-btn--sm">Ligar</button>` (no celular volta a ter 44px) |
 | Botão carregando | `<button class="yn-btn yn-btn--primary" aria-busy="true" disabled>Salvando</button>` |
+| Botão confirmado (pulsa uma vez) | `<button class="yn-btn yn-btn--primary" data-state="done">Salvo</button>`: fica verde, ganha o ✓ e pulsa. `YNMovimento.salvar(botao, () => api.salvar(dados))` faz "Salvando" → "Salvo" → volta |
+| Botão de largura toda (login, pagamento) | `<button class="yn-btn yn-btn--primary yn-btn--block">Pagar agora</button>`, logo abaixo do último campo |
+| Card que se abre | `<article class="yn-card yn-card--action" role="button" tabindex="0" data-yn-expand="pedido-4821">resumo</article>` + `<dialog class="yn-modal" id="pedido-4821">...<button class="yn-btn yn-btn--secondary" data-yn-collapse>Fechar</button></dialog>`: o card cresce até virar o detalhe e encolhe de volta |
+| Troca de ícone / copiar | `<button class="yn-btn yn-btn--secondary yn-btn--icon" aria-label="Copiar rastreio" data-yn-copy="BR123456789BR"><span class="yn-swap"><i data-lucide="copy"></i><i data-lucide="check"></i></span></button>`; em botão de liga/desliga, o `.yn-swap` segue o `aria-pressed` |
+| Lista que estica no fim | `<ul class="yn-elastic" style="max-height: 320px">...</ul>` |
+| Imagem que se revela | `<img class="yn-reveal" src="..." alt="Camiseta preta">` |
+| Pulso (contador, etiqueta que mudou) | `YNMovimento.pulsar(elemento)` ou a classe `.yn-pop` |
 | Campo com erro | `<input class="yn-input" aria-invalid="true" aria-describedby="e1"><span class="yn-error" id="e1">Informe um e-mail válido.</span>` |
 | Campo com ícone | `<div class="yn-input-wrap"><i data-lucide="search"></i><input class="yn-input" type="search"></div>` |
 | Caixa de seleção / opção única | `<label class="yn-check"><input type="checkbox"> Enviar NF por e-mail</label>` |
@@ -478,9 +540,63 @@ Regras:
 
 Os cards de indicador ficam em grade: `display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));`
 
+### Movimento
+
+O movimento serve para **confirmar** que deu certo, **guiar o olho** quando a tela muda e **mostrar o que está na frente**. Fora isso, não existe.
+
+1. **Nada passa de 400 ms.** O clique responde na hora: o botão afunda, vira "Salvando" ou a tela já mostra o resultado.
+2. **Uso frequente não anima.** Menu de ações, busca com lista, abas, filtro e troca de tema abrem na hora. Tela usada o dia inteiro (quadro de produção, fila do SAC) desliga o resto com `data-motion="off"` na área.
+3. **Quem pede menos movimento é atendido.** O CSS já segue o "reduzir movimento" do aparelho; `<html data-motion="off">` desliga para quem escolheu isso no sistema. Só o "carregando" continua girando.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--duration-fast` | 120 ms | Cor, borda, toque do botão |
+| `--duration-normal` | 200 ms | Janela, aviso, troca de ícone |
+| `--duration-slow` | 400 ms | O teto: cartão que cresce, imagem que se revela, pulso |
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | A curva padrão: sai rápido e pousa devagar |
+| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Passa um pouco do ponto e volta: pulso |
+
+| # | Detalhe | Como |
+|---|---|---|
+| 1 | Pulsar pra confirmar | `data-state="done"` no botão, ou `YNMovimento.salvar(botao, tarefa)` |
+| 2 | Expandir o cartão | `.yn-card--action` + `data-yn-expand="id-do-dialog"`; `data-yn-collapse` ou Esc encolhe |
+| 3 | Ícone com desfoque | `.yn-swap` com dois ícones; liga com `data-on`, `aria-pressed="true"` ou `data-state="done"` no botão |
+| 4 | Efeito elástico | `.yn-elastic` na lista com rolagem (no celular o aparelho já faz) |
+| 5 | Revelar com máscara | `.yn-reveal` no `<img>` |
+| 6 | Escurecer o fundo | Já vem em `.yn-modal`, `.yn-drawer` e `.yn-sheet` abertos com `showModal()`. Menu e dica não escurecem |
+| 7 | Uso frequente | `.yn-menu`, `.yn-combobox` e `.yn-tabs` não animam: não acrescente animação neles |
+| 8 | Lei de Fitts | `.yn-btn--block` logo abaixo do último campo, em formulário curto; 44px de toque |
+| 9 | Lei de Hick | No menu, as ações mais usadas, com ícone; o resto vai para "Mais opções" ou sai |
+| 10 | Limite de 400 ms | Botão que afunda ao toque; `YNMovimento.naHora(...)`; `YNMovimento.vigiar()` nos testes |
+
+**`YNMovimento` (do `movimento.js`):**
+
+| Função | Para quê |
+|---|---|
+| `salvar(botao, tarefa, textos)` | "Salvando" na hora, botão travado contra clique duplo e, no fim, o pulso com "Salvo". Deu erro: o botão volta e o erro segue para quem chamou |
+| `confirmar(botao, "Salvo")` · `pulsar(elemento)` | Só a confirmação · pulso simples |
+| `trocar(elemento, true)` | Liga ou desliga um `.yn-swap` |
+| `expandir(card, dialog)` · `recolher(dialog)` | O mesmo de `data-yn-expand` e `data-yn-collapse`, pelo código |
+| `naHora({ aplicar, enviar, desfazer })` | Mostra o resultado na tela, envia e desfaz se o servidor recusar |
+| `vigiar()` | Avisa no console a interação que levou mais de 400 ms para mudar a tela |
+
+```js
+YNMovimento.naHora({
+  aplicar: () => { total.textContent = ++itens; YNMovimento.pulsar(total); },
+  enviar: () => api.adicionarAoCarrinho(produto),
+  desfazer: () => { total.textContent = --itens; avisar("Não deu para adicionar. Tente de novo."); }
+});
+```
+
+- **Em React**, o que é estado fica no estado: `data-state={salvo ? "done" : undefined}`, `aria-pressed`, `data-on`. Os atributos `data-yn-*` e as classes funcionam sem mais nada. `salvar` e `confirmar` mexem no texto do botão: são para tela sem framework.
+- **Proibido:** animação que se repete sozinha para chamar atenção, animar a entrada de cada linha de tabela, segurar o clique para a animação aparecer, transição de página inteira e `naHora` no que não dá para desfazer (pagamento, nota, mensagem enviada: o botão trava e espera o servidor).
+- Navegador sem transição de visão só abre o detalhe, sem o card crescer. Nada quebra.
+
+Os dez detalhes funcionando, com o código para copiar: https://systemdesing.vercel.app/#movimento
+
 ### React + Tailwind 4 (Lovable, v0, Bolt, Claude Code)
 
-1. Coloque os links do `<head>` (acima) no `index.html`, **incluindo o script de uma linha do tema** (num componente ele pisca), e use as classes `yn-*` em `className` quando servirem.
+1. Coloque os links do `<head>` (acima) no `index.html`, com o `integrity` (o `movimento.js` inclusive), e use as classes `yn-*` em `className` quando servirem. O script de uma linha do tema vai para `public/tema.js` e entra no `<head>` como `<script src="/tema.js"></script>` (num componente ele pisca; escrito dentro do HTML, a CSP bloqueia). Evento é `onClick`, nunca `onclick=""` no HTML. O Lucide vem do pacote `lucide-react`, não do CDN.
 2. No CSS principal (ex.: `src/index.css`), logo depois de `@import "tailwindcss";`, cole **exatamente** este bloco. Ele apaga a paleta do Tailwind (`bg-blue-500` e afins deixam de existir) e cria as cores do padrão:
 
 ```css
@@ -517,12 +633,18 @@ Os cards de indicador ficam em grade: `display: grid; gap: var(--space-4); grid-
   --radius-md: 6px;
   --radius-lg: 10px;
   --radius-full: 999px;
+
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 ```
 
-3. Use só estas classes de cor: `bg-page` (fundo), `bg-panel` (menu, cabeçalho de tabela), `bg-raised` (card), `border-line`, `border-line-strong` (campo), `text-ink`, `text-muted`, `text-decor`, `bg-primary` + `text-on-primary` + `hover:bg-primary-hover` (botão principal), `bg-primary-subtle`, `text-tone-success|info|warning|danger` e `bg-tone-*/10` (status), `outline-ring` (foco). Raios: `rounded-sm|md|lg|full`.
+3. Use só estas classes de cor: `bg-page` (fundo), `bg-panel` (menu, cabeçalho de tabela), `bg-raised` (card), `border-line`, `border-line-strong` (campo), `text-ink`, `text-muted`, `text-decor`, `bg-primary` + `text-on-primary` + `hover:bg-primary-hover` (botão principal), `bg-primary-subtle`, `text-tone-success|info|warning|danger` e `bg-tone-*/10` (status), `outline-ring` (foco). Raios: `rounded-sm|md|lg|full`. Movimento: `transition` (já dura 120 ms na curva do padrão), `duration-120|200|400`, `ease-out` e `ease-spring`.
 4. O espaçamento do Tailwind já é de 4 em 4px: use a escala normal (`p-4`, `gap-6`).
-5. **Proibido:** cor crua (`#2563eb`, `bg-blue-600`), `rounded-xl`/`2xl`, `shadow-xl`, `text-[11px]`, remapear a paleta para fazer o tema escuro. O tema escuro e a cor do cliente já vêm dos tokens.
+5. **Proibido:** cor crua (`#2563eb`, `bg-blue-600`), `rounded-xl`/`2xl`, `shadow-xl`, `text-[11px]`, `duration-500` ou maior, `animate-bounce` e `animate-ping`, remapear a paleta para fazer o tema escuro. O tema escuro e a cor do cliente já vêm dos tokens.
 6. A casca é a mesma da seção "Estrutura de um sistema": `<div className="yn-shell" data-nav={navAberta ? "open" : undefined} data-sidebar={recolhido ? "collapsed" : undefined}>`. O tema troca com a mesma função `definirTema` (em `src/lib/tema.ts`). Ícones: `lucide-react` com `strokeWidth={1.75}`; o botão de tema usa `<Moon className="yn-only-light" />` e `<Sun className="yn-only-dark" />`.
 
 **shadcn/ui:** se o projeto já usa, aponte as variáveis dele para os tokens: `--background: var(--color-bg)`, `--foreground: var(--color-text)`, `--card: var(--color-surface-raised)`, `--muted: var(--color-surface)`, `--muted-foreground: var(--color-text-muted)`, `--border: var(--color-border)`, `--input: var(--color-border-strong)`, `--primary: var(--color-brand)`, `--primary-foreground: var(--color-brand-contrast)`, `--destructive: var(--color-danger)`, `--ring: var(--color-focus)`, `--radius: 0.375rem`.
@@ -545,6 +667,7 @@ Use as tabelas da seção 3 e estas medidas:
 | Área de toque | 44px em tudo que se aperta |
 | Tema | Claro e escuro obrigatórios: começa igual ao aparelho, com opção de trocar guardada no aparelho |
 | Foco do teclado | Contorno de 2px na cor do texto, afastado 2px |
+| Movimento | 120 ms (cor, toque), 200 ms (janela, aviso), 400 ms (o teto: confirmação, cartão que cresce). Curva que sai rápido e pousa devagar (`0.22, 1, 0.36, 1`); pulso com mola leve (`0.34, 1.56, 0.64, 1`). Botão encolhe a 97% ao toque. Menu, busca e abas abrem sem animação. Seguir o "reduzir movimento" do aparelho |
 
 ---
 
@@ -566,23 +689,24 @@ Use as tabelas da seção 3 e estas medidas:
 14. **Faixa no topo** para: modo demonstração, sem internet, versão nova disponível.
 15. **Tela de trabalho usa a largura toda do monitor.** Formulário e texto usam `.yn-content--narrow`.
 16. **Aba Diagnóstico em todo sistema** (seção 11), com só as regras que valem para o perfil dele.
+17. **Movimento com motivo:** nada passa de 400 ms, o que se usa toda hora (menu, busca, abas) abre sem animação e nada pisca sozinho (seção 5, Movimento).
 
 ### Leis de UX
 
-Cada lei vira uma regra que dá para conferir na tela. Explicação e exemplo de cada uma: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/08-leis-de-ux.md
+Cada lei vira uma regra que dá para conferir na tela. Explicação e exemplo de cada uma: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/docs/08-leis-de-ux.md
 
 | Lei | O que o sistema faz |
 |---|---|
-| 1. Hick (mais opções, decisão mais lenta) | Um botão principal por tela; menu com até 8 itens por grupo; mais de 5 filtros vão para trás de "Filtros"; escolha entre muitos itens vira `.yn-combobox` |
-| 2. Fitts, tamanho | 44px de toque; o rótulo também é clicável; a ação principal é o maior botão |
+| 1. Hick (mais opções, decisão mais lenta) | Um botão principal por tela; menu com até 8 itens por grupo, com as ações mais usadas e o resto em "Mais opções"; mais de 5 filtros vão para trás de "Filtros"; escolha entre muitos itens vira `.yn-combobox` |
+| 2. Fitts, tamanho | 44px de toque; o rótulo também é clicável; a ação principal é o maior botão (`.yn-btn--block` em formulário curto) |
 | 3. Jakob (funcionar como os outros sites) | Logo leva ao início, busca no topo, carrinho no canto, menu à esquerda no computador; checkout na ordem do Mercado Livre e da Shopee; nenhum gesto escondido |
 | 4. Proximidade | Rótulo colado no campo; grupos separados por 24px ou mais; ações de um item dentro do item |
 | 5. Miller (7 itens na memória) | Máscaras (CPF, telefone, R$), formulário em seções, número formatado; contexto (cliente, pedido) sempre à vista |
-| 6. Doherty (resposta em até 0,4 s) | O botão reage na hora (`aria-busy`); resultado antes da confirmação quando é seguro; esqueleto; lista paginada no banco; tela principal em até 2 s no 4G |
-| 7. Von Restorff (o diferente é lembrado) | Só uma coisa se destaca por tela; cor de status só quando pede atenção; nada piscando |
-| 8. Fitts, distância | Ações em sequência juntas; no celular, a ação principal no alcance do polegar (rodapé fixo, abas, botão flutuante); Excluir longe da ação principal |
+| 6. Doherty (resposta em até 0,4 s) | O botão reage na hora (afunda, `aria-busy`); resultado antes da confirmação quando dá para desfazer (`YNMovimento.naHora`); nenhuma animação passa de 400 ms; esqueleto; lista paginada no banco; tela principal em até 2 s no 4G |
+| 7. Von Restorff (o diferente é lembrado) | Só uma coisa se destaca por tela; cor de status só quando pede atenção; nada piscando; janela aberta escurece o resto |
+| 8. Fitts, distância | Ações em sequência juntas; a ação principal logo abaixo do último campo e, no celular, no alcance do polegar (rodapé fixo, abas, botão flutuante); Excluir longe da ação principal |
 | 9. Posição serial | O mais usado primeiro no menu e o segundo mais importante por último; o que pede ação no topo da lista |
-| 10. Pico-fim | Sucesso caprichado, com confirmação clara e o próximo passo; o fim de um fluxo nunca é tela vazia nem erro genérico |
+| 10. Pico-fim | Sucesso caprichado: o botão confirma na hora (`data-state="done"`, pulsa uma vez), com mensagem clara e o próximo passo; o fim de um fluxo nunca é tela vazia nem erro genérico |
 | 11. Zeigarnik (o incompleto gruda) | Rascunho salvo, "Alterações não salvas", progresso ("3 de 5"), carrinho lembrado, pendências com contador |
 | 12. Navalha de Occam | Campo, tela ou etapa sem motivo sai |
 | 13. Tesler (a complexidade muda de lado) | O sistema faz o trabalho chato: CEP preenche, frete e total calculados, valor padrão, importar em vez de digitar |
@@ -662,7 +786,7 @@ Modelos (troque o que está entre colchetes; preço e valor ficam fora):
 6. **Resultado:** "[2 ou 4] semanas de [sistema]: [número] antes [x], agora [y]. Ajustes pedidos: [lista]. Sigo com [próximo] se você concordar."
 7. **Problema no sistema:** "Aviso: [o que parou] desde [hora]. O que já fizemos: [ação]. Enquanto isso: [o que fazer]. Próxima atualização até [hora]." Depois, por escrito: o que aconteceu, por quê e o que mudou para não repetir.
 
-Detalhes: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/09-comunicacao.md
+Detalhes: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/docs/09-comunicacao.md
 
 ---
 
@@ -704,6 +828,16 @@ Detalhes: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/0
 - Webhook com segredo no **cabeçalho** ou HMAC, nunca na URL. CORS restrito. `vercel.json` com cabeçalhos de segurança.
 - IA recebe o **mínimo** de dado pessoal; ela sugere, nunca responde sozinha ao cliente.
 - Senhas, tokens e chaves **só em variável de ambiente**. Nunca no código, no README ou colados no chat. O `.env` nunca vai para o Git.
+- **Variável `VITE_` vai para o navegador** e qualquer pessoa lê: só a URL do Supabase e a chave `anon`/`publishable`. Chave `service_role`/`sb_secret_`, da IA, do gateway, do Mercado Livre e da Meta só em Edge Function ou API.
+- **O que vem de fora é texto, nunca código** (nome de cliente, mensagem do WhatsApp, pergunta do Mercado Livre): proibido `dangerouslySetInnerHTML` ou `innerHTML` com isso (precisou de HTML, passe pelo DOMPurify). Validação no servidor com Zod. Filtro do Supabase nunca montado juntando texto (`` .or(`name.ilike.%${busca}%`) ``): use `.ilike("name", ...)` ou RPC com parâmetro.
+- **Link público** (acompanhar pedido, proposta, segunda via) usa token aleatório, nunca o número do pedido: com `/pedido/4817`, quem troca para `4818` vê o pedido de outro cliente.
+- **Pagamento:** cartão só no checkout do gateway, nunca passa pelo sistema. "Pago" só depois de o servidor consultar o pagamento no gateway; nunca pelo `?status=approved` da URL de volta nem só pelo corpo do webhook.
+- **CSP** no `vercel.json` (modelo em `templates/vercel.json`): sem script escrito dentro do HTML e sem `onclick=""`; domínio novo (Sentry, SDK do gateway) entra na lista no mesmo PR, nunca com `*`.
+- **Dependências:** lockfile no Git; `npm audit` e gitleaks no CI (`templates/ci.yml`); Dependabot ligado (`templates/dependabot.yml`). Script ou CSS de CDN com versão fixa, `integrity` e `crossorigin`. Pixel, Analytics e chat de terceiros nunca em tela logada com dado de cliente.
+- **Arquivo enviado:** tipo conferido pelo conteúdo, tamanho máximo e nome gerado pelo sistema; SVG ou HTML de fora nunca abre direto na página. **Planilha exportada:** célula de texto que começa com `=`, `+`, `-` ou `@` ganha um `'` na frente.
+- **Exportar ou apagar em massa:** só gestor, registrado na linha do tempo (quem, quando, quantas linhas).
+- **IA:** texto de cliente é dado, não ordem (*prompt injection*). A IA não tem ferramenta que grava, envia, estorna ou dá desconto sem uma pessoa aprovar. Chave da IA só no servidor, com limite de gasto no painel.
+- **Incidente** (vazou dado ou entrou quem não devia): conter na hora (revogar chaves, derrubar sessões) → guardar a prova → medir o que vazou → avisar o cliente no mesmo dia (modelo 7 da seção 8) → corrigir e registrar. Havendo risco relevante às pessoas, o cliente (controlador) avisa a ANPD e os titulares; a Resolução CD/ANPD nº 15/2024 dá 3 dias úteis (confira o prazo atual). Roteiro completo: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/docs/06-seguranca-lgpd.md
 - Nunca registrar em log token, CPF ou telefone completo.
 - Marketing só para quem autorizou (`marketing_opt_in = true`), conforme a LGPD.
 - Webhook responde na hora e processa depois. Tudo pode ser repetido sem duplicar dados (atualiza se existe, cria se não existe).
@@ -715,6 +849,7 @@ Detalhes: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/0
 
 - Camadas: tela → `actions` (grava + registra na linha do tempo + avisa) → store/api. Leitura que calcula fica em funções puras com teste.
 - **Modo demonstração:** sem as variáveis do Supabase, o sistema roda com dados em memória, abre vazio, e mostra dados de exemplo inventados com `VITE_SAMPLE_DATA=true`.
+- **Visão geral e instalação no celular** em todo sistema (seção 5): manifesto, ícones e convite para instalar; a rota `/` leva o gestor no celular para `/visao-geral`.
 - **Aviso de versão nova** com `/version.json`. App de quem trabalha na rua funciona sem internet, com fila que reenvia sem duplicar.
 - Migrações `AAAAMMDDHHMMSS_nome.sql`, versão única, idempotentes e com instrução de como reverter.
 - Scripts gravam só com `--executar` e nunca imprimem dado pessoal.
@@ -729,7 +864,7 @@ Detalhes: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/0
 Todo sistema tem a aba **Diagnóstico**:
 - fica no endereço `/diagnostico`, no grupo **Sistema** do menu, com o ícone `stethoscope`;
 - só o administrador vê;
-- testa 17 regras de lei, acessibilidade e responsivo nas páginas do próprio sistema.
+- testa 18 regras de lei, acessibilidade, responsivo e segurança nas páginas do próprio sistema.
 
 **Cada sistema segue só o que faz sentido para ele.** As 4 perguntas do perfil (seção 0) decidem. A regra que não vale aparece como "Não se aplica", com o motivo. Não crie página, aviso ou campo para regra que não vale.
 
@@ -751,15 +886,16 @@ Todo sistema tem a aba **Diagnóstico**:
 | 14 | Dados da empresa | Página pública | Rodapé `.yn-legal` com razão social, CNPJ, endereço com CEP, e-mail e telefone |
 | 15 | Conformidade LGPD | Dado pessoal | Encarregado publicado, canal do titular, base legal e prazo de guarda por dado, operadores, plano de incidente |
 | 16 | Riscos jurídicos | Sempre | Resumo do que falhou, com a lei de cada item |
-| 17 | Responsivo ao espaço disponível | Sempre | Sem rolagem lateral; tela de trabalho usa a largura toda; componente se ajusta à área onde está |
+| 17 | Responsivo ao espaço disponível | Sempre | Sem rolagem lateral; tela de trabalho usa a largura toda e nunca tem `max-width` travando; componente se ajusta à área onde está |
+| 18 | Segurança no navegador | Sempre | Nenhuma chave secreta no HTML nem no código que vai para o navegador; nenhuma senha no `localStorage`; só HTTPS; cabeçalhos do `templates/vercel.json` (CSP, nosniff, HSTS, frame-ancestors); script e CSS de CDN com versão fixa, `integrity` e `crossorigin` |
 
-Um CRM interno fica com 9 regras (6, 7, 8, 9, 10, 11, 15, 16 e 17); uma loja virtual, com as 17. Regra por regra, com a base legal: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/docs/07-diagnostico-e-conformidade.md
+Um CRM interno fica com 10 regras (6, 7, 8, 9, 10, 11, 15, 16, 17 e 18); uma loja virtual, com as 18. Regra por regra, com a base legal: https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/docs/07-diagnostico-e-conformidade.md
 
 **Como montar a aba** (o script lê as páginas com a sessão do administrador, não grava nada e não envia nada para fora):
 
 ```html
 <section id="diagnostico" aria-label="Diagnóstico"></section>
-<script src="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.4.0/ui/diagnostico.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.9.0/ui/diagnostico.js" integrity="sha384-EgwMaGHZ7WFPHYTxKik64b1pE98NMmYu8fMUEI7G57wt5EMjMhrjSqmMEAA8/5cU" crossorigin="anonymous"></script>
 <script>
   YNDiagnostico.montar(document.getElementById("diagnostico"), {
     perfil: { publico: false, vende: false, rastreamento: false, dadosPessoais: true },
@@ -769,10 +905,12 @@ Um CRM interno fica com 9 regras (6, 7, 8, 9, 10, 11, 15, 16 e 17); uma loja vir
 </script>
 ```
 
+- O `integrity` da linha acima é o desta versão. Copie a linha inteira; não escreva o hash de cabeça.
 - Em React, chame `window.YNDiagnostico.montar(ref.current, {...})` num `useEffect`.
+- A regra 18 lê o HTML e os arquivos de script do próprio site procurando chave secreta. Ela não lê nada de fora e mostra só o começo da chave achada. HTTPS e cabeçalhos só são testados no endereço publicado: rode lá também, não só em `localhost`.
 - O servidor precisa deixar o sistema abrir as próprias páginas: `X-Frame-Options: SAMEORIGIN` e `Content-Security-Policy: frame-ancestors 'self'`. Nunca `DENY`.
 - Não liste página que grava alguma coisa só de abrir.
-- Modelos das páginas legais: https://github.com/Yanunesxz/SystemDesing/tree/v0.4.0/templates/legal (esqueletos; um advogado revisa antes de publicar).
+- Modelos das páginas legais: https://github.com/Yanunesxz/SystemDesing/tree/v0.9.0/templates/legal (esqueletos; um advogado revisa antes de publicar).
 - O resultado é alerta técnico, não parecer jurídico.
 
 ---
@@ -788,12 +926,20 @@ Um CRM interno fica com 9 regras (6, 7, 8, 9, 10, 11, 15, 16 e 17); uma loja vir
 - [ ] Um botão principal por tela, na cor principal.
 - [ ] Tema claro e escuro: segue o aparelho, tem botão de trocar, a escolha fica guardada e a tela não pisca ao abrir.
 - [ ] Responsivo: conferido em 375px, 768px, 1280px e 1920px, sem rolagem lateral; tela de trabalho usando a largura toda; menu do celular no modelo certo (gaveta ou abas); 44px de toque.
+- [ ] Visão geral em `/visao-geral`: blocos aprovados pelo dono, só gestor, uma coluna em 375px, cada bloco leva à tela de trabalho, mesmos números do Painel.
+- [ ] Sistema instalável no celular: manifesto, ícones e convite para instalar, testado em Android e iPhone de verdade.
 - [ ] Aba Diagnóstico no sistema, com o perfil certo, rodada sem nenhum "Falhou"; itens "Conferir" registrados no `ESTADO.md` com data.
+- [ ] Movimento: nada passa de 400 ms; menu, busca e abas abrem na hora; nada pisca sozinho; salvar confirma com o pulso; a tela funciona com "reduzir movimento" ligado.
 - [ ] Valores alinhados à direita com números de largura fixa.
 - [ ] Textos no tom da seção 8.
-- [ ] Sistema de cliente: cor do cliente só nos lugares permitidos e rodapé "Criado por Yan Nunes" (uma linha pequena, cinza).
+- [ ] Sistema de cliente: cor do cliente só nos lugares permitidos e rodapé "Criado por CPDTech" (uma linha pequena, cinza). Em produto CPDTech, a assinatura do menu é link para https://cpdtech.com.br; no crédito, o nome CPDTech também.
 - [ ] Dinheiro em centavos, datas com fuso de São Paulo explícito, segredos em variável de ambiente.
 - [ ] RLS testada: logado com cada papel, tentei ler e alterar pela API o que não devia, e foi negado.
+- [ ] Nenhuma chave secreta no navegador (só URL e chave `anon` com `VITE_`); regra 18 do Diagnóstico sem "Falhou", rodada no endereço publicado.
+- [ ] Link público com token aleatório, nunca com o número do pedido; "pago" confirmado no gateway pelo servidor.
+- [ ] CI verde com `npm audit` e gitleaks; Dependabot ligado; script e CSS de CDN com `integrity`.
+- [ ] `vercel.json` com a CSP do modelo, ajustada só com os domínios que o sistema usa.
+- [ ] Roteiro de incidente combinado com o dono: quem avisa quem, e em quanto tempo.
 - [ ] Falha, vazio e sem dados têm telas diferentes.
 - [ ] Modo demonstração funciona sem banco.
 - [ ] `ESTADO.md` atualizado.
@@ -802,14 +948,14 @@ Um CRM interno fica com 9 regras (6, 7, 8, 9, 10, 11, 15, 16 e 17); uma loja vir
 
 ## Anexo — CSS do padrão
 
-Use só se os links do jsDelivr (seção 5) não carregarem. É o mesmo conteúdo, versão 0.4.0. O script da aba Diagnóstico não entra aqui: se o jsDelivr cair, copie de https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.4.0/ui/diagnostico.js
+Use só se os links do jsDelivr (seção 5) não carregarem. É o mesmo conteúdo, versão 0.9.0. Os scripts não entram aqui: se o jsDelivr cair, copie de https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/ui/diagnostico.js (aba Diagnóstico) e https://raw.githubusercontent.com/Yanunesxz/SystemDesing/v0.9.0/ui/movimento.js (movimento)
 
 ### ui/tokens.css
 
 ```css
 /*
- * SystemDesing — design tokens v0.4.0
- * Yan Nunes · Sistemas & Consultoria
+ * SystemDesing — design tokens v0.9.0
+ * CPDTech · Sistemas & Consultoria
  * https://github.com/Yanunesxz/SystemDesing
  *
  * TRÊS PARTES
@@ -818,7 +964,7 @@ Use só se os links do jsDelivr (seção 5) não carregarem. É o mesmo conteúd
  *  1. BASE (fixa em todo sistema): fonte Manrope, neutros, cores de status,
  *     espaçamento e bordas. Não muda por cliente.
  *  2. TEMA (muda por cliente): só --color-brand e --color-brand-contrast.
- *     Sem cliente, vale o tema Yan Nunes (preto no claro, branco no escuro).
+ *     Sem cliente, vale o tema CPDTech (preto no claro, branco no escuro).
  *     Para um cliente, carregue DEPOIS deste arquivo um tema-cliente.css
  *     (modelo em templates/tema-cliente.css, gerador na vitrine: index.html).
  *
@@ -919,9 +1065,14 @@ Use só se os links do jsDelivr (seção 5) não carregarem. É o mesmo conteúd
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
 
-  /* Movimento */
-  --duration-fast: 120ms;
-  --duration-normal: 200ms;
+  /* Movimento (docs/02-visual.md, "Movimento").
+     Nada passa de 400 ms: acima disso a pessoa acha que travou (limiar de Doherty).
+     O que se usa toda hora (menu, busca, abas) abre sem animação. */
+  --duration-fast: 120ms;    /* cor, borda, toque do botão */
+  --duration-normal: 200ms;  /* janela, aviso, troca de ícone */
+  --duration-slow: 400ms;    /* o teto: cartão que cresce, imagem que se revela, elástico, pulso */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);        /* sai rápido e pousa devagar: a curva padrão */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);  /* passa um pouco do ponto e volta: pulso e elástico */
 
   /* Layout de painel */
   --sidebar-width: 248px;
@@ -929,13 +1080,13 @@ Use só se os links do jsDelivr (seção 5) não carregarem. É o mesmo conteúd
   --topbar-height: 56px;
   --tabbar-height: 64px;           /* abas embaixo, no celular */
   --content-narrow: 960px;         /* tela de formulário ou de leitura (.yn-content--narrow) */
-  --content-max: 1280px;           /* limite da v0.2; desde a v0.3 a tela de trabalho usa a largura toda */
+  /* --content-max (1280px) saiu na v0.4.1: tela de trabalho não tem limite de largura */
 
   /* Área mínima de toque no celular (botão, campo, item de lista) */
   --touch-min: 44px;
 }
 
-/* ---------- 2. TEMA PADRÃO: Yan Nunes ---------- */
+/* ---------- 2. TEMA PADRÃO: CPDTech ---------- */
 :where(:root) {
   --color-brand: var(--yn-black);
   --color-brand-contrast: var(--yn-white);
@@ -1010,8 +1161,8 @@ Use só se os links do jsDelivr (seção 5) não carregarem. É o mesmo conteúd
 
 ```css
 /*
- * SystemDesing — componentes de painel v0.4.0
- * Yan Nunes · Sistemas & Consultoria
+ * SystemDesing — componentes de painel v0.9.0
+ * CPDTech · Sistemas & Consultoria
  *
  * Requer ui/tokens.css carregado ANTES.
  * Todas as classes começam com "yn-". Exemplos de uso na vitrine (index.html)
@@ -1081,6 +1232,18 @@ svg.lucide.yn-icon-24 { width: 24px; height: 24px; }
     transition: none !important;
     animation: none !important;
   }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Movimento desligado por escolha: <html data-motion="off"> (preferência da pessoa) ou só na área
+   que ela usa o dia inteiro. Tudo abre na hora; o "carregando" continua girando. */
+[data-motion="off"] {
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+  --duration-slow: 0ms;
 }
 
 /* ---------- Texto ---------- */
@@ -1132,8 +1295,11 @@ svg.lucide.yn-icon-24 { width: 24px; height: 24px; }
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--duration-fast), border-color var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), transform var(--duration-fast) var(--ease-out);
 }
+
+/* Resposta ao toque: o botão afunda na hora, antes de qualquer coisa carregar */
+.yn-btn:active:not(:disabled) { transform: scale(0.97); }
 
 .yn-btn:disabled {
   opacity: 0.5;
@@ -1188,6 +1354,12 @@ svg.lucide.yn-icon-24 { width: 24px; height: 24px; }
 
 .yn-btn--sm.yn-btn--icon { width: 32px; padding: 0; }
 
+/* Largura toda: a ação principal de formulário curto (login, pagamento), logo abaixo do último campo */
+.yn-btn--block {
+  display: flex;
+  width: 100%;
+}
+
 /* Carregando: <button class="yn-btn ..." aria-busy="true" disabled>Salvando</button> */
 .yn-btn[aria-busy="true"] {
   cursor: progress;
@@ -1204,12 +1376,55 @@ svg.lucide.yn-icon-24 { width: 24px; height: 24px; }
   animation: yn-spin 0.7s linear infinite;
 }
 
+/* Confirmado: <button class="yn-btn yn-btn--primary" data-state="done">Salvo</button>
+   O botão fica verde, ganha o ✓ e pulsa uma vez. Dura pouco e volta (YNMovimento.salvar cuida disso). */
+.yn-btn[data-state="done"] {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-bg);
+  pointer-events: none;
+  animation: yn-pop var(--duration-slow) var(--ease-spring), yn-ring var(--duration-slow) ease-out;
+}
+
+.yn-btn[data-state="done"]:not(.yn-btn--icon) > svg { display: none; }
+
+.yn-btn[data-state="done"]:not(.yn-btn--icon)::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 10px;
+  margin: -3px 3px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  transform: rotate(45deg);
+  animation: none;
+}
+
 /* ---------- Card ---------- */
 .yn-card {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
+}
+
+/* Card que se abre: <article class="yn-card yn-card--action" role="button" tabindex="0" data-yn-expand="id-do-dialog">
+   Clicar faz o próprio card crescer até virar o detalhe (ver Movimento, mais abaixo). */
+.yn-card--action {
+  cursor: pointer;
+  transition: border-color var(--duration-fast), transform var(--duration-fast) var(--ease-out);
+}
+
+.yn-card--action:hover { border-color: var(--color-border-strong); }
+.yn-card--action:active { transform: scale(0.99); }
+
+button.yn-card--action {
+  display: block;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
 }
 
 /* ---------- Indicador (KPI) ---------- */
@@ -1772,7 +1987,8 @@ button.yn-chip:hover { border-color: var(--color-border-strong); }
 .yn-tooltip:hover::after,
 .yn-tooltip:focus-visible::after { opacity: 1; }
 
-/* Menu de ações: <details class="yn-menu"><summary class="yn-btn yn-btn--secondary">Ações</summary><div class="yn-menu__list">...</div></details> */
+/* Menu de ações: <details class="yn-menu"><summary class="yn-btn yn-btn--secondary">Ações</summary><div class="yn-menu__list">...</div></details>
+   Abre na hora, sem animação: menu, busca com lista e abas são de uso frequente (docs/02, "Movimento"). */
 .yn-menu {
   position: relative;
   display: inline-block;
@@ -1897,7 +2113,7 @@ button.yn-chip:hover { border-color: var(--color-border-strong); }
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--color-bg);
-  animation: yn-rise var(--duration-normal) ease-out;
+  animation: yn-rise var(--duration-normal) var(--ease-out);
 }
 
 /* Janela e painel lateral: <dialog class="yn-modal"> e <dialog class="yn-drawer"> com showModal() */
@@ -1925,8 +2141,20 @@ button.yn-chip:hover { border-color: var(--color-border-strong); }
   border-width: 0 0 0 1px;
 }
 
+/* O que abre na frente e pede resposta escurece o resto da tela: uma coisa só chama a atenção */
 .yn-modal::backdrop,
-.yn-drawer::backdrop { background: rgb(0 0 0 / 0.45); }
+.yn-drawer::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  animation: yn-fade var(--duration-normal) ease-out;
+}
+
+.yn-modal[open] { animation: yn-rise var(--duration-normal) var(--ease-out); }
+.yn-drawer[open] { animation: yn-drawer-in var(--duration-normal) var(--ease-out); }
+
+/* Aberto a partir de um card que cresceu: o movimento é o do card, não o da janela */
+.yn-modal[data-expanded],
+.yn-drawer[data-expanded],
+.yn-sheet[data-expanded] { animation: none; }
 
 .yn-dialog__header h2 { font-size: var(--text-lg); }
 
@@ -2685,9 +2913,13 @@ button.yn-chip:hover { border-color: var(--color-border-strong); }
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   color: var(--color-text);
+  animation: yn-rise var(--duration-normal) var(--ease-out);
 }
 
-.yn-sheet::backdrop { background: rgb(0 0 0 / 0.45); }
+.yn-sheet::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  animation: yn-fade var(--duration-normal) ease-out;
+}
 
 @media (max-width: 768px) {
   .yn-sheet {
@@ -2698,7 +2930,7 @@ button.yn-chip:hover { border-color: var(--color-border-strong); }
     padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
     border-width: 1px 0 0;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    animation: yn-sheet-up var(--duration-normal) ease-out;
+    animation: yn-sheet-up var(--duration-normal) var(--ease-out);
   }
 
   /* Alça */
@@ -3573,11 +3805,90 @@ body:has(> .yn-fab) .yn-content { padding-bottom: calc(56px + var(--space-8)); }
   .yn-consent__actions .yn-btn { flex: 1; }
 }
 
+/* ---------- Movimento ---------- */
+/* Os detalhes que fazem a tela parecer lisa (docs/02-visual.md, "Movimento").
+   O CSS dá a cara; ui/movimento.js liga o que depende de clique, rolagem ou carga.
+   Regras: nada passa de 400 ms, e o que se usa toda hora abre sem animação. */
+
+/* Pulso: um elemento que acabou de mudar (contador do carrinho, etiqueta de status) pulsa uma vez.
+   <span class="yn-count yn-pop">4</span>, ou YNMovimento.pulsar(elemento) para repetir. */
+.yn-pop { animation: yn-pop var(--duration-slow) var(--ease-spring); }
+
+/* Troca de ícone com desfoque: um ícone vira o outro, em vez de trocar seco.
+   <span class="yn-swap"><i data-lucide="copy"></i><i data-lucide="check"></i></span>
+   Liga com data-on no .yn-swap, ou com aria-pressed="true" / data-state="done" no botão em volta. */
+.yn-swap {
+  display: inline-grid;
+  place-items: center;
+}
+
+.yn-swap > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--duration-normal) var(--ease-out), transform var(--duration-normal) var(--ease-out), filter var(--duration-normal) var(--ease-out);
+}
+
+.yn-swap > :nth-child(2),
+:is(.yn-swap[data-on], [aria-pressed="true"] > .yn-swap, [data-state="done"] > .yn-swap) > :nth-child(1) {
+  opacity: 0;
+  transform: scale(0.5);
+  filter: blur(4px);
+}
+
+:is(.yn-swap[data-on], [aria-pressed="true"] > .yn-swap, [data-state="done"] > .yn-swap) > :nth-child(2) {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* Lista elástica: no fim da rolagem ela estica um pouco e volta, em vez de travar seco.
+   <ul class="yn-elastic" style="max-height: 320px">...</ul>
+   No celular o aparelho já faz; no mouse, ui/movimento.js move as linhas por --yn-pull. */
+.yn-elastic {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.yn-elastic > * { translate: 0 var(--yn-pull, 0px); }
+
+/* Imagem que se revela: abre de um lado para o outro, como cortina, quando termina de carregar.
+   <img class="yn-reveal" src="..." alt="...">
+   Sem ui/movimento.js a imagem só aparece. Imagem que já estava carregada não anima. */
+:root[data-yn-movimento] img.yn-reveal:not([data-reveal]) { clip-path: inset(0 100% 0 0); }
+.yn-reveal[data-reveal="in"] { animation: yn-reveal var(--duration-slow) var(--ease-out); }
+
+/* Cartão que cresce: o card vira o detalhe sem trocar de tela, e o olho não se perde.
+   YNMovimento.expandir(card, dialog) ou data-yn-expand="id-do-dialog" no card.
+   Navegador sem transição de visão só abre o detalhe. */
+::view-transition-group(yn-expand) {
+  overflow: clip;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-md);
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(yn-expand),
+::view-transition-new(yn-expand) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  animation-duration: var(--duration-normal);
+}
+
 /* ---------- Animações ---------- */
 @keyframes yn-spin { to { transform: rotate(360deg); } }
 @keyframes yn-pulse { 50% { opacity: 0.45; } }
 @keyframes yn-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes yn-sheet-up { from { transform: translateY(100%); } }
+@keyframes yn-fade { from { opacity: 0; } }
+@keyframes yn-drawer-in { from { transform: translateX(100%); } }
+@keyframes yn-pop { from { transform: scale(0.94); } }
+@keyframes yn-ring {
+  from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-success) 45%, transparent); }
+  to { box-shadow: 0 0 0 8px transparent; }
+}
+@keyframes yn-reveal { from { clip-path: inset(0 100% 0 0); } }
 
 /* ---------- Layout de painel ---------- */
 /* Computador: menu lateral fixo (pode recolher para só ícones com data-sidebar="collapsed" no .yn-shell).
@@ -3620,7 +3931,7 @@ body:has(> .yn-fab) .yn-content { padding-bottom: calc(56px + var(--space-8)); }
 
 .yn-sidebar__head .yn-sidebar__brand { padding: 0; }
 
-/* Assinatura no menu: "YAN NUNES" (Yan em Bold, Nunes em Regular) + nome do produto */
+/* Assinatura no menu: "CPDTECH" (CPD em Bold, Tech em Regular) + nome do produto */
 .yn-sidebar__brand {
   display: flex;
   flex-wrap: wrap;
@@ -3638,7 +3949,16 @@ body:has(> .yn-fab) .yn-content { padding-bottom: calc(56px + var(--space-8)); }
   font-weight: var(--weight-regular);
 }
 
-/* Produto: YAN NUNES · CRM, YAN NUNES · SALES... */
+/* O nome CPDTech na assinatura é sempre um link para o site:
+   <a href="https://cpdtech.com.br" rel="noopener" target="_blank">CPD<span class="yn-light">Tech</span></a> */
+.yn-sidebar__brand a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.yn-sidebar__brand a:hover { text-decoration: underline; }
+
+/* Produto: CPDTECH · CRM, CPDTECH · SALES... */
 .yn-sidebar__product {
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
@@ -3904,14 +4224,14 @@ body:has(> .yn-fab) .yn-content { padding-bottom: calc(56px + var(--space-8)); }
     box-shadow: var(--shadow-md);
     visibility: hidden;
     transform: translateX(-100%);
-    transition: transform var(--duration-normal) ease-out, visibility 0s linear var(--duration-normal);
+    transition: transform var(--duration-normal) var(--ease-out), visibility 0s linear var(--duration-normal);
   }
 
   /* Aberta: fica visível na hora (o foco já pode entrar); fechada: some só depois de deslizar */
   .yn-shell[data-nav="open"] .yn-sidebar {
     visibility: visible;
     transform: none;
-    transition: transform var(--duration-normal) ease-out, visibility 0s;
+    transition: transform var(--duration-normal) var(--ease-out), visibility 0s;
   }
 
   .yn-shell[data-nav="open"] .yn-scrim {
@@ -4000,7 +4320,7 @@ body:has(> .yn-fab) .yn-content { padding-bottom: calc(56px + var(--space-8)); }
 /* ---------- Crédito "Criado por" ---------- */
 /* Obrigatório no rodapé de todo sistema entregue: uma linha pequena, como marca d'água.
    Sempre neutro, nunca na cor do cliente.
-   <footer class="yn-credit">Criado por <a href="..." rel="noopener" target="_blank">Yan Nunes</a></footer> */
+   <footer class="yn-credit">Criado por <a href="https://cpdtech.com.br" rel="noopener" target="_blank">CPDTech</a></footer> */
 .yn-credit {
   display: flex;
   flex-wrap: wrap;
@@ -4032,7 +4352,7 @@ body:has(> .yn-fab) .yn-content { padding-bottom: calc(56px + var(--space-8)); }
   height: 12px;
 }
 
-/* Marcação antiga (v0.1): <span class="yn-credit__name"><strong>Yan</strong> Nunes</span> */
+/* Marcação antiga (v0.1): <span class="yn-credit__name"><strong>CPD</strong>Tech</span> */
 .yn-credit__name strong {
   font-weight: inherit;
 }

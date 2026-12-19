@@ -11,20 +11,20 @@
 Você vai trabalhar no **CSP-MKT**, da Yan Nunes — Sistemas & Consultoria.
 - O que é: central de marketing do grupo Corpo Sensual e Plumene — custo por cliente novo por marca e canal, chegada de leads, campanhas de Meta/TikTok/Google separando gestor humano e Claude, Instagram, SEO e GEO, e a fila de aprovação do que o Claude executa.
 - Para quem: o dono do grupo; depois, o gestor de tráfego.
-- Stack: React + Vite + TypeScript + Tailwind 4 + Supabase (padrão Yan Nunes v0.4.0), com worker em Python no Railway (desvio registrado) e n8n para gatilhos e avisos.
+- Stack: React + Vite + TypeScript + Tailwind 4 + Supabase (Padrão CPDTech v0.9.0), com worker em Python no Railway (desvio registrado) e n8n para gatilhos e avisos.
 - Repositório: Yanunesxz/CSP-MKT. Produção: ainda não publicado.
 
 ## Quem vence quando os documentos discordam
 
 1. Para **regras do negócio**: `docs/PROMPT-CSP-MKT.md` (prompt de partida com as 10 perguntas respondidas) e `docs/decisoes/` vencem.
-2. Para **visual, dados e segurança**: `PADRAO-YAN-NUNES.md` vence, com os desvios registrados em `CLAUDE.md` → "Regras vigentes".
+2. Para **visual, dados e segurança**: `PADRAO-CPDTECH.md` vence, com os desvios registrados em `CLAUDE.md` → "Regras vigentes".
 3. Para **o estado do projeto**: vale o **código**. Nenhum documento (nem este) vence o que está no Git.
 
 ## Leia antes de qualquer coisa
 
 1. `CLAUDE.md` (regras vigentes deste sistema).
 2. `ESTADO.md` (o que está pronto, o que falta, o que está quebrado).
-3. `PADRAO-YAN-NUNES.md` (padrão visual e técnico).
+3. `PADRAO-CPDTECH.md` (padrão visual e técnico).
 4. As decisões em `docs/decisoes/` que tocam o que você vai mexer.
 
 Siga o processo de criação (seção 0 do padrão) a partir da fase que está no `ESTADO.md`.
