@@ -2,7 +2,7 @@
 
 > Para quem vai construir um módulo em `apps/web/src/modules/<modulo>/`. Tudo que a tela precisa já existe:
 > store, queries, filtros na URL, sessão, casca e componentes `yn-*` em React. Leia isto, não o código inteiro.
-> Regras gerais: `CLAUDE.md` (regras vigentes) e `PADRAO-YAN-NUNES.md` (seções 5, 7, 8).
+> Regras gerais: `CLAUDE.md` (regras vigentes) e `PADRAO-CPDTECH.md` (seções 5, 7, 8).
 
 ## 1. Estrutura de pastas
 

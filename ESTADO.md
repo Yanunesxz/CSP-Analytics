@@ -1,6 +1,6 @@
 # Estado do projeto — CSP-MKT
 
-> **Atualizado em:** 2026-12-14 · **por:** sessão de IA (Claude Code), branch `claude/project-thread-wsxnqj`
+> **Atualizado em:** 2026-12-19 · **por:** sessão de IA (Claude Code), branch `claude/padrao-v0.9.0`
 > Atualize este arquivo em **todo PR**. Ele é o que a próxima pessoa ou IA lê primeiro.
 > Nada de senha, token ou dado pessoal aqui.
 
@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-19, **Padrão SystemDesing v0.4.0 → v0.9.0, só a cópia** (branch `claude/padrao-v0.9.0`): os links do jsDelivr de `tokens.css`, `componentes.css` e `diagnostico.js` vão para a tag `v0.9.0`, agora com `integrity` (regra 18); a ponte do Tailwind no `index.css` é a da v0.9.0 (curvas e duração do movimento); `PADRAO-YAN-NUNES.md` vira `PADRAO-CPDTECH.md` (o padrão mudou de nome, sem regra nova). Telas comparadas antes e depois na demonstração (13 telas, 375 e 1280px, claro e escuro): nenhuma mudou. **O que o padrão passou a exigir e NÃO entrou:** a Visão geral do gestor no formato da v0.8.0 (`/visao-geral`, uma coluna no celular, de 3 a 6 blocos: TODO(definir) com o dono, pelas 3 perguntas da seção 0), o sistema instalável no celular, o `ui/movimento.js`, o crédito "Criado por CPDTech" no lugar de "Criado por Yan Nunes" (decisão do dono) e os cabeçalhos de segurança da v0.5.2 (CSP completa no `vercel.json`, que precisa liberar o jsDelivr). Sem migração.
 - 2026-12-14, **Contas a Pagar: tabelas do Resumo com as planilhas** (decisão [0088](docs/decisoes/0088-contas-por-empresa-e-entrou-saiu.md)): "Pago por empresa e categoria" e "Pago nos últimos 12 meses, por empresa" vêm de `api.ap_overview` (sistema + planilhas); as tabelas antigas, só do sistema, saíram. Sem migração.
 - 2026-12-14, **Resumo simples sem "O que cada palavra quer dizer"** (pedido do dono): o cartão saiu da tela, no banco e na demonstração. Sem migração.
 - 2026-12-14, **Contas por empresa, meses anteriores e quanto entrou e quanto saiu** (decisão [0088](docs/decisoes/0088-contas-por-empresa-e-entrou-saiu.md)): Resumo do Contas a Pagar com um card por empresa (Plumene primeiro, vencidas, 7 dias, categorias, 12 meses, "Ver só a…"), `mkt.ap_history` para as planilhas dos meses anteriores (carga pendente da conferência do dono), categorias Comissão, Facção, Estamparia e Salários, e "Quanto entrou e quanto saiu" no fim do Resumo simples. Migração `20261214140000` (precisa aprovação do `producao`).
