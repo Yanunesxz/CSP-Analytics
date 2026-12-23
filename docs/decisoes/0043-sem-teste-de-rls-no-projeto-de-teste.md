@@ -1,7 +1,8 @@
 # 0043 — Sem teste de RLS no projeto de teste
 
 - **Data:** 2026-11-23
-- **Status:** aceita em 2026-11-23 (decisão do dono: "nao quero fazer testa rls", "pode tirar")
+- **Status:** aceita em 2026-11-23 (decisão do dono: "nao quero fazer testa rls", "pode tirar"; a aprovação do ambiente
+  `producao` substituída pela 0089)
 
 ## Contexto
 

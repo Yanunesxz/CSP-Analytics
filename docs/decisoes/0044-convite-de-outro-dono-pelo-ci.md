@@ -1,7 +1,8 @@
 # 0044 — Convite de outro dono pelo CI
 
 - **Data:** 2026-11-26
-- **Status:** proposta em 2026-11-26 (pedido do dono: o segundo login entra como dono, "dono", "preciso do meu login e do dele")
+- **Status:** proposta em 2026-11-26 (pedido do dono: o segundo login entra como dono, "dono", "preciso do meu login e
+  do dele"; a aprovação do ambiente `producao` substituída pela 0089)
 
 ## Contexto
 
