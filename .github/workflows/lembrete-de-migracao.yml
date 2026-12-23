@@ -1,0 +1,55 @@
+# Lembrete de migração (decisão 0089): juntar na main publica o site, mas não muda o banco de produção. Este workflow
+# abre uma issue para o dono com as migrações que entraram, e o job "producao" do ci.yml a fecha depois de aplicar.
+# Não usa segredo e não toca em banco nenhum.
+name: Lembrete de migração
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**']
+
+permissions:
+  contents: read
+  issues: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lembrar:
+    name: Avisar o dono
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Uma issue aberta por vez: a migração que entrar antes de o dono aplicar vira comentário nela. Só vale a que um
+      # robô abriu: com o repositório público, qualquer pessoa abre issue com este título.
+      - name: Abrir a issue ou comentar na que já está aberta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTES: ${{ github.event.before }}
+          DONO: ${{ github.repository_owner }}
+          LEMBRETE: Aplicar migração em produção # o mesmo título do ci.yml, que fecha a issue por ele
+          CI: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/ci.yml
+        run: |
+          novas=$(git diff --diff-filter=A --name-only "$ANTES" HEAD -- supabase/migrations | sed -E 's#.*/(.*)#- `\1`#')
+          if [ -z "$novas" ]; then echo "Nenhuma migração nova."; exit 0; fi
+          aberta=$(gh issue list --state open --limit 200 --json number,title,author \
+            --jq '[.[] | select(.title == env.LEMBRETE and .author.is_bot) | .number] | first // empty')
+          if [ -n "$aberta" ]; then
+            gh issue comment "$aberta" --body "Entrou mais uma leva na \`main\`:"$'\n\n'"$novas"
+            exit 0
+          fi
+          gh issue create --title "$LEMBRETE" --assignee "$DONO" --body-file - <<EOF
+          O site já publica a \`main\` nova, mas o banco de produção ainda não tem:
+
+          $novas
+
+          Para aplicar: [Actions → CI → Run workflow]($CI), na \`main\`, com \`migracoes\`. Para só ver o que falta, deixe \`conferir\`.
+
+          Esta issue fecha sozinha quando a aplicação termina (decisão 0089).
+          EOF

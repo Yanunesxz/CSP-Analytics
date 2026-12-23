@@ -37,7 +37,7 @@ Siga o processo de criação (seção 0 do padrão) a partir da fase que está n
 - `brand_id` em toda tabela de fato, nunca em cliente; não existe `company_id` nem `marca_id`.
 - Toda métrica derivada é view ou função SQL; o React só lê views, filtradas no banco, e nunca soma linhas.
 - Nenhuma cor fora dos tokens, inclusive nos gráficos (`--color-series-*` só para canal, marca e operador).
-- Migração só por arquivo em `supabase/migrations/`, aplicada por CI; nunca no SQL Editor. Credencial nunca com `VITE_`, nunca em log.
+- Migração só por arquivo em `supabase/migrations/`, aplicada em produção pelo CI só quando o dono aciona; nunca no SQL Editor. Credencial nunca com `VITE_`, nunca em log.
 - Fatos de segurança de outros sistemas e contagens que envelhecem não entram em README, ESTADO nem decisões.
 
 ## Como verificar antes de dizer que terminou
@@ -54,7 +54,7 @@ Siga o processo de criação (seção 0 do padrão) a partir da fase que está n
 - Mudança visual global só entra depois de eu aprovar no preview.
 - Tela nova passa pelas 8 perguntas das leis de UX (seção 7 do padrão) antes de eu aprovar.
 - Texto de aviso, e-mail ou mensagem ao cliente segue a seção 8 do padrão.
-- "Mesclar sem aplicar não é mesclar": se o PR tem migração, ela precisa estar aplicada.
+- "Mesclar sem aplicar não é mesclar": se o PR tem migração, me avise. Quem aplica sou eu, em Actions → CI → Run workflow, com `migracoes`; você só aciona com o meu ok na conversa (decisão 0089).
 
 ## Sua primeira resposta
 

@@ -1,31 +1,39 @@
 # CI do CSP-MKT: tipos, lint, testes e build em todo PR e na main; as migrações no projeto Supabase de teste, com o
-# teste de RLS pela API (camada 2); as migrações em produção, com aprovação do dono; e o convite do primeiro dono.
-# Antes de juntar este arquivo à main: o ambiente "producao" criado no GitHub com o dono como revisor obrigatório (um
-# job que cita um ambiente que não existe faz o GitHub criá-lo sem regra nenhuma) e os segredos abaixo. Passos e segredos: docs/dados/plano.md, "Como o CI aplica". Aqui só nomes de segredo.
+# teste de RLS pela API (camada 2); e, só quando o dono aciona, as migrações em produção e o convite de dono.
+# Nenhum push aplica migração, senha ou convite em produção (decisão 0089): juntar uma migração só abre o lembrete
+# (lembrete-de-migracao.yml), e o dono aplica em Actions → CI → Run workflow. O ambiente "producao" tem de guardar os
+# segredos de produção e aceitar só a main ("Deployment branches and tags"): um job que cita um ambiente que não existe
+# faz o GitHub criá-lo sem regra nenhuma. Passos e segredos: docs/dados/plano.md, "Como o CI aplica". Aqui só nomes de
+# segredo.
 #
 # Segredos (Settings → Secrets and variables → Actions):
 #   teste:    SUPABASE_DB_URL_TESTE (a conexão do pooler em modo sessão, porta 5432: o runner do GitHub não tem IPv6),
 #             SUPABASE_URL_TESTE, SUPABASE_ANON_KEY_TESTE, SUPABASE_SERVICE_ROLE_KEY_TESTE, MKT_WORKER_DB_PASSWORD_TESTE,
 #             MKT_EXECUTOR_DB_PASSWORD_TESTE, MKT_SETUP_DB_PASSWORD_TESTE, N8N_NOTIFIER_DB_PASSWORD_TESTE
-#   produção (no ambiente "producao", com aprovação manual do dono): SUPABASE_DB_URL_PRODUCAO, MKT_WORKER_DB_PASSWORD,
+#   produção (no ambiente "producao", nunca no repositório): SUPABASE_DB_URL_PRODUCAO, MKT_WORKER_DB_PASSWORD,
 #             MKT_EXECUTOR_DB_PASSWORD, MKT_SETUP_DB_PASSWORD, N8N_NOTIFIER_DB_PASSWORD, SUPABASE_URL,
 #             SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, MKT_SETUP_DATABASE_URL
 # Variável opcional (não é segredo): RLS_MOTIVO=1 mostra, no caso que falhou, a etapa e os códigos HTTP e do banco.
 name: CI
+# Na lista do Actions, a rodada manual diz o que fez; push e PR ficam com o nome padrão.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Produção · {0}', inputs.acao) || '' }}
 
 on:
   pull_request:
   push:
     branches: [main]
-  # Manual: aplicar as migrações e as senhas em produção sem migração nova (job "producao") ou o convite do primeiro
-  # dono, uma vez (job "primeiro-dono"). Os dois pedem a aprovação do dono no ambiente "producao".
+  # Manual, só na main e só o dono (decisão 0089). "conferir" mostra o que falta em produção e não muda nada; vem
+  # marcada para um clique sem querer não aplicar. "migracoes" aplica o que falta e regrava as senhas dos papéis.
+  # "primeiro-dono" (uma vez) e "convidar-dono" mandam o convite de dono.
   workflow_dispatch:
     inputs:
       acao:
-        description: O que rodar
+        description: 'O que rodar em produção (conferir só lê)'
         required: true
         type: choice
+        default: conferir
         options:
+          - conferir
           - migracoes
           - primeiro-dono
           - convidar-dono
@@ -48,8 +56,10 @@ defaults:
 jobs:
   verificar:
     name: Tipos, lint, testes, build e migrações
-    if: github.event_name != 'workflow_dispatch'
+    # No manual, só antes de aplicar: a produção recebe o commit que acabou de passar aqui.
+    if: github.event_name != 'workflow_dispatch' || inputs.acao == 'migracoes'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -97,11 +107,11 @@ jobs:
 
   mudancas:
     name: O que mudou
-    if: github.event_name != 'workflow_dispatch'
+    # Só serve ao rls-teste. Com ele desligado, seria um minuto pago por rodada à toa.
+    if: github.event_name == 'pull_request' && vars.RLS_TESTE == 'ligado'
     runs-on: ubuntu-latest
     outputs:
       banco: ${{ steps.filtro.outputs.banco }}
-      migracoes: ${{ steps.filtro.outputs.migracoes }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,19 +120,10 @@ jobs:
       - name: Comparar com a base (supabase/, scripts do teste e o CI)
         id: filtro
         env:
-          EVENTO: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-          ANTES: ${{ github.event.before }}
         run: |
-          if [ "$EVENTO" = "pull_request" ]; then base="origin/$BASE_REF"; else base="$ANTES"; fi
-          # Sem base para comparar (branch nova): roda tudo.
-          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            { echo "banco=true"; echo "migracoes=true"; } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          mudou() { if git diff --quiet "$base" HEAD -- "$@"; then echo false; else echo true; fi; }
+          mudou() { if git diff --quiet "origin/$BASE_REF" HEAD -- "$@"; then echo false; else echo true; fi; }
           echo "banco=$(mudou supabase scripts/testar-rls.mjs scripts/testar-rls-dados.sql scripts/testar-rls-servicos.sql scripts/senha-dos-papeis.mjs .github/workflows)" >> "$GITHUB_OUTPUT"
-          echo "migracoes=$(mudou supabase/migrations)" >> "$GITHUB_OUTPUT"
 
   rls-teste:
     name: Migrações e teste de RLS no projeto de teste (camada 2)
@@ -274,45 +275,118 @@ jobs:
           node scripts/testar-rls.mjs --limpar
 
   producao:
-    name: Migrações em produção
-    needs: [verificar, mudancas]
-    # No push, só depois do verificar e com migração nova; no manual (acao = migracoes), sem os dois (eles não rodam
-    # no workflow_dispatch). O manual serve para reaplicar o que faltou e regravar as senhas dos papéis.
+    name: Banco de produção
+    needs: verificar
+    # A trava (decisão 0089): à mão, na main e pela conta do dono. Em repositório privado o GitHub não pede aprovação no
+    # ambiente, então o freio é esta condição, e supabase/tests/producao.test.ts reprova o PR que a afrouxar.
+    # actor preencheu o formulário; triggering_actor clicou por último, no "Re-run" inclusive: os dois são o dono.
+    # Se o repositório for para uma organização, github.repository_owner deixa de ser o dono: troque nos três jobs.
     if: >-
-      always() && (
-        (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-         needs.verificar.result == 'success' && needs.mudancas.outputs.migracoes == 'true') ||
-        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.acao == 'migracoes')
-      )
+      !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      (inputs.acao == 'conferir' || (inputs.acao == 'migracoes' && needs.verificar.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # O ambiente "producao" pede a aprovação manual do dono antes de rodar (Settings → Environments).
-    environment: producao
+    # Em "Deployments", só o "migracoes" conta como implantação. Os segredos e as regras do ambiente valem nos dois.
+    environment:
+      name: producao
+      deployment: ${{ inputs.acao == 'migracoes' }}
+    permissions:
+      contents: read
+      issues: write # fecha o lembrete de migração
     concurrency:
       group: supabase-producao
       cancel-in-progress: false
     env:
       SUPABASE_DB_URL_PRODUCAO: ${{ secrets.SUPABASE_DB_URL_PRODUCAO }}
     steps:
-      - uses: actions/checkout@v4
+      # As actions deste job ficam presas a um commit: ele recebe a conexão do banco, e "v1" ou "v4" mudam de conteúdo.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.3.0
+
+      # Segredo que falta aparece aqui, e não no meio da aplicação. O valor não entra neste passo: só se ele chegou.
+      - name: Segredos que este job usa (só os nomes)
+        env:
+          CHEGOU: >-
+            SUPABASE_DB_URL_PRODUCAO=${{ secrets.SUPABASE_DB_URL_PRODUCAO != '' }}
+            MKT_WORKER_DB_PASSWORD=${{ secrets.MKT_WORKER_DB_PASSWORD != '' }}
+            MKT_EXECUTOR_DB_PASSWORD=${{ secrets.MKT_EXECUTOR_DB_PASSWORD != '' }}
+            MKT_SETUP_DB_PASSWORD=${{ secrets.MKT_SETUP_DB_PASSWORD != '' }}
+            N8N_NOTIFIER_DB_PASSWORD=${{ secrets.N8N_NOTIFIER_DB_PASSWORD != '' }}
+            SUPABASE_URL=${{ secrets.SUPABASE_URL != '' }}
+            SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY != '' }}
+        run: |
+          faltam=$(grep -oE '[A-Z0-9_]+=false' <<<"$CHEGOU" | sed 's/=false//; s/^/- /' || true)
+          if [ -n "$faltam" ]; then
+            printf '### Falta segredo no ambiente "producao"\n%s\n' "$faltam" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo 'Todos chegaram.'
+
+      # Só lê (--dry-run). A lista vai também para o resumo da rodada, que aparece sem abrir o log.
+      - name: O que falta em produção (só leitura)
+        env:
+          ACAO: ${{ inputs.acao }}
+        run: |
+          # "Re-run" usa o commit da rodada antiga, e a main pode andar durante os testes: a lista deste commit não basta.
+          git fetch --quiet --no-tags --depth=1 origin main
+          if ! git diff --quiet HEAD FETCH_HEAD -- supabase/migrations; then
+            echo 'A `main` tem migração que esta rodada não vê. Para ela, use Run workflow de novo, não Re-run.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          saida=$(supabase db push --dry-run --include-all --db-url "$SUPABASE_DB_URL_PRODUCAO" 2>&1) || { echo "$saida"; exit 1; }
+          echo "$saida"
+          if [ "$ACAO" = conferir ]; then
+            titulo='Falta em produção. Nada foi aplicado: para aplicar, rode de novo com `migracoes`'
+          else
+            titulo='Faltava em produção no começo desta rodada'
+          fi
+          {
+            if grep -q 'up to date' <<<"$saida"; then
+              echo '### O banco de produção já tem tudo que está neste commit'
+            else
+              echo "### $titulo"
+              grep -oE '[0-9]{14}_[a-z0-9_]+\.sql' <<<"$saida" | sed 's/^/- /' || echo 'A lista está no log deste passo.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # --include-all: dois PRs abertos juntos podem entrar fora da ordem do nome (27/11/2026: a
       # 20261126120000 entrou depois da 20261126170000 e o push recusou tudo). Cada migração é
       # independente e idempotente (seção 10 do padrão), então a que ficou para trás entra também.
       - name: Aplicar as migrações (supabase db push)
+        if: inputs.acao == 'migracoes'
         run: |
           supabase db push --yes --include-all --db-url "$SUPABASE_DB_URL_PRODUCAO"
           psql "$SUPABASE_DB_URL_PRODUCAO" -X -q -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema'"
 
+      # Depois do --yes, tudo que está neste commit está em produção, mesmo que um passo abaixo falhe. Se a main recebeu
+      # outra migração enquanto isto rodava, a issue fica aberta e diz por quê. Falha aqui não reprova a rodada.
+      - name: Fechar o lembrete de migração
+        if: inputs.acao == 'migracoes'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEMBRETE: Aplicar migração em produção
+          RODADA: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin main
+          if git diff --quiet HEAD FETCH_HEAD -- supabase/migrations; then
+            fazer=(close --comment "Aplicada em produção: $RODADA")
+          else
+            fazer=(comment --body "Aplicada até o commit desta rodada: $RODADA. A \`main\` recebeu outra migração depois: rode \`migracoes\` de novo.")
+          fi
+          gh issue list --state open --limit 200 --json number,title,author \
+            --jq '.[] | select(.title == env.LEMBRETE and .author.is_bot) | .number' |
+            while read -r numero; do gh issue "${fazer[0]}" "$numero" "${fazer[@]:1}"; done
+
       - name: Senha dos papéis de serviço (verificador SCRAM; a senha não aparece)
+        if: inputs.acao == 'migracoes'
         env:
           MKT_WORKER_DB_PASSWORD: ${{ secrets.MKT_WORKER_DB_PASSWORD }}
           MKT_EXECUTOR_DB_PASSWORD: ${{ secrets.MKT_EXECUTOR_DB_PASSWORD }}
@@ -325,6 +399,7 @@ jobs:
 
       # Em produção, só o que não precisa de usuário: uma chamada sem login a cada esquema e função volta negada.
       - name: Sem login em produção (RLS-01 a 03)
+        if: inputs.acao == 'migracoes'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -333,7 +408,10 @@ jobs:
 
   primeiro-dono:
     name: Convite do primeiro dono (manual, uma vez)
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.acao == 'primeiro-dono'
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      inputs.acao == 'primeiro-dono'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: producao
@@ -372,7 +450,10 @@ jobs:
 
   convidar-dono:
     name: Convite de outro dono (manual; decisão 0044)
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.acao == 'convidar-dono'
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      inputs.acao == 'convidar-dono'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: producao
