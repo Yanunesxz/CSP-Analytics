@@ -49,8 +49,8 @@ repositório privado os segredos do ambiente, a regra "Deployment branches and t
   segredos; e segredo de produção em "Repository secrets" vale para qualquer branch, com regra ou sem.
 - Sem saldo ou com o orçamento do Actions esgotado, o GitHub não inicia job nenhum: nem o `producao`, nem o lembrete.
   Quando o saldo voltar, `conferir` mostra o que ficou para trás.
-- Migração que falha volta inteira e segura as seguintes, porque a CLI aplica na ordem do nome. O conserto é uma migração
-  nova com a data do nome anterior à da que falhou.
+- Migração que falha volta inteira e segura as seguintes, porque a CLI aplica na ordem do nome. Se a causa está nos dados
+  ou no esquema, o conserto é uma migração nova com a data do nome anterior à da que falhou.
 - A Vercel, no plano Hobby, só publica de repositório privado o commit cujo autor é o dono da conta de lá: juntar por
   merge ou squash. "Rebase and merge" deixa na ponta da `main` o autor do PR, e com commit de IA o site não publica.
 
@@ -59,17 +59,18 @@ repositório privado os segredos do ambiente, a regra "Deployment branches and t
 1. Juntar o PR desta decisão com o repositório ainda público. Até fechar, a aprovação continua valendo por cima.
 2. No repositório, em Settings:
    - Environments → `producao`: "Deployment branches and tags" em "Selected branches and tags", só com a `main`.
-   - Na mesma tela, "Environment secrets": os 9 nomes de produção do cabeçalho do `ci.yml` (`conferir` acusa a falta dos 7
-     que o `migracoes` usa; os outros 2 são dos convites de dono). O que faltar entra com o valor em uso: o GitHub não
-     mostra o que está gravado, e senha nova de papel derruba, no próximo `migracoes`, quem usa a antiga (a do
-     `mkt_worker` é a da `WORKER_DATABASE_URL`, no Railway).
-   - Secrets and variables → Actions: só depois, apagar os de produção que estiverem em "Repository secrets".
+   - Na mesma tela, "Environment secrets": ver, um por um, se estão lá os 9 nomes de produção do cabeçalho do `ci.yml`. O
+     que faltar entra com o valor em uso: o GitHub não mostra o que está gravado, e senha nova de papel derruba, no
+     próximo `migracoes`, quem usa a antiga (a do `mkt_worker` é a da `WORKER_DATABASE_URL`, no Railway).
+   - Secrets and variables → Actions: só depois, apagar os de produção que estiverem em "Repository secrets". Enquanto
+     eles existirem, o job os usa no lugar do que falta no ambiente, e `conferir` não acusa a falta.
    - Branches → "Add classic branch protection rule", padrão `main`: exigir PR, sem "Require approvals" (ninguém aprova o
      próprio PR); exigir o check "Tipos, lint, testes, build e migrações"; marcar "Do not allow bypassing the above
      settings", senão a regra não vale para o dono, nem para a IA que usa a conta dele.
 3. Na conta, em Settings: verificação em duas etapas ligada (Password and authentication); pagamento em dia e orçamento
    de Actions com folga (Billing → Budgets and alerts).
-4. Rodar `conferir` e ler o resumo da rodada.
+4. Rodar `conferir` e ler o resumo da rodada: agora ele acusa o que faltar entre os 7 segredos do `migracoes` (os outros 2
+   são dos convites de dono).
 5. Mudar a visibilidade: Settings → General → Danger Zone.
 6. Rodar `conferir` de novo: tem de começar e não pedir aprovação. Na junção seguinte, ver se a Vercel e o Railway
    publicaram.
