@@ -45,14 +45,14 @@ select '00000000-0000-4000-8000-000000000301', b.id, 'succeeded', 'modelo-de-tes
 
 insert into mkt.traffic_strategies (id, brand_id, month_on, body, budget_cents, target_cost_per_new_customer_cents,
                                     target_cost_per_lead_cents, target_new_customers, updated_by)
-select '00000000-0000-4000-8000-000000000311', b.id, date_trunc('month', current_date)::date,
+select '00000000-0000-4000-8000-000000000311', b.id, date_trunc('month', mkt.today())::date,
        'Foco em lojistas do Sul. Manter o custo por cliente novo abaixo de R$ 300.', 1500000, 30000, 4000, 50,
        '00000000-0000-4000-8000-0000000000d1'
   from mkt.brands b where b.code = 'cs';
 
 insert into mkt.spend_limits (id, ad_account_id, brand_id, platform, monthly_limit_cents, valid_from_on, set_by)
 select '00000000-0000-4000-8000-000000000321', a.id, a.brand_id, a.platform, 1500000,
-       date_trunc('month', current_date)::date, '00000000-0000-4000-8000-0000000000d1'
+       date_trunc('month', mkt.today())::date, '00000000-0000-4000-8000-0000000000d1'
   from mkt.ad_accounts a where a.id = '00000000-0000-4000-8000-000000000201';
 
 -- ---------- Ações ----------

@@ -63,28 +63,30 @@ função `security definer` nasce com `revoke` de `public` e `grant` só ao pape
 ## Como o CI aplica
 
 O CI está em `.github/workflows/ci.yml` desde a branch `ci/ligar-workflow` (antes ficava em `docs/ci.yml` e não rodava no
-GitHub). Ele só entra na `main` depois de existir o ambiente `producao` com o dono como revisor obrigatório e os segredos
-abaixo. Passos:
+GitHub). Os segredos de produção têm de ficar no ambiente `producao`, e ele só pode aceitar a `main`. Nenhum push aplica
+migração em produção: quem aplica é o dono, em Actions → CI → Run workflow (decisão 0089). Passos:
 
 | Quando | Passo | Segredos (nomes) |
 |---|---|---|
 | Todo PR | `pnpm verify`, que agora inclui `supabase/tests` (PGlite: aplica o arquivo de apoio e as migrações, roda a camada 1 e a paridade das listas) | nenhum |
 | Todo PR | Checagem de versão única (já existe), "migração antiga não muda" e "migração não toca o cofre": reprova migração que cite `vault.decrypted_secrets`, `vault.secrets`, `net.http_`, as funções da extensão `http` (`http_get`, `http_post`, `http(`…; a coluna `http_status` não conta) ou `dblink` fora de `private.read_credential` e `private.rotate_credential` | nenhum |
-| PR com mudança em `supabase/` | O job usa `concurrency: supabase-teste` (um por vez) e começa recriando o projeto de teste: apaga os sete esquemas e o histórico de migrações e aplica tudo do zero com `supabase db push` (CLI do Supabase instalada no runner do GitHub, que tem Docker; não precisa de Docker local). Depois, a senha dos papéis de serviço e `scripts/testar-rls.mjs --executar` | `SUPABASE_DB_URL_TESTE`, `SUPABASE_URL_TESTE`, `SUPABASE_ANON_KEY_TESTE`, `SUPABASE_SERVICE_ROLE_KEY_TESTE`, `MKT_WORKER_DB_PASSWORD_TESTE`, `MKT_EXECUTOR_DB_PASSWORD_TESTE`, `MKT_SETUP_DB_PASSWORD_TESTE`, `N8N_NOTIFIER_DB_PASSWORD_TESTE` |
-| Push na `main` | `supabase db push` em **produção**, num ambiente do GitHub com aprovação manual do dono, e a senha dos papéis de serviço | `SUPABASE_DB_URL_PRODUCAO`, `MKT_WORKER_DB_PASSWORD`, `MKT_EXECUTOR_DB_PASSWORD`, `MKT_SETUP_DB_PASSWORD`, `N8N_NOTIFIER_DB_PASSWORD` |
-| Depois do push em produção | Só o caso RLS-01 a 03 (sem login), que não precisa de usuário | `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
-| Manual (`workflow_dispatch`), uma vez | O convite do primeiro dono: chama `setup.create_first_owner_invitation` e pede o convite ao Supabase Auth com a `service_role`, num ambiente com aprovação do dono | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MKT_SETUP_DATABASE_URL` |
+| PR com mudança em `supabase/`, com `RLS_TESTE = ligado` (desligado, decisão 0043) | O job usa `concurrency: supabase-teste` (um por vez) e começa recriando o projeto de teste: apaga os sete esquemas e o histórico de migrações e aplica tudo do zero com `supabase db push` (CLI do Supabase instalada no runner do GitHub, que tem Docker; não precisa de Docker local). Depois, a senha dos papéis de serviço e `scripts/testar-rls.mjs --executar` | `SUPABASE_DB_URL_TESTE`, `SUPABASE_URL_TESTE`, `SUPABASE_ANON_KEY_TESTE`, `SUPABASE_SERVICE_ROLE_KEY_TESTE`, `MKT_WORKER_DB_PASSWORD_TESTE`, `MKT_EXECUTOR_DB_PASSWORD_TESTE`, `MKT_SETUP_DB_PASSWORD_TESTE`, `N8N_NOTIFIER_DB_PASSWORD_TESTE` |
+| Push na `main` com migração nova | Nada é aplicado em produção: `lembrete-de-migracao.yml` abre uma issue para o dono com a lista | nenhum |
+| Manual (`workflow_dispatch`), só o dono, `conferir` | Diz se falta segredo e lista o que falta em **produção** (`supabase db push --dry-run`), sem mudar nada | `SUPABASE_DB_URL_PRODUCAO`; dos outros do `migracoes`, só se chegaram |
+| Manual, só o dono, `migracoes` | `pnpm verify` no mesmo commit, `supabase db push` em **produção**, fecha a issue e regrava a senha dos papéis de serviço | `SUPABASE_DB_URL_PRODUCAO`, `MKT_WORKER_DB_PASSWORD`, `MKT_EXECUTOR_DB_PASSWORD`, `MKT_SETUP_DB_PASSWORD`, `N8N_NOTIFIER_DB_PASSWORD` |
+| Manual, só o dono, `migracoes`, depois de aplicar | Só o caso RLS-01 a 03 (sem login), que não precisa de usuário | `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
+| Manual, só o dono, `primeiro-dono` (uma vez) ou `convidar-dono` (decisão 0044) | O convite de dono: chama `setup.create_first_owner_invitation` ou `setup.create_owner_invitation` e pede o convite ao Supabase Auth com a `service_role` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MKT_SETUP_DATABASE_URL` |
 
 A senha dos papéis de serviço entra por `alter role … with login password` num passo do CI que lê o segredo e nunca o
-imprime. Nada é colado no SQL Editor (decisão 0006). "Mesclar sem aplicar não é mesclar": PR mesclado com migração
-que não subiu entra em "Quebrado ou arriscado" no `ESTADO.md`.
+imprime. Nada é colado no SQL Editor (decisão 0006). "Mesclar sem aplicar não é mesclar": enquanto o dono não aplica, a
+issue de lembrete fica aberta; se o `migracoes` falhar, a migração entra em "Quebrado ou arriscado" no `ESTADO.md`.
 
 > **Nota de 12/11/2026:** as migrações chegaram ao Supabase de produção pela integração do GitHub do Supabase, na
 > junção do PR #1, antes de o CI voltar e antes do teste de RLS no projeto de teste. O `supabase db push` do job de
 > produção aplica só as que faltarem no histórico de lá. Como a volta do CI não muda migração, esse job precisa também
 > de um gatilho manual, com a aprovação do dono, para dar a senha aos papéis de serviço. O "Deploy to production" da
-> integração fica desligado, também depois de o CI voltar: em produção, quem aplica é o job de produção, com a
-> aprovação manual do dono (linha "Push na `main`" da tabela acima); religá-lo pede decisão nova. A conferência do
+> integração fica desligado, também depois de o CI voltar: em produção, quem aplica é o job de produção, acionado pelo
+> dono (tabela acima; até a decisão 0089, com a aprovação dele); religá-lo pede decisão nova. A conferência do
 > catálogo de produção é `scripts/conferir-catalogo.sql` (só leitura; não é migração nem senha). A situação está no
 > `ESTADO.md`.
 
