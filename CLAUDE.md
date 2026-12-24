@@ -6,9 +6,9 @@
   AGENTS.md é uma cópia deste arquivo para outras IAs de código; mantenha os dois iguais.
 -->
 
-Este sistema segue o padrão Yan Nunes. Leia e siga:
+Este sistema segue o Padrão CPDTech (antes "padrão Yan Nunes"), v0.10.0. Leia e siga:
 
-@PADRAO-YAN-NUNES.md
+@PADRAO-CPDTECH.md
 
 Antes de começar qualquer tarefa, leia `ESTADO.md`. Para o estado do projeto, vale o código: confira `git status` e `git log`.
 
