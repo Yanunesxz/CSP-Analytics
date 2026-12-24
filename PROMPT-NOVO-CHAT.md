@@ -11,7 +11,7 @@
 Você vai trabalhar no **CSP-MKT**, da Yan Nunes — Sistemas & Consultoria.
 - O que é: central de marketing do grupo Corpo Sensual e Plumene — custo por cliente novo por marca e canal, chegada de leads, campanhas de Meta/TikTok/Google separando gestor humano e Claude, Instagram, SEO e GEO, e a fila de aprovação do que o Claude executa.
 - Para quem: o dono do grupo; depois, o gestor de tráfego.
-- Stack: React + Vite + TypeScript + Tailwind 4 + Supabase (Padrão CPDTech v0.9.0), com worker em Python no Railway (desvio registrado) e n8n para gatilhos e avisos.
+- Stack: React + Vite + TypeScript + Tailwind 4 + Supabase (Padrão CPDTech v0.10.0), com worker em Python no Railway (desvio registrado) e n8n para gatilhos e avisos.
 - Repositório: Yanunesxz/CSP-MKT. Produção: ainda não publicado.
 
 ## Quem vence quando os documentos discordam

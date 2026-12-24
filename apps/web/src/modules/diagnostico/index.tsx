@@ -10,9 +10,9 @@ import { PageHeader } from '../../components/layout/pagina';
 import { Esqueleto } from '../../components/ui/Esqueleto';
 import { Vazio } from '../../components/ui/Vazio';
 
-const SCRIPT = 'https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.9.0/ui/diagnostico.js';
+const SCRIPT = 'https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.10.0/ui/min/diagnostico.js';
 /** O `integrity` da tag: arquivo diferente do publicado não roda (regra 18 do padrão). */
-const INTEGRITY = 'sha384-EgwMaGHZ7WFPHYTxKik64b1pE98NMmYu8fMUEI7G57wt5EMjMhrjSqmMEAA8/5cU';
+const INTEGRITY = 'sha384-F8DympZXOKvXDNPwlp7nLSCNVktPVAzByZAlV+6/6Yczscs3cqf4Kk4C/bddq1+a';
 
 /** Páginas testadas: todas as rotas, menos esta (abrir o diagnóstico dentro do diagnóstico). */
 const PAGINAS = ROTAS.filter((r) => r !== '/diagnostico');

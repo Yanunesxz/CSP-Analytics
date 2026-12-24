@@ -6,7 +6,7 @@
   AGENTS.md é uma cópia deste arquivo para outras IAs de código; mantenha os dois iguais.
 -->
 
-Este sistema segue o Padrão CPDTech (antes "padrão Yan Nunes"), v0.9.0. Leia e siga:
+Este sistema segue o Padrão CPDTech (antes "padrão Yan Nunes"), v0.10.0. Leia e siga:
 
 @PADRAO-CPDTECH.md
 

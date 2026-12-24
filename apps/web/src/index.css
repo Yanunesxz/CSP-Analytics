@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import './styles/series.css';
 
-/* Ponte Tailwind 4 do Padrão CPDTech (ui/tailwind.css v0.9.0), colada exatamente.
+/* Ponte Tailwind 4 do Padrão CPDTech (ui/tailwind.css v0.10.0), colada exatamente.
    Apaga a paleta do Tailwind e cria as cores do padrão a partir dos tokens. */
 @theme inline {
   --color-*: initial;
@@ -9,14 +9,22 @@
   --color-page: var(--color-bg);
   --color-panel: var(--color-surface);
   --color-raised: var(--color-surface-raised);
+  --color-overlay: var(--color-surface-overlay);
+  --color-backdrop: var(--color-scrim);
+  --color-veil: var(--color-hover);
+  --color-veil-selected: var(--color-selected);
+  --color-veil-pressed: var(--color-pressed);
   --color-line: var(--color-border);
   --color-line-strong: var(--color-border-strong);
+  --color-line-field: var(--color-border-field);
   --color-ink: var(--color-text);
   --color-muted: var(--color-text-muted);
+  --color-disabled: var(--color-text-disabled);
   --color-decor: var(--color-silver);
 
   --color-primary: var(--color-brand);
   --color-primary-hover: var(--color-brand-hover);
+  --color-primary-pressed: var(--color-brand-pressed);
   --color-primary-subtle: var(--color-brand-subtle);
   --color-on-primary: var(--color-brand-contrast);
 
@@ -24,21 +32,47 @@
   --color-tone-info: var(--color-info);
   --color-tone-warning: var(--color-warning);
   --color-tone-danger: var(--color-danger);
+  --color-mark-success: var(--color-success-mark);
+  --color-mark-info: var(--color-info-mark);
+  --color-mark-warning: var(--color-warning-mark);
+  --color-mark-danger: var(--color-danger-mark);
+
+  --color-chart: var(--chart-base);
+  --color-chart-previous: var(--chart-previous);
+  --color-chart-open: var(--chart-open);
+  --color-chart-track: var(--chart-track);
+  --color-chart-highlight: var(--chart-highlight);
 
   --color-ring: var(--color-focus);
 
   --font-*: initial;
-  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --radius-*: initial;
+  --radius: 4px;
   --radius-sm: 4px;
   --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-lg: 8px;
+  --radius-float: 12px;
   --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --drop-shadow-*: initial;
+  --blur-*: initial;
+
+  --tracking-*: initial;
+  --tracking-tight: var(--tracking-tight);
+  --text-6xl: initial;
+  --text-7xl: initial;
+  --text-8xl: initial;
+  --text-9xl: initial;
 
   --ease-*: initial;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -409,6 +443,9 @@
 
   .yn-topbar > :nth-child(n + 3):not(.mkt-topbar__tema) {
     order: 2;
+    /* Padrão v0.10.0: no celular a barra tem só 4px dos lados (o botão do menu encosta na borda).
+       O que desce para a linha de baixo alinha com o conteúdo, a 16px. */
+    margin-inline-start: var(--space-3);
   }
 
   .mkt-filters > .yn-chips {
@@ -904,6 +941,19 @@
 
   .mkt-contas-lista .mkt-pendencias {
     max-width: 65%;
+  }
+}
+
+/* Padrão v0.10.0: abaixo de 640px de área a ficha do padrão zera o espaço dos lados de cada célula e reserva
+   112px para o rótulo, com regra mais forte que as de cima. Aqui cada conta é uma caixa: quem dá o espaço dos
+   lados é a caixa, e a célula das ações, que não tem rótulo, usa a linha toda. */
+@container (max-width: 640px) {
+  .mkt-contas-lista .yn-table--stack tbody tr {
+    padding-inline: var(--space-4);
+  }
+
+  .mkt-contas-lista .yn-table--stack tbody > tr > td[data-label='Arquivos e ações']:not(:first-child) {
+    padding-inline-start: 0;
   }
 }
 
