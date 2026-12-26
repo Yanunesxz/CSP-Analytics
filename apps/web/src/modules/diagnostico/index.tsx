@@ -10,8 +10,8 @@ import { PageHeader } from '../../components/layout/pagina';
 import { Esqueleto } from '../../components/ui/Esqueleto';
 import { Vazio } from '../../components/ui/Vazio';
 
-const SCRIPT = 'https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.10.0/ui/min/diagnostico.js';
-/** O `integrity` da tag: arquivo diferente do publicado não roda (regra 18 do padrão). */
+const SCRIPT = '/padrao/v0.10.0/diagnostico.js';
+/** Cópia do padrão servida pelo próprio sistema (`public/padrao/`). O `integrity` é o da tag: arquivo diferente do publicado não roda (regra 18 do padrão). */
 const INTEGRITY = 'sha384-F8DympZXOKvXDNPwlp7nLSCNVktPVAzByZAlV+6/6Yczscs3cqf4Kk4C/bddq1+a';
 
 /** Páginas testadas: todas as rotas, menos esta (abrir o diagnóstico dentro do diagnóstico). */

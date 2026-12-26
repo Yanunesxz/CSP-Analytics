@@ -955,6 +955,11 @@
   .mkt-contas-lista .yn-table--stack tbody > tr > td[data-label='Arquivos e ações']:not(:first-child) {
     padding-inline-start: 0;
   }
+
+  /* O rótulo já tem os 112px dele: o campo usa todo o resto da linha, senão a categoria sai cortada. */
+  .mkt-contas-lista .yn-table--stack td > .yn-input {
+    max-width: 100%;
+  }
 }
 
 /* Confirmação de ligar comprovante: a linha que não bate ganha fundo de atenção, a que bate, de sucesso */
