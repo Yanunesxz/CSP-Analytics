@@ -1,6 +1,6 @@
 # Estado do projeto — CSP-MKT
 
-> **Atualizado em:** 2026-12-23 · **por:** sessão de IA (Claude Code), branch `claude/producao-pelo-botao`
+> **Atualizado em:** 2026-12-28 · **por:** sessão de IA (Claude Code), branch `claude/visual-local`
 > Atualize este arquivo em **todo PR**. Ele é o que a próxima pessoa ou IA lê primeiro.
 > Nada de senha, token ou dado pessoal aqui.
 
@@ -20,6 +20,7 @@
 
 ## Em andamento
 
+- 2026-12-28, **Visual do padrão servido daqui** (decisão [0090](docs/decisoes/0090-visual-do-padrao-servido-daqui.md)): `tokens.css`, `componentes.css` e `diagnostico.js` da v0.4.0 passam a vir de `apps/web/public/padrao/0.4.0/`, sem link do jsDelivr. A tela não muda. Sem migração.
 - 2026-12-23, **Produção só quando o dono aciona** (decisão [0089](docs/decisoes/0089-producao-so-quando-o-dono-aciona.md)): preparo para fechar o `CSP-Analytics`. Juntar migração na `main` não aplica mais nada em produção: abre uma issue de lembrete para o dono, que aplica em Actions → CI → Run workflow (`conferir` só lê; `migracoes` aplica e fecha a issue). `supabase/tests/producao.test.ts` fica vermelho no PR que, por descuido, abrir outro caminho até a produção. Junto, a massa de teste do tráfego passou para o fuso de São Paulo: quatro testes falhavam das 21h à meia-noite do último dia do mês, e agora travariam a aplicação. Sem migração e sem mudança de tela. Falta o dono juntar e fechar, na ordem da decisão ("Pendências que dependem do cliente").
 - 2026-12-14, **Contas a Pagar: tabelas do Resumo com as planilhas** (decisão [0088](docs/decisoes/0088-contas-por-empresa-e-entrou-saiu.md)): "Pago por empresa e categoria" e "Pago nos últimos 12 meses, por empresa" vêm de `api.ap_overview` (sistema + planilhas); as tabelas antigas, só do sistema, saíram. Sem migração.
 - 2026-12-14, **Resumo simples sem "O que cada palavra quer dizer"** (pedido do dono): o cartão saiu da tela, no banco e na demonstração. Sem migração.

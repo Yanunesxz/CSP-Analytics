@@ -8,7 +8,7 @@
 
 ```
 apps/web/
-  index.html                      head do padrão (tema, Manrope, tokens.css e componentes.css do jsDelivr)
+  index.html                      head do padrão (tema, Manrope, tokens.css e componentes.css de public/padrao)
   vite.config.ts                  React + Tailwind 4 + plugin que gera public/version.json
   src/
     main.tsx · App.tsx            rotas (React.lazy + limite de erro + rota protegida por papel)

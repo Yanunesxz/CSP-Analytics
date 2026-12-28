@@ -1,5 +1,5 @@
 /**
- * Aba Diagnóstico (seção 11 do padrão): carrega ui/diagnostico.js do jsDelivr e monta o .yn-audit
+ * Aba Diagnóstico (seção 11 do padrão): carrega a cópia local do diagnostico.js (decisão 0090) e monta o .yn-audit
  * com o perfil deste sistema (interno, não vende, não rastreia, dado pessoal mínimo) em todas as rotas.
  * Rota protegida: só o dono (ROTAS_PROTEGIDAS em @csp-mkt/shared).
  */
@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/pagina';
 import { Esqueleto } from '../../components/ui/Esqueleto';
 import { Vazio } from '../../components/ui/Vazio';
 
-const SCRIPT = 'https://cdn.jsdelivr.net/gh/Yanunesxz/SystemDesing@v0.4.0/ui/diagnostico.js';
+const SCRIPT = '/padrao/0.4.0/diagnostico.js';
 
 /** Páginas testadas: todas as rotas, menos esta (abrir o diagnóstico dentro do diagnóstico). */
 const PAGINAS = ROTAS.filter((r) => r !== '/diagnostico');
@@ -69,8 +69,8 @@ export default function Diagnostico() {
         <Vazio
           erro
           titulo="Não deu para carregar o diagnóstico"
-          texto="O script do padrão não chegou do jsDelivr. Confira a internet e tente de novo."
-          codigo="DIAG-CDN"
+          texto="O script do diagnóstico não chegou. Confira a internet e tente de novo."
+          codigo="DIAG-SCRIPT"
           aoTentarDeNovo={() => setTentativa((t) => t + 1)}
         />
       ) : null}
