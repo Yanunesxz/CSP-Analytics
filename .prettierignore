@@ -2,6 +2,6 @@ node_modules
 dist
 pnpm-lock.yaml
 apps/web/public/version.json
-PADRAO-YAN-NUNES.md
+PADRAO-CPDTECH.md
 # bloco @theme colado exatamente do padrão: não reformatar
 apps/web/src/index.css
